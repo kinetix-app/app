@@ -18,7 +18,9 @@ Weekly and fortnightly rounds close Mondays at 00:00 in the league timezone. Mon
 
 A selected league fetches persisted pending round outcomes oldest first. The dialog identifies every tied lowest-score member (or no losing outcome with fewer than two participants) and shows saved standings. Only pressing **Got it** acknowledges the displayed result for your membership. Failed acknowledgement retains the dialog for retry. Acknowledged results do not automatically return after reopening; crashes or simultaneous devices can display an unacknowledged result again. Closure assigns no penalty and publishes no post.
 
-Penalty pools/roulette, social sharing, custom challenges, leaving/expulsion/transfer/deletion are outside this increment.
+Members can view the active penalty pool in League rules. Admins can add or remove league-owned entries and review the list scheduled for next round. Saving an empty list clears the pool at the next boundary.
+
+Roulette, social sharing, custom challenges, leaving/expulsion/transfer/deletion are outside this increment.
 
 ## Verification
 

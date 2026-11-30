@@ -1042,5 +1042,28 @@
     "standingsBackAction": "Back to standings",
     "informationBackTitle": "League information",
     "informationBackAction": "Back to league information"
+  },
+  "leaguePenaltyPool": {
+    "title": "Penalty pool",
+    "loading": "Loading penalty pool",
+    "loadError": "Could not load the penalty pool.",
+    "retry": "Retry penalty pool",
+    "empty": "No penalties this round.",
+    "nextEmpty": "No penalties next round.",
+    "nextPool": "Next round · {{date}}",
+    "edit": "Edit penalty pool",
+    "editTiming": "Changes apply from the next round.",
+    "newPenalty": "New penalty",
+    "add": "Add penalty",
+    "remove": "Remove penalty: {{penalty}}",
+    "tooLong": "Use 120 characters or fewer.",
+    "duplicate": "This penalty is already in the pool.",
+    "limit": "The pool can contain up to 20 penalties.",
+    "cancel": "Cancel",
+    "saving": "Saving…",
+    "save": "Save penalty pool",
+    "saveError": "Could not save the penalty pool. Please try again.",
+    "invalidPool": "Enter up to 20 distinct penalties, each 120 characters or fewer.",
+    "saveForbidden": "Only league administrators can edit the penalty pool."
   }
 }

@@ -11,6 +11,7 @@ import { LeagueAvatar } from './LeagueAvatar';
 import { LeagueMemberRoleDialog } from './LeagueMemberRoleDialog';
 import { LeagueAction, LeagueCard, leagueStyles } from './LeagueUI';
 import { LeagueRules } from './LeagueRules';
+import { LeaguePenaltyPool } from './LeaguePenaltyPool';
 
 type Member = LeagueDetail['members'][number];
 
@@ -90,6 +91,15 @@ export function LeagueInformation({
           configuredFrequency={league.round_frequency}
           configuredScoring={league.scoring_rules}
         />
+        {league.timezone ? (
+          <LeaguePenaltyPool
+            key={`${accountId}:${league.id}`}
+            accountId={accountId}
+            leagueId={league.id}
+            canEdit={league.role === 'admin'}
+            timezone={league.timezone}
+          />
+        ) : null}
         {needsSchedule && rounds.isPending ? (
           <ActivityIndicator
             color={p.brand}

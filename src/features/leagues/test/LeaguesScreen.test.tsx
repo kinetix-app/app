@@ -1,4 +1,3 @@
-import { legacyScoringRules } from '../schemas';
 import React from 'react';
 import { LanguageProvider } from '@/i18n/Language';
 import { AccessibilityInfo, Modal, Share, Text as MockText, View } from 'react-native';
@@ -14,13 +13,18 @@ import {
 } from '@testing-library/react-native';
 import { ApiError } from '@/services/apiClient';
 import { leaguesApi } from '../api';
-import { leagueDetailSchema } from '../schemas';
+import { leagueDetailSchema, legacyScoringRules } from '../schemas';
+import { penaltyPoolApi } from '../penaltyPoolApi';
 import { LeaguesScreen } from '../components/LeaguesScreen';
 
 jest.mock('expo-linking', () => ({
   createURL: (path: string) => `kinetix:///${path}`,
 }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn() }));
+jest.mock('../penaltyPoolApi', () => ({
+  ...jest.requireActual('../penaltyPoolApi'),
+  penaltyPoolApi: { get: jest.fn(), save: jest.fn() },
+}));
 jest.mock('../api', () => ({
   ...jest.requireActual('../api'),
   leaguesApi: {
@@ -52,6 +56,11 @@ const clients: QueryClient[] = [];
 const leaguePictureUri = 'data:image/jpeg;base64,anBlZw==';
 
 beforeEach(() => {
+  jest.mocked(penaltyPoolApi.get).mockResolvedValue({
+    active_penalties: ['Pick the next warm-up'],
+    configured_penalties: ['Pick the next warm-up'],
+    takes_effect_at: null,
+  });
   jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
   jest.spyOn(AccessibilityInfo, 'addEventListener').mockReturnValue({ remove: jest.fn() });
 });
@@ -362,6 +371,16 @@ test('allows another admin to edit metadata without sending the creator-only sch
   await waitFor(() => expect(leaguesApi.saveConfiguration).toHaveBeenCalledTimes(1));
   const [, form] = jest.mocked(leaguesApi.saveConfiguration).mock.calls[0];
   expect(JSON.parse(String(form.get('data')))).not.toHaveProperty('round_frequency');
+});
+
+test.each(['admin', 'member'] as const)('shows the active penalty pool to a %s', async (role) => {
+  setup(role, 2, 2, 'en', 2);
+  await openInformation();
+  fireEvent.press(screen.getByRole('tab', { name: 'League rules' }));
+  expect(await screen.findByText('Pick the next warm-up')).toBeVisible();
+  expect(Boolean(screen.queryByRole('button', { name: 'Edit penalty pool' }))).toBe(
+    role === 'admin',
+  );
 });
 
 test('retries a role change and displays the updated member permissions', async () => {

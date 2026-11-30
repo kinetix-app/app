@@ -1042,5 +1042,28 @@
     "standingsBackAction": "Volver a clasificación",
     "informationBackTitle": "Información de la liga",
     "informationBackAction": "Volver a información de la liga"
+  },
+  "leaguePenaltyPool": {
+    "title": "Lista de penalizaciones",
+    "loading": "Cargando la lista de penalizaciones",
+    "loadError": "No se pudo cargar la lista de penalizaciones.",
+    "retry": "Reintentar la carga de penalizaciones",
+    "empty": "Sin penalizaciones en esta ronda.",
+    "nextEmpty": "Sin penalizaciones en la próxima ronda.",
+    "nextPool": "Próxima ronda · {{date}}",
+    "edit": "Editar lista de penalizaciones",
+    "editTiming": "Los cambios se aplican a partir de la próxima ronda.",
+    "newPenalty": "Nueva penalización",
+    "add": "Añadir penalización",
+    "remove": "Quitar penalización: {{penalty}}",
+    "tooLong": "Usa como máximo 120 caracteres.",
+    "duplicate": "Esta penalización ya está en la lista.",
+    "limit": "La lista admite hasta 20 penalizaciones.",
+    "cancel": "Cancelar",
+    "saving": "Guardando…",
+    "save": "Guardar lista de penalizaciones",
+    "saveError": "No se pudo guardar la lista de penalizaciones. Inténtalo de nuevo.",
+    "invalidPool": "Introduce hasta 20 penalizaciones distintas, de un máximo de 120 caracteres cada una.",
+    "saveForbidden": "Solo los administradores de la liga pueden editar la lista de penalizaciones."
   }
 }
