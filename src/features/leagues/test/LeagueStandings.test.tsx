@@ -19,8 +19,18 @@ jest.mock('../api', () => ({
   },
 }));
 
-const currentRound = { id: 2, start_at: '2026-11-15T23:00:00Z', end_at: '2026-11-22T23:00:00Z' };
-const pastRound = { id: 1, start_at: '2026-11-08T23:00:00Z', end_at: '2026-11-15T23:00:00Z' };
+const currentRound = {
+  id: 2,
+  start_at: '2026-11-15T23:00:00Z',
+  end_at: '2026-11-29T23:00:00Z',
+  round_frequency: 'biweekly',
+} as const;
+const pastRound = {
+  id: 1,
+  start_at: '2026-11-08T23:00:00Z',
+  end_at: '2026-11-15T23:00:00Z',
+  round_frequency: 'weekly',
+} as const;
 const alice = {
   user_id: 1,
   display_name: 'Alice',
@@ -88,6 +98,7 @@ test('defaults to the current round, loads more rankings and switches period', a
     await screen.findByRole('button', { name: '#1 Alice: 9007199254740993 points, you' }),
   ).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Select round: Current round' })).toBeTruthy();
+  expect(screen.getByText('Every two weeks · Nov 16, 2026 – Nov 29, 2026')).toBeTruthy();
   act(() => view.UNSAFE_getByType(FlatList).props.onEndReached());
   expect(await screen.findByRole('button', { name: '#2 Bob: 0 points' })).toBeTruthy();
   expect(leaguesApi.standingsPage).toHaveBeenCalledWith(9, 2, 1, expect.anything());

@@ -1,6 +1,6 @@
 import { getTranslation } from '@/i18n/catalog';
 import { useLanguage } from '@/i18n/Language';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import React, { useState } from 'react';
 import { ActivityIndicator, FlatList, Text, View } from 'react-native';
 import { AnimatedTextSelector } from '@/components/AnimatedTextSelector';
@@ -10,6 +10,7 @@ import { ApiError } from '@/services/apiClient';
 import { spacing, textStyles, usePalette } from '@/theme/tokens';
 import { leaguesApi, leagueViewGcTime } from '../api';
 import type { LeagueContribution, ScoreHistoryMember, StandingRow } from '../schemas';
+import { roundFrequencyLabel, roundSchedule, useLeagueRounds } from '../roundSchedule';
 import { LeagueContributionRow } from './LeagueContributionRow';
 import { LeagueRoundPicker, type RoundSelection } from './LeagueRoundPicker';
 import { roundRange } from '../scoreDisplay';
@@ -29,15 +30,14 @@ function roundOptions(
     options.push({
       value: 'current',
       label: getTranslation(language)('socialAdditional.currentRound_2b8f19'),
-      detail: current
-        ? roundRange(current.start_at, current.end_at, timezone, language)
-        : undefined,
+      detail: current ? roundSchedule(current, timezone, language) : undefined,
     });
     for (const round of catalog.rounds) {
       if (round.id !== current_round_id)
         options.push({
           value: round.id,
           label: roundRange(round.start_at, round.end_at, timezone, language),
+          detail: roundFrequencyLabel(round.round_frequency, language),
         });
     }
   }
@@ -63,12 +63,7 @@ export function LeagueStandings({
   const [view, setView] = useState<'rankings' | 'breakdown'>('rankings');
   const [roundSelection, setRoundSelection] = useState<RoundSelection>('current');
   const [member, setMember] = useState<ScoreHistoryMember | null>(null);
-  const rounds = useQuery({
-    gcTime: leagueViewGcTime,
-    queryKey: ['leagues', accountId, leagueId, 'rounds'],
-    queryFn: ({ signal }) => leaguesApi.rounds(leagueId, signal),
-    enabled: active,
-  });
+  const rounds = useLeagueRounds(accountId, leagueId, active);
   const roundId = roundSelection === 'current' ? rounds.data?.current_round_id : roundSelection;
   const rankings = useInfiniteQuery({
     gcTime: leagueViewGcTime,

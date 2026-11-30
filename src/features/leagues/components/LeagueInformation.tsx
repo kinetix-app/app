@@ -2,13 +2,14 @@ import { getTranslation } from '@/i18n/catalog';
 import { useLanguage } from '@/i18n/Language';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { AnimatedTextSelector } from '@/components/AnimatedTextSelector';
 import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
 import type { LeagueDetail } from '../schemas';
+import { useLeagueRounds } from '../roundSchedule';
 import { LeagueAvatar } from './LeagueAvatar';
 import { LeagueMemberRoleDialog } from './LeagueMemberRoleDialog';
-import { LeagueCard, leagueStyles } from './LeagueUI';
+import { LeagueAction, LeagueCard, leagueStyles } from './LeagueUI';
 import { LeagueRules } from './LeagueRules';
 
 type Member = LeagueDetail['members'][number];
@@ -51,6 +52,8 @@ export function LeagueInformation({
   const p = usePalette();
   const [tab, setTab] = useState<'about' | 'rules'>('about');
   const [target, setTarget] = useState<Member | null>(null);
+  const needsSchedule = tab === 'rules' && Boolean(league.timezone);
+  const rounds = useLeagueRounds(accountId, league.id, needsSchedule);
   const tabs = (
     <View
       accessibilityRole="tablist"
@@ -76,13 +79,31 @@ export function LeagueInformation({
     </View>
   );
 
-  if (tab === 'rules')
+  if (tab === 'rules') {
+    const currentRound = rounds.data?.rounds.find(({ id }) => id === rounds.data?.current_round_id);
     return (
       <>
         {tabs}
-        <LeagueRules timezone={league.timezone} />
+        <LeagueRules
+          timezone={league.timezone}
+          currentRound={currentRound}
+          configuredFrequency={league.round_frequency}
+        />
+        {needsSchedule && rounds.isPending ? (
+          <ActivityIndicator
+            color={p.brand}
+            accessibilityLabel={getTranslation(language)('leagues.loadingRoundSchedule')}
+          />
+        ) : null}
+        {needsSchedule && rounds.isError && !rounds.data ? (
+          <LeagueAction
+            label={getTranslation(language)('leagues.retryRoundSchedule')}
+            onPress={() => void rounds.refetch()}
+          />
+        ) : null}
       </>
     );
+  }
 
   const nextRole = target?.role === 'admin' ? 'member' : 'admin';
   const memberCount = league.members.length;

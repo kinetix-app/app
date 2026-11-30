@@ -20,9 +20,9 @@ async function request(index: number, route: string, method = 'GET', body?: unkn
     method,
     headers: {
       Authorization: `Basic ${Buffer.from(`${emails[index]}:${passwords[index]}`).toString('base64')}`,
-      'Content-Type': 'application/json',
+      ...(body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
     },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined || body instanceof FormData ? body : JSON.stringify(body),
   });
 }
 async function signIn(page: Page, index: number, route = '/') {
@@ -68,11 +68,7 @@ function prepare(lid?: number, history = false) {
   );
 }
 
-test('private league create/join, persisted scoring, isolation and independent saved-result acknowledgement', async ({
-  page,
-  browser,
-}) => {
-  test.setTimeout(180000);
+async function prepareAccounts() {
   if (
     process.env.APP_ENV !== 'test' ||
     !process.env.DATABASE_URL?.split('/').pop()?.startsWith('friends_league_') ||
@@ -81,7 +77,6 @@ test('private league create/join, persisted scoring, isolation and independent s
     passwords.some((value) => !value)
   )
     throw new Error('Three isolated identities and a run-owned _test database required');
-  await page.setViewportSize({ width: 390, height: 844 });
   prepare();
   for (let i = 0; i < 3; i++) {
     expect((await request(i, '/me')).status).toBe(200);
@@ -103,6 +98,95 @@ test('private league create/join, persisted scoring, isolation and independent s
       (await request(i, '/me/objective', 'PUT', { objective: 'maintain_weight' })).status,
     ).toBe(200);
   }
+}
+
+test('creator schedules a frequency change beyond the current league-local round', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(120000);
+  await prepareAccounts();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, 0);
+  await page.getByRole('tab', { name: 'League', exact: true }).click();
+  await page.getByRole('button', { name: 'Create league', exact: true }).click();
+  const name = `Acceptance league schedule ${randomUUID().slice(0, 8)}`;
+  await page.getByLabel('League name', { exact: true }).fill(name);
+  await page.getByRole('button', { name: /^Timezone:/ }).click();
+  await page.getByLabel('Search timezones').fill('Madrid');
+  await page.getByRole('button', { name: 'Europe/Madrid', exact: true }).click();
+  await page.getByRole('button', { name: 'Round frequency: Weekly', exact: true }).click();
+  await page.getByRole('button', { name: 'Monthly', exact: true }).click();
+  await page.getByRole('button', { name: 'Create league', exact: true }).click();
+  const information = page.getByRole('button', { name: `View league information for ${name}` });
+  await expect(information).toBeVisible();
+  const { id } = (await (await request(0, '/leagues')).json()).find(
+    (item: { name: string }) => item.name === name,
+  );
+  const league = `/leagues/${id}`;
+  async function currentRound(index: number) {
+    const catalog = await (await request(index, `${league}/standings/rounds`)).json();
+    return catalog.rounds.find((round: { id: number }) => round.id === catalog.current_round_id);
+  }
+  const before = await currentRound(0);
+  expect(before.round_frequency).toBe('monthly');
+  const calendar = new Intl.DateTimeFormat('en', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'Europe/Madrid',
+  });
+  const firstDay = calendar.format(new Date(before.start_at));
+  const lastDay = calendar.format(new Date(Date.parse(before.end_at) - 1));
+  const schedule = `Monthly · ${firstDay} – ${lastDay}`;
+
+  await information.click();
+  await page.getByRole('button', { name: 'Edit league', exact: true }).click();
+  await page.getByRole('button', { name: 'Round frequency: Monthly', exact: true }).click();
+  await page.getByRole('button', { name: 'Every two weeks', exact: true }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('tab', { name: 'League rules', exact: true }).click();
+  await expect(page.getByText(schedule, { exact: true })).toBeVisible();
+  await expect(page.getByText('Next round: Every two weeks', { exact: true })).toBeVisible();
+  expect(await currentRound(0)).toEqual(before);
+
+  const invite = await (await request(0, `${league}/invitations`, 'POST')).json();
+  const otherTimezone = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    timezoneId: 'America/Los_Angeles',
+    locale: 'en',
+  });
+  try {
+    const member = await otherTimezone.newPage();
+    await signIn(member, 1, `/league-invitation/${invite.token}`);
+    await member.getByRole('button', { name: 'Join league', exact: true }).click();
+    await expect(member.getByText(schedule, { exact: true })).toBeVisible();
+    expect(await currentRound(1)).toEqual(before);
+    const unauthorized = new FormData();
+    unauthorized.set(
+      'data',
+      JSON.stringify({ name, description: null, round_frequency: 'weekly' }),
+    );
+    expect((await request(1, `${league}/configuration`, 'POST', unauthorized)).status).toBe(403);
+  } finally {
+    await otherTimezone.close();
+  }
+  await page.reload();
+  await signIn(page, 0);
+  await page.getByRole('tab', { name: 'League', exact: true }).click();
+  await page.getByRole('button', { name, exact: true }).click();
+  await information.click();
+  await page.getByRole('tab', { name: 'League rules', exact: true }).click();
+  await expect(page.getByText('Next round: Every two weeks', { exact: true })).toBeVisible();
+});
+
+test('private league create/join, persisted scoring, isolation and independent saved-result acknowledgement', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(180000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await prepareAccounts();
   const name = `Acceptance league ${randomUUID().slice(0, 8)}`;
   await signIn(page, 0);
   await page.getByRole('tab', { name: 'League', exact: true }).click();
@@ -369,7 +453,7 @@ test('private league create/join, persisted scoring, isolation and independent s
   await page.getByRole('button', { name: 'Back to leagues' }).click();
   await expect(page.getByRole('tab', { name: 'League', exact: true })).toBeVisible();
   const aliceCard = page.getByRole('button', { name: `${name} renamed`, exact: true });
-  await expect(aliceCard.getByText('#1 this week', { exact: true })).toBeVisible();
+  await expect(aliceCard.getByText('#1 this round', { exact: true })).toBeVisible();
   await expect(aliceCard.getByText('2 members', { exact: true })).toBeVisible();
   await expect(
     aliceCard.getByRole('img', { name: `${name} renamed league picture`, exact: true }),
@@ -440,7 +524,7 @@ test('private league create/join, persisted scoring, isolation and independent s
   await signIn(page, 0);
   await page.getByRole('tab', { name: 'League', exact: true }).click();
   const reloadedCard = page.getByRole('button', { name: `${name} renamed`, exact: true });
-  await expect(reloadedCard.getByText('#1 this week', { exact: true })).toBeVisible();
+  await expect(reloadedCard.getByText('#1 this round', { exact: true })).toBeVisible();
   await expect(reloadedCard.getByText('2 members', { exact: true })).toBeVisible();
   await reloadedCard.click();
   await expect(page.getByRole('heading', { name: 'Standings', exact: true })).toBeVisible();
@@ -532,7 +616,7 @@ test('private league create/join, persisted scoring, isolation and independent s
   await signIn(bob, 1);
   await bob.getByRole('tab', { name: 'League', exact: true }).click();
   const bobCard = bob.getByRole('button', { name: `${name} renamed`, exact: true });
-  await expect(bobCard.getByText('#2 this week', { exact: true })).toBeVisible();
+  await expect(bobCard.getByText('#2 this round', { exact: true })).toBeVisible();
   await expect(bobCard.getByText('2 members', { exact: true })).toBeVisible();
   await bobCard.click();
   await expect(bob.getByRole('heading', { name: 'Round result', exact: true })).toBeVisible();

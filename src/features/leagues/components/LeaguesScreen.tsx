@@ -17,6 +17,7 @@ import {
   descriptionLimit,
   invitationToken,
   nameSchema,
+  type RoundFrequency,
   type ScoreHistoryMember,
 } from '../schemas';
 import { LeagueAction, LeagueCard, LeagueIconButton, leagueStyles } from './LeagueUI';
@@ -26,6 +27,7 @@ import { LeagueInvitationCard } from './LeagueInvitationCard';
 import { LeagueShareInvitation } from './LeagueShareInvitation';
 import { LeagueInformation } from './LeagueInformation';
 import { LeaguePageHeader } from './LeaguePageHeader';
+import { LeagueFrequencyPicker } from './LeagueFrequencyPicker';
 import { LeagueTimezonePicker } from './LeagueTimezonePicker';
 import { leagueConfigurationForm } from './leaguePicture';
 import { LeaguePictureEditor, type LeaguePictureDraft } from './LeaguePictureEditor';
@@ -51,11 +53,11 @@ function LeagueListItem({
   let rankHint: string;
   let rankText: string;
   if (position === null) {
-    rankHint = getTranslation(language)('socialAdditional.weeklyRankUnavailable_5528ba');
+    rankHint = getTranslation(language)('leagues.roundRankUnavailable');
     rankText = rankHint;
   } else {
-    rankHint = getTranslation(language)('socialAdditional.weeklyRankHint', { position });
-    rankText = getTranslation(language)('socialAdditional.weeklyRankText', { position });
+    rankHint = getTranslation(language)('leagues.roundRankHint', { position });
+    rankText = getTranslation(language)('leagues.roundRankText', { position });
   }
   const hintVerb = getTranslation(language)('leagues.opensLeagueStandings');
   return (
@@ -167,6 +169,7 @@ export function LeaguesScreen({
   const [timezone, setTimezone] = useState(
     () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
   );
+  const [roundFrequency, setRoundFrequency] = useState<RoundFrequency>('weekly');
   const [input, setInput] = useState('');
   const [token, setToken] = useState(initialInvitation ?? '');
   const [error, setError] = useState('');
@@ -192,6 +195,7 @@ export function LeaguesScreen({
             name,
             timezone,
             description: description?.trim() || null,
+            round_frequency: roundFrequency,
           },
           picture ?? undefined,
         ),
@@ -217,6 +221,10 @@ export function LeaguesScreen({
             name,
             description: description?.trim() || null,
             remove_picture: picture === null,
+            ...(detail.data?.creator_id === accountId &&
+            roundFrequency !== detail.data.round_frequency
+              ? { round_frequency: roundFrequency }
+              : {}),
           },
           picture ?? undefined,
         ),
@@ -340,6 +348,7 @@ export function LeaguesScreen({
     if (detail.data?.role !== 'admin') return;
     setName(detail.data.name);
     setDescription(detail.data.description ?? '');
+    setRoundFrequency(detail.data.round_frequency);
     setPicture(undefined);
     setError('');
     setEditing(true);
@@ -514,6 +523,18 @@ export function LeaguesScreen({
             />
             {field(getTranslation(language)('socialAdditional.leagueName_e3b560'), name, setName)}
             {descriptionField(description ?? '')}
+            {league.creator_id === accountId ? (
+              <>
+                <LeagueFrequencyPicker
+                  value={roundFrequency}
+                  onChange={setRoundFrequency}
+                  disabled={pending}
+                />
+                <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+                  {getTranslation(language)('leagues.roundFrequencyEditHelp')}
+                </Text>
+              </>
+            ) : null}
             {renderDetailError()}
             {button(
               save.isPending
@@ -583,14 +604,19 @@ export function LeaguesScreen({
           {field(getTranslation(language)('socialAdditional.leagueName_e3b560'), name, setName)}
           {descriptionField(description ?? '')}
           <LeagueTimezonePicker value={timezone} onChange={setTimezone} disabled={pending} />
+          <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+            {getTranslation(language)('socialAdditional.theTimezoneCannotBeChangedAfter_9dcae3')}
+          </Text>
+          <LeagueFrequencyPicker
+            value={roundFrequency}
+            onChange={setRoundFrequency}
+            disabled={pending}
+          />
           {error ? (
             <Text accessibilityRole="alert" style={[textStyles['body-sm'], { color: p.danger }]}>
               {error}
             </Text>
           ) : null}
-          <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
-            {getTranslation(language)('socialAdditional.theTimezoneCannotBeChangedAfter_9dcae3')}
-          </Text>
           {button(
             create.isPending
               ? getTranslation(language)('socialAdditional.creating_34c633')
@@ -600,6 +626,7 @@ export function LeaguesScreen({
                 name,
                 timezone,
                 description: description?.trim() || null,
+                round_frequency: roundFrequency,
               });
               if (!result.success) {
                 setError(
@@ -626,6 +653,7 @@ export function LeaguesScreen({
               variant="primary"
               onPress={() => {
                 setMode('create');
+                setRoundFrequency('weekly');
                 setError('');
               }}
             />

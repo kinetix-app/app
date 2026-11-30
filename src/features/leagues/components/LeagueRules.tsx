@@ -5,6 +5,8 @@ import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { radii, shadows, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
+import { roundFrequencyLabel, roundSchedule } from '../roundSchedule';
+import type { LeagueRound, RoundFrequency } from '../schemas';
 import { LeagueCard, LeagueIconButton, leagueStyles } from './LeagueUI';
 
 const rules = [
@@ -23,11 +25,11 @@ const rules = [
     detailKey: 'socialAdditional.ruleDailyCreditDetail',
   },
   {
-    id: 'weeklyRounds',
+    id: 'roundSchedule',
     icon: 'calendar-outline',
-    titleKey: 'socialAdditional.ruleWeeklyRoundsTitle',
-    summaryKey: 'socialAdditional.ruleWeeklyRoundsSummary',
-    detailKey: 'socialAdditional.ruleWeeklyRoundsDetail',
+    titleKey: 'leagues.roundSchedule',
+    summaryKey: 'leagues.roundScheduleSummary',
+    detailKey: 'leagues.roundScheduleDetail',
   },
   {
     id: 'standings',
@@ -45,14 +47,25 @@ const rules = [
   },
 ] as const;
 
-export function LeagueRules({ timezone }: Readonly<{ timezone: string | null }>) {
+export function LeagueRules({
+  timezone,
+  currentRound,
+  configuredFrequency,
+}: Readonly<{
+  timezone: string | null;
+  currentRound?: LeagueRound;
+  configuredFrequency?: RoundFrequency;
+}>) {
   const language = useLanguage();
+  const t = getTranslation(language);
   const p = usePalette();
   const [tip, setTip] = useState<(typeof rules)[number] | null>(null);
-  let timezoneSuffix = '';
-  if (tip?.id === 'weeklyRounds' && timezone) {
-    timezoneSuffix = getTranslation(language)('leagues.leagueTimezone', { timezone });
-  }
+  const schedule =
+    currentRound && timezone ? roundSchedule(currentRound, timezone, language) : null;
+  const nextFrequency =
+    currentRound && configuredFrequency && currentRound.round_frequency !== configuredFrequency
+      ? configuredFrequency
+      : null;
   const dismiss = () => setTip(null);
   useEffect(() => {
     if (!tip) return;
@@ -66,38 +79,46 @@ export function LeagueRules({ timezone }: Readonly<{ timezone: string | null }>)
         {getTranslation(language)('leagues.leagueRules')}
       </Text>
       <View>
-        {rules.map((rule, index) => (
-          <Pressable
-            key={rule.id}
-            accessibilityRole="button"
-            accessibilityLabel={getTranslation(language)('socialAdditional.aboutRule', {
-              title: getTranslation(language)(rule.titleKey).toLowerCase(),
-            })}
-            accessibilityHint={getTranslation(language)(rule.summaryKey)}
-            onPress={() => setTip(rule)}
-            style={({ pressed }) => [
-              leagueStyles.row,
-              {
-                borderTopWidth: index === 0 ? 0 : 1,
-                borderColor: p.line,
-                minHeight: sizes['tap-min'],
-                paddingVertical: spacing['space-2'],
-                opacity: pressed ? 0.7 : 1,
-              },
-            ]}
-          >
-            <Ionicons name={rule.icon} size={20} color={p['brand-ink']} />
-            <View style={{ flex: 1, minWidth: 0, gap: spacing['space-1'] }}>
-              <Text style={[textStyles.label, { color: p.ink }]}>
-                {getTranslation(language)(rule.titleKey)}
-              </Text>
-              <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
-                {getTranslation(language)(rule.summaryKey)}
-              </Text>
-            </View>
-            <Ionicons name="information-circle-outline" size={20} color={p['ink-muted']} />
-          </Pressable>
-        ))}
+        {rules.map((rule, index) => {
+          const summary = rule.id === 'roundSchedule' && schedule ? schedule : t(rule.summaryKey);
+          return (
+            <Pressable
+              key={rule.id}
+              accessibilityRole="button"
+              accessibilityLabel={getTranslation(language)('socialAdditional.aboutRule', {
+                title: getTranslation(language)(rule.titleKey).toLowerCase(),
+              })}
+              accessibilityHint={summary}
+              onPress={() => setTip(rule)}
+              style={({ pressed }) => [
+                leagueStyles.row,
+                {
+                  borderTopWidth: index === 0 ? 0 : 1,
+                  borderColor: p.line,
+                  minHeight: sizes['tap-min'],
+                  paddingVertical: spacing['space-2'],
+                  opacity: pressed ? 0.7 : 1,
+                },
+              ]}
+            >
+              <Ionicons name={rule.icon} size={20} color={p['brand-ink']} />
+              <View style={{ flex: 1, minWidth: 0, gap: spacing['space-1'] }}>
+                <Text style={[textStyles.label, { color: p.ink }]}>
+                  {getTranslation(language)(rule.titleKey)}
+                </Text>
+                <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>{summary}</Text>
+                {rule.id === 'roundSchedule' && nextFrequency ? (
+                  <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+                    {t('leagues.nextRoundFrequency', {
+                      frequency: roundFrequencyLabel(nextFrequency, language),
+                    })}
+                  </Text>
+                ) : null}
+              </View>
+              <Ionicons name="information-circle-outline" size={20} color={p['ink-muted']} />
+            </Pressable>
+          );
+        })}
       </View>
       {tip ? (
         <Modal visible transparent animationType="fade" onRequestClose={dismiss}>
@@ -142,8 +163,13 @@ export function LeagueRules({ timezone }: Readonly<{ timezone: string | null }>)
                   role="status"
                   style={[textStyles.body, { color: p.ink }]}
                 >
-                  {getTranslation(language)(tip.detailKey)}
-                  {timezoneSuffix}
+                  {t(tip.detailKey)}
+                  {tip.id === 'roundSchedule' && currentRound
+                    ? ` ${t(`leagues.roundFrequencyHelp_${currentRound.round_frequency}`)}`
+                    : null}
+                  {tip.id === 'roundSchedule' && timezone
+                    ? t('leagues.leagueTimezone', { timezone })
+                    : null}
                 </Text>
               </ScrollView>
             </View>

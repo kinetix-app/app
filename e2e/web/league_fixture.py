@@ -9,8 +9,8 @@ import sqlalchemy as sa
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from app.features.leagues.calculation import weekly_bounds
-from app.features.leagues.models import league, league_member
+from app.features.leagues.calendar import weekly_bounds
+from app.features.leagues.models import league, league_member, league_round
 from app.features.training.models import exercise
 
 
@@ -29,13 +29,22 @@ async def main():
             row = (await conn.execute(sa.select(league).where(league.c.id == lid))).mappings().one()
             if not row["name"].startswith("Acceptance league"):
                 raise SystemExit("Only run-owned acceptance leagues may be prepared")
-            start, _ = weekly_bounds(datetime.now(UTC), row["timezone"])
+            start, end = weekly_bounds(datetime.now(UTC), row["timezone"])
             before = (
                 start - timedelta(days=7)
                 if len(sys.argv) > 2 and sys.argv[2] == "history"
                 else start
             )
             await conn.execute(league.update().where(league.c.id == lid).values(created_at=before))
+            await conn.execute(
+                league_round.update()
+                .where(
+                    league_round.c.league_id == lid,
+                    league_round.c.end_at == end,
+                    league_round.c.start_at > start,
+                )
+                .values(start_at=start)
+            )
             await conn.execute(
                 league_member.update()
                 .where(league_member.c.league_id == lid)

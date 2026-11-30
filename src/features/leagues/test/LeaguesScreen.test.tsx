@@ -1,6 +1,6 @@
 import React from 'react';
 import { LanguageProvider } from '@/i18n/Language';
-import { Modal, Share, Text as MockText } from 'react-native';
+import { AccessibilityInfo, Modal, Share, Text as MockText, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -25,6 +25,7 @@ jest.mock('../api', () => ({
   leaguesApi: {
     list: jest.fn(),
     detail: jest.fn(),
+    rounds: jest.fn(),
     scoreHistory: jest.fn(),
     pendingResults: jest.fn(),
     timezones: jest.fn(),
@@ -49,6 +50,11 @@ jest.mock('../components/LeagueStandings', () => ({
 const clients: QueryClient[] = [];
 const leaguePictureUri = 'data:image/jpeg;base64,anBlZw==';
 
+beforeEach(() => {
+  jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+  jest.spyOn(AccessibilityInfo, 'addEventListener').mockReturnValue({ remove: jest.fn() });
+});
+
 function mockPictureReader() {
   class PictureReader {
     static LOADING = 1;
@@ -72,6 +78,7 @@ function setup(
   position: number | null = 2,
   memberCount = 2,
   language: 'en' | 'es' = 'en',
+  accountId = role === 'admin' ? 1 : 2,
 ) {
   const league = leagueDetailSchema.parse({
     id: 9,
@@ -83,13 +90,25 @@ function setup(
     created_at: '2026-11-17T10:00:00Z',
     members: [
       { user_id: 1, display_name: 'Alex', role: 'admin', joined_at: null },
-      { user_id: 2, display_name: 'Sam', role: 'member', joined_at: null },
+      { user_id: 2, display_name: 'Sam', role: accountId === 2 ? role : 'member', joined_at: null },
     ],
   });
   jest
     .mocked(leaguesApi.list)
     .mockResolvedValue([{ ...league, member_count: memberCount, current_week_position: position }]);
   jest.mocked(leaguesApi.detail).mockResolvedValue(league);
+  jest.mocked(leaguesApi.rounds).mockResolvedValue({
+    timezone: 'Europe/Madrid',
+    current_round_id: 5,
+    rounds: [
+      {
+        id: 5,
+        start_at: '2026-11-15T23:00:00Z',
+        end_at: '2026-11-22T23:00:00Z',
+        round_frequency: 'weekly',
+      },
+    ],
+  });
   jest.mocked(leaguesApi.pendingResults).mockResolvedValue([]);
   const client = new QueryClient({
     defaultOptions: {
@@ -101,7 +120,7 @@ function setup(
   render(
     <QueryClientProvider client={client}>
       <LanguageProvider language={language}>
-        <LeaguesScreen accountId={role === 'admin' ? 1 : 2} />
+        <LeaguesScreen accountId={accountId} />
       </LanguageProvider>
     </QueryClientProvider>,
   );
@@ -207,34 +226,40 @@ test('opens a member score history from About and returns to the member list', a
   expect(leaguesApi.detail).toHaveBeenCalledTimes(1);
 });
 
-test('league list cards show the picture, weekly position and total members', async () => {
+test('league list cards show the picture, current round position and total members', async () => {
   setup('member', 2, 8);
   const card = await screen.findByRole('button', { name: 'Early birds' });
   expect(screen.getByLabelText('Default league picture')).toBeTruthy();
-  expect(screen.getByText('#2 this week')).toBeTruthy();
+  expect(screen.getByText('#2 this round')).toBeTruthy();
   expect(screen.getByText('8 members')).toBeTruthy();
-  expect(card.props.accessibilityHint).toContain('Your position this week is 2, 8 members');
+  expect(card.props.accessibilityHint).toContain('Your position this round is 2, 8 members');
 });
 
-test('unconfigured weekly rankings show an unavailable state and singular member count', async () => {
+test('unconfigured round rankings show an unavailable state and singular member count', async () => {
   setup('admin', null, 1);
   await screen.findByRole('button', { name: 'Early birds' });
-  expect(screen.getByText('Weekly rank unavailable')).toBeTruthy();
+  expect(screen.getByText('Round rank unavailable')).toBeTruthy();
   expect(screen.getByText('1 member')).toBeTruthy();
-  expect(screen.queryByText(/#.*this week/)).toBeNull();
+  expect(screen.queryByText(/#.*this round/)).toBeNull();
 });
 
-test('Spanish league list localizes weekly rank, member count and navigation hint', async () => {
+test('Spanish league list localizes current round rank, member count and navigation hint', async () => {
   setup('member', 2, 1, 'es');
   const card = await screen.findByRole('button', { name: 'Early birds' });
 
-  expect(screen.getByText('#2 esta semana')).toBeTruthy();
+  expect(screen.getByText('#2 en esta ronda')).toBeTruthy();
   expect(screen.getByText('1 miembro')).toBeTruthy();
-  expect(card.props.accessibilityHint).toContain('Tu posición esta semana es 2, 1 miembro');
+  expect(card.props.accessibilityHint).toContain('Tu posición en esta ronda es 2, 1 miembro');
 });
 
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const findButton = (name: string | RegExp) => screen.findByRole('button', { name });
+
+function mockAnchoredPicker() {
+  jest.spyOn(View.prototype, 'measureInWindow').mockImplementation((measure) => {
+    if (typeof measure === 'function') measure(16, 160, 358, 64);
+  });
+}
 
 async function openInformation() {
   fireEvent.press(await findButton('Early birds'));
@@ -242,13 +267,15 @@ async function openInformation() {
   fireEvent.press(button('View league information for Early birds'));
 }
 
-test('validates a league name and creates the league with the selected timezone', async () => {
+test('creates the league with its selected timezone and round frequency', async () => {
+  mockAnchoredPicker();
   const league = setup('admin');
   jest.mocked(leaguesApi.timezones).mockRejectedValueOnce(new Error('Offline'));
   jest.mocked(leaguesApi.timezones).mockResolvedValue(['America/New_York', 'Europe/Madrid']);
   jest.mocked(leaguesApi.createConfiguration).mockResolvedValue({
     ...league,
     timezone: 'America/New_York',
+    round_frequency: 'monthly',
   });
   fireEvent.press(await findButton('Create league'));
   fireEvent.press(button('Create league'));
@@ -264,6 +291,9 @@ test('validates a league name and creates the league with the selected timezone'
   fireEvent.changeText(screen.getByLabelText('Search timezones'), 'new york');
   fireEvent.press(await findButton('America/New_York'));
   expect(button('Timezone: America/New_York')).toBeVisible();
+  fireEvent.press(button('Round frequency: Weekly'));
+  fireEvent.press(await findButton('Monthly'));
+  expect(button('Round frequency: Monthly')).toBeVisible();
   fireEvent.press(button('Create league'));
   expect(await screen.findByText('Standings content')).toBeVisible();
   const form = jest.mocked(leaguesApi.createConfiguration).mock.calls[0][0];
@@ -272,13 +302,20 @@ test('validates a league name and creates the league with the selected timezone'
       name: 'Early birds',
       timezone: 'America/New_York',
       description: 'Start strong',
+      round_frequency: 'monthly',
     }),
   );
 });
 
 test('retains configuration edits after a rejected save and applies the retry', async () => {
+  mockAnchoredPicker();
   const league = setup('admin');
-  const updated = { ...league, name: 'Morning club', description: 'Early sessions' };
+  const updated = {
+    ...league,
+    name: 'Morning club',
+    description: 'Early sessions',
+    round_frequency: 'biweekly',
+  } as const;
   jest.mocked(leaguesApi.saveConfiguration).mockRejectedValueOnce(new ApiError(403));
   jest.mocked(leaguesApi.saveConfiguration).mockImplementation(async () => {
     jest.mocked(leaguesApi.detail).mockResolvedValue(updated);
@@ -291,9 +328,12 @@ test('retains configuration edits after a rejected save and applies the retry', 
   expect(await screen.findByText('Enter a league name.')).toBeVisible();
   fireEvent.changeText(screen.getByLabelText('League name'), 'Morning club');
   fireEvent.changeText(screen.getByLabelText('League description'), '  Early sessions  ');
+  fireEvent.press(button('Round frequency: Weekly'));
+  fireEvent.press(await findButton('Every two weeks'));
   fireEvent.press(button('Save'));
   expect(await screen.findByText('Only a league admin can do that.')).toBeVisible();
   expect(screen.getByLabelText('League name')).toHaveDisplayValue('Morning club');
+  expect(button('Round frequency: Every two weeks')).toBeVisible();
   fireEvent.press(button('Save'));
   expect(await screen.findByText('Early sessions')).toBeVisible();
   const [id, form] = jest.mocked(leaguesApi.saveConfiguration).mock.calls[1];
@@ -302,7 +342,23 @@ test('retains configuration edits after a rejected save and applies the retry', 
     name: 'Morning club',
     description: 'Early sessions',
     remove_picture: false,
+    round_frequency: 'biweekly',
   });
+  fireEvent.press(screen.getByRole('tab', { name: 'League rules' }));
+  expect(await screen.findByText('Next round: Every two weeks')).toBeVisible();
+  expect(screen.getByText('Weekly · Nov 16, 2026 – Nov 22, 2026')).toBeVisible();
+});
+
+test('allows another admin to edit metadata without sending the creator-only schedule', async () => {
+  const league = setup('admin', 2, 2, 'en', 2);
+  jest.mocked(leaguesApi.saveConfiguration).mockResolvedValue(league);
+  await openInformation();
+  fireEvent.press(button('Edit league'));
+  expect(screen.queryByRole('button', { name: /^Round frequency:/ })).toBeNull();
+  fireEvent.press(button('Save'));
+  await waitFor(() => expect(leaguesApi.saveConfiguration).toHaveBeenCalledTimes(1));
+  const [, form] = jest.mocked(leaguesApi.saveConfiguration).mock.calls[0];
+  expect(JSON.parse(String(form.get('data')))).not.toHaveProperty('round_frequency');
 });
 
 test('retries a role change and displays the updated member permissions', async () => {
@@ -446,7 +502,7 @@ test('generates a shareable invitation and recovers when copying fails', async (
 test('Spanish league entry preserves names and localizes creation', async () => {
   setup('admin', 2, 2, 'es');
   expect(await screen.findByRole('button', { name: 'Early birds' })).toBeTruthy();
-  expect(screen.getByText('#2 esta semana')).toBeTruthy();
+  expect(screen.getByText('#2 en esta ronda')).toBeTruthy();
   fireEvent.press(screen.getByRole('button', { name: 'Crear liga' }));
   expect(screen.getByLabelText('Nombre de la liga')).toBeTruthy();
   expect(screen.getByText('Zona horaria')).toBeTruthy();

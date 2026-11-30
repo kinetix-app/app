@@ -1,6 +1,8 @@
 import { z } from 'zod/v4';
 
 const id = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
+export const roundFrequencySchema = z.enum(['weekly', 'biweekly', 'monthly']);
+export type RoundFrequency = z.infer<typeof roundFrequencySchema>;
 export const leaguePicturePathSchema = z
   .string()
   .regex(/^\/api\/v1\/leagues\/[1-9]\d*\/picture(?:\?v=[a-zA-Z0-9-]+)?$/);
@@ -17,6 +19,7 @@ export const leagueSchema = z.object({
   picture_url: leaguePicturePathSchema.nullable().default(null),
   timezone: z.string().nullable(),
   role: z.string().nullable(),
+  round_frequency: roundFrequencySchema.default('weekly'),
 });
 export const leagueDetailSchema = leagueSchema.extend({
   creator_id: id,
@@ -66,6 +69,7 @@ export const createSchema = z.object({
         return false;
       }
     }, 'Enter a valid IANA timezone.'),
+  round_frequency: roundFrequencySchema.default('weekly'),
 });
 export const leagueListItemSchema = leagueSchema.extend({
   member_count: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
@@ -144,8 +148,9 @@ const roundDates = {
 export const roundsSchema = z.object({
   timezone: z.string(),
   current_round_id: id,
-  rounds: z.array(z.object({ id, ...roundDates })),
+  rounds: z.array(z.object({ id, ...roundDates, round_frequency: roundFrequencySchema })),
 });
+export type LeagueRound = z.infer<typeof roundsSchema>['rounds'][number];
 export const standingsPageSchema = z.object({
   items: z.array(standingSchema),
   next_offset: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).nullable(),
