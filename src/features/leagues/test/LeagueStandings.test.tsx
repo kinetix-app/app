@@ -1,3 +1,4 @@
+import { legacyScoringRules } from '../schemas';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import { AccessibilityInfo, FlatList, View } from 'react-native';
@@ -24,12 +25,14 @@ const currentRound = {
   start_at: '2026-11-15T23:00:00Z',
   end_at: '2026-11-29T23:00:00Z',
   round_frequency: 'biweekly',
+  scoring_rules: legacyScoringRules,
 } as const;
 const pastRound = {
   id: 1,
   start_at: '2026-11-08T23:00:00Z',
   end_at: '2026-11-15T23:00:00Z',
   round_frequency: 'weekly',
+  scoring_rules: legacyScoringRules,
 } as const;
 const alice = {
   user_id: 1,
@@ -117,6 +120,35 @@ test('defaults to the current round, loads more rankings and switches period', a
   ).toBeTruthy();
 });
 
+test('switches cumulative rankings between the formulas saved on different rounds', async () => {
+  const updatedRules = { ...legacyScoringRules, formula: 'workout_count' } as const;
+  jest.mocked(leaguesApi.rounds).mockResolvedValue({
+    timezone: 'Europe/Madrid',
+    current_round_id: 2,
+    rounds: [{ ...currentRound, scoring_rules: updatedRules }, pastRound],
+  });
+  jest.mocked(leaguesApi.standingsPage).mockResolvedValue({ items: [alice], next_offset: null });
+  render(
+    <QueryClientProvider client={client}>
+      <LeagueStandings leagueId={9} accountId={1} />
+    </QueryClientProvider>,
+  );
+  fireEvent.press(
+    await screen.findByRole('button', { name: 'About scoring formula: Workout count' }),
+  );
+  expect(screen.getByText(/Earn one point per completed gym workout/)).toBeVisible();
+  fireEvent.press(screen.getByRole('button', { name: 'Close workout count' }));
+  selectRound('Current round', 'All rounds');
+  fireEvent.press(
+    screen.getByRole('button', { name: 'Cumulative scoring formula: Workout count' }),
+  );
+  fireEvent.press(screen.getByRole('button', { name: 'Gym volume' }));
+  expect(
+    await screen.findByRole('button', { name: 'About scoring formula: Gym volume' }),
+  ).toBeVisible();
+  expect(leaguesApi.standingsPage).toHaveBeenCalledWith(9, 'gym_volume', 0, expect.anything());
+});
+
 test('opens a member page, loads older credited workouts, hides peer calculations and keeps the period on back', async () => {
   jest.mocked(leaguesApi.rounds).mockResolvedValue({
     timezone: 'Europe/Madrid',
@@ -149,7 +181,12 @@ test('opens a member page, loads older credited workouts, hides peer calculation
   expect(trainingApi.session).not.toHaveBeenCalled();
   act(() => view.UNSAFE_getByType(FlatList).props.onEndReached());
   expect(await screen.findByText('Workout #11')).toBeTruthy();
-  expect(leaguesApi.scoreHistory).toHaveBeenCalledWith(9, 1, '2026-11-17', expect.anything());
+  expect(leaguesApi.scoreHistory).toHaveBeenCalledWith(
+    9,
+    1,
+    { localDay: '2026-11-17' },
+    expect.anything(),
+  );
   fireEvent.press(screen.getByRole('button', { name: 'Back to standings' }));
   expect(screen.getByRole('button', { name: 'Select round: All rounds' })).toBeTruthy();
 });

@@ -1,7 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { LeagueRules } from '../components/LeagueRules';
-import { nameSchema } from '../schemas';
+import { legacyScoringRules, nameSchema } from '../schemas';
 
 jest.mock('@expo/vector-icons/Ionicons', () => () => null);
 
@@ -14,6 +14,7 @@ test('opens dismissible rule tips without adding details to the rule rows', () =
         start_at: '2026-11-15T23:00:00Z',
         end_at: '2026-11-22T23:00:00Z',
         round_frequency: 'weekly',
+        scoring_rules: legacyScoringRules,
       }}
       configuredFrequency="monthly"
     />,

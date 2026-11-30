@@ -1,3 +1,4 @@
+import { legacyScoringRules } from '../schemas';
 import React from 'react';
 import { LanguageProvider } from '@/i18n/Language';
 import { AccessibilityInfo, Modal, Share, Text as MockText, View } from 'react-native';
@@ -106,6 +107,7 @@ function setup(
         start_at: '2026-11-15T23:00:00Z',
         end_at: '2026-11-22T23:00:00Z',
         round_frequency: 'weekly',
+        scoring_rules: legacyScoringRules,
       },
     ],
   });
@@ -303,6 +305,7 @@ test('creates the league with its selected timezone and round frequency', async 
       timezone: 'America/New_York',
       description: 'Start strong',
       round_frequency: 'monthly',
+      scoring_rules: legacyScoringRules,
     }),
   );
 });

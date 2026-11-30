@@ -88,6 +88,7 @@ export function LeagueInformation({
           timezone={league.timezone}
           currentRound={currentRound}
           configuredFrequency={league.round_frequency}
+          configuredScoring={league.scoring_rules}
         />
         {needsSchedule && rounds.isPending ? (
           <ActivityIndicator

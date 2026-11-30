@@ -180,6 +180,81 @@ test('creator schedules a frequency change beyond the current league-local round
   await expect(page.getByText('Next round: Every two weeks', { exact: true })).toBeVisible();
 });
 
+test('named scoring rules score eligible workouts and defer changes to the next round', async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  await prepareAccounts();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, 0);
+  await page.getByRole('tab', { name: 'League', exact: true }).click();
+  await page.getByRole('button', { name: 'Create league', exact: true }).click();
+  const name = `Acceptance league scoring ${randomUUID().slice(0, 8)}`;
+  await page.getByLabel('League name', { exact: true }).fill(name);
+  await page.getByRole('button', { name: 'Scoring formula: Gym volume', exact: true }).click();
+  await page.getByRole('button', { name: 'Workout count', exact: true }).click();
+  await page.getByRole('button', { name: 'Minimum workout duration: None', exact: true }).click();
+  await page.getByRole('button', { name: '10 minutes', exact: true }).click();
+  await page.getByRole('button', { name: 'Daily workout limit: 1 workout', exact: true }).click();
+  await page.getByRole('button', { name: '2 workouts', exact: true }).click();
+  await page.getByRole('button', { name: 'Create league', exact: true }).click();
+  const information = page.getByRole('button', { name: `View league information for ${name}` });
+  await expect(information).toBeVisible();
+  const { id } = (await (await request(0, '/leagues')).json()).find(
+    (item: { name: string }) => item.name === name,
+  );
+  const league = `/leagues/${id}`;
+  const rules = { formula: 'workout_count', minimum_workout_minutes: 10, daily_workout_limit: 2 };
+  expect((await (await request(0, league)).json()).scoring_rules).toEqual(rules);
+  await expect(
+    page.getByRole('button', { name: 'About scoring formula: Workout count', exact: true }),
+  ).toBeVisible();
+
+  prepare(id);
+  const catalogue = await (await request(0, '/exercises?name=League%20acceptance%20press')).json();
+  const end = Date.now();
+  const workouts = [20, 15, 11, 5].map((minutes) => ({
+    client_session_id: randomUUID(),
+    started_at: new Date(end - minutes * 60_000).toISOString(),
+    ended_at: new Date(end).toISOString(),
+    exercises: [{ exercise_id: catalogue.items[0].id, sets: [{ reps: 10, weight_kg: '40' }] }],
+  }));
+  for (const payload of [...workouts, workouts[0]])
+    expect([200, 201]).toContain((await request(0, '/sessions', 'POST', payload)).status);
+  const count = await (
+    await request(0, `${league}/standings/page?scoring_formula=workout_count`)
+  ).json();
+  expect(count.items[0].score).toBe('2');
+  const contributions = await (await request(0, `${league}/standings/contributions`)).json();
+  expect(contributions.items).toHaveLength(2);
+  expect(
+    new Set(contributions.items.map((row: { session_id: number }) => row.session_id)).size,
+  ).toBe(2);
+
+  await information.click();
+  await page.getByRole('button', { name: 'Edit league', exact: true }).click();
+  await page.getByRole('button', { name: 'Scoring formula: Workout count', exact: true }).click();
+  await page.getByRole('button', { name: 'Training minutes', exact: true }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Edit league', exact: true })).toBeVisible();
+  expect((await (await request(0, league)).json()).scoring_rules.formula).toBe('training_minutes');
+  const catalog = await (await request(0, `${league}/standings/rounds`)).json();
+  expect(
+    catalog.rounds.find((round: { id: number }) => round.id === catalog.current_round_id)
+      .scoring_rules,
+  ).toEqual(rules);
+
+  await page.reload();
+  await signIn(page, 0);
+  await page.getByRole('tab', { name: 'League', exact: true }).click();
+  await page.getByRole('button', { name, exact: true }).click();
+  await expect(
+    page.getByRole('button', { name: 'About scoring formula: Workout count', exact: true }),
+  ).toBeVisible();
+  await page.getByRole('tab', { name: 'Points breakdown', exact: true }).click();
+  await expect(page.getByText(/^Workout #/)).toHaveCount(2);
+});
+
 test('private league create/join, persisted scoring, isolation and independent saved-result acknowledgement', async ({
   page,
   browser,

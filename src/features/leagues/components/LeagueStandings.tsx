@@ -1,5 +1,6 @@
 import { getTranslation } from '@/i18n/catalog';
 import { useLanguage } from '@/i18n/Language';
+import { AnchoredPicker } from '@/components/AnchoredPicker';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import React, { useState } from 'react';
 import { ActivityIndicator, FlatList, Text, View } from 'react-native';
@@ -9,9 +10,17 @@ import { useHardwareBack } from '@/hooks/useHardwareBack';
 import { ApiError } from '@/services/apiClient';
 import { spacing, textStyles, usePalette } from '@/theme/tokens';
 import { leaguesApi, leagueViewGcTime } from '../api';
-import type { LeagueContribution, ScoreHistoryMember, StandingRow } from '../schemas';
+import {
+  legacyScoringRules,
+  type LeagueContribution,
+  type ScoreHistoryMember,
+  type ScoringFormula,
+  type StandingRow,
+} from '../schemas';
 import { roundFrequencyLabel, roundSchedule, useLeagueRounds } from '../roundSchedule';
+import { scoringFormulaLabel } from '../scoringRules';
 import { LeagueContributionRow } from './LeagueContributionRow';
+import { LeagueFormulaInfo } from './LeagueFormulaInfo';
 import { LeagueRoundPicker, type RoundSelection } from './LeagueRoundPicker';
 import { roundRange } from '../scoreDisplay';
 import { LeagueScoreHistory } from './LeagueScoreHistory';
@@ -62,25 +71,41 @@ export function LeagueStandings({
   const p = usePalette();
   const [view, setView] = useState<'rankings' | 'breakdown'>('rankings');
   const [roundSelection, setRoundSelection] = useState<RoundSelection>('current');
+  const [aggregateFormula, setAggregateFormula] = useState<ScoringFormula>();
   const [member, setMember] = useState<ScoreHistoryMember | null>(null);
   const rounds = useLeagueRounds(accountId, leagueId, active);
   const roundId = roundSelection === 'current' ? rounds.data?.current_round_id : roundSelection;
+  const catalog = rounds.data?.rounds ?? [];
+  const formulas = [
+    ...new Set(catalog.map((round) => (round.scoring_rules ?? legacyScoringRules).formula)),
+  ];
+  const currentRules =
+    catalog.find(({ id }) => id === rounds.data?.current_round_id)?.scoring_rules ??
+    legacyScoringRules;
+  const selectedRules =
+    catalog.find(({ id }) => id === roundId)?.scoring_rules ?? legacyScoringRules;
+  const cumulativeFormula =
+    aggregateFormula && formulas.includes(aggregateFormula)
+      ? aggregateFormula
+      : currentRules.formula;
+  const scope = roundId === null ? cumulativeFormula : roundId;
+  const requestScope = roundId === null && formulas.length === 1 ? null : scope;
   const rankings = useInfiniteQuery({
     gcTime: leagueViewGcTime,
-    queryKey: ['leagues', accountId, leagueId, 'rankings', roundId],
+    queryKey: ['leagues', accountId, leagueId, 'rankings', scope],
     initialPageParam: 0,
     enabled: active && view === 'rankings' && roundId !== undefined && rounds.isSuccess,
     queryFn: ({ pageParam, signal }) =>
-      leaguesApi.standingsPage(leagueId, roundId ?? null, pageParam, signal),
+      leaguesApi.standingsPage(leagueId, requestScope ?? null, pageParam, signal),
     getNextPageParam: (page) => page.next_offset ?? undefined,
   });
   const contributions = useInfiniteQuery({
     gcTime: leagueViewGcTime,
-    queryKey: ['leagues', accountId, leagueId, 'contributions', roundId],
+    queryKey: ['leagues', accountId, leagueId, 'contributions', scope],
     initialPageParam: 0,
     enabled: active && view === 'breakdown' && roundId !== undefined && rounds.isSuccess,
     queryFn: ({ pageParam, signal }) =>
-      leaguesApi.contributions(leagueId, roundId ?? null, pageParam, signal),
+      leaguesApi.contributions(leagueId, requestScope ?? null, pageParam, signal),
     getNextPageParam: (page) => page.next_offset ?? undefined,
   });
   useHardwareBack(() => {
@@ -123,7 +148,7 @@ export function LeagueStandings({
         new Map(
           contributions.data?.pages
             .flatMap((page) => page.items)
-            .map((row) => [`${row.user_id}:${row.local_day}`, row] as const),
+            .map((row) => [row.session_id, row] as const),
         ).values(),
       );
   function renderPagination() {
@@ -194,9 +219,7 @@ export function LeagueStandings({
     <FlatList
       key={view}
       data={rows}
-      keyExtractor={(item) =>
-        'position' in item ? String(item.user_id) : `${item.user_id}:${item.local_day}`
-      }
+      keyExtractor={(item) => String('position' in item ? item.user_id : item.session_id)}
       contentContainerStyle={[
         screenContentStyle,
         {
@@ -217,6 +240,25 @@ export function LeagueStandings({
                 selection={roundSelection}
                 options={options}
                 onSelect={setRoundSelection}
+              />
+              {roundId === null && formulas.length > 1 ? (
+                <AnchoredPicker
+                  selection={cumulativeFormula}
+                  options={formulas.map((formula) => ({
+                    value: formula,
+                    label: scoringFormulaLabel(formula, language),
+                  }))}
+                  onSelect={setAggregateFormula}
+                  labelPrefix={getTranslation(language)('leagues.cumulativeScoringFormula')}
+                  fallbackLabel={getTranslation(language)('leagues.cumulativeScoringFormula')}
+                  closeLabel={getTranslation(language)('leagues.closeScoringMenu')}
+                  icon="calculator-outline"
+                />
+              ) : null}
+              <LeagueFormulaInfo
+                key={scope}
+                formula={roundId === null ? cumulativeFormula : selectedRules.formula}
+                rules={roundId === null ? undefined : selectedRules}
               />
               <View
                 accessibilityRole="tablist"

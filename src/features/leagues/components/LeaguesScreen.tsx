@@ -16,10 +16,13 @@ import {
   createSchema,
   descriptionLimit,
   invitationToken,
+  legacyScoringRules,
   nameSchema,
   type RoundFrequency,
+  type ScoringRules,
   type ScoreHistoryMember,
 } from '../schemas';
+import { sameScoringRules } from '../scoringRules';
 import { LeagueAction, LeagueCard, LeagueIconButton, leagueStyles } from './LeagueUI';
 import { LeagueAvatar } from './LeagueAvatar';
 import { LeagueDialog } from './LeagueDialog';
@@ -33,6 +36,7 @@ import { leagueConfigurationForm } from './leaguePicture';
 import { LeaguePictureEditor, type LeaguePictureDraft } from './LeaguePictureEditor';
 import { LeagueResults } from './LeagueResults';
 import { LeagueScoreHistory } from './LeagueScoreHistory';
+import { LeagueScoringSettings } from './LeagueScoringSettings';
 import { LeagueStandings } from './LeagueStandings';
 
 type LeagueListItemData = Awaited<ReturnType<typeof leaguesApi.list>>[number];
@@ -170,6 +174,7 @@ export function LeaguesScreen({
     () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
   );
   const [roundFrequency, setRoundFrequency] = useState<RoundFrequency>('weekly');
+  const [scoringRules, setScoringRules] = useState<ScoringRules>(legacyScoringRules);
   const [input, setInput] = useState('');
   const [token, setToken] = useState(initialInvitation ?? '');
   const [error, setError] = useState('');
@@ -196,6 +201,7 @@ export function LeaguesScreen({
             timezone,
             description: description?.trim() || null,
             round_frequency: roundFrequency,
+            scoring_rules: scoringRules,
           },
           picture ?? undefined,
         ),
@@ -224,6 +230,10 @@ export function LeaguesScreen({
             ...(detail.data?.creator_id === accountId &&
             roundFrequency !== detail.data.round_frequency
               ? { round_frequency: roundFrequency }
+              : {}),
+            ...(detail.data?.creator_id === accountId &&
+            !sameScoringRules(scoringRules, detail.data.scoring_rules ?? legacyScoringRules)
+              ? { scoring_rules: scoringRules }
               : {}),
           },
           picture ?? undefined,
@@ -349,6 +359,7 @@ export function LeaguesScreen({
     setName(detail.data.name);
     setDescription(detail.data.description ?? '');
     setRoundFrequency(detail.data.round_frequency);
+    setScoringRules(detail.data.scoring_rules ?? legacyScoringRules);
     setPicture(undefined);
     setError('');
     setEditing(true);
@@ -530,6 +541,11 @@ export function LeaguesScreen({
                   onChange={setRoundFrequency}
                   disabled={pending}
                 />
+                <LeagueScoringSettings
+                  value={scoringRules}
+                  onChange={setScoringRules}
+                  disabled={pending}
+                />
                 <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
                   {getTranslation(language)('leagues.roundFrequencyEditHelp')}
                 </Text>
@@ -612,6 +628,11 @@ export function LeaguesScreen({
             onChange={setRoundFrequency}
             disabled={pending}
           />
+          <LeagueScoringSettings
+            value={scoringRules}
+            onChange={setScoringRules}
+            disabled={pending}
+          />
           {error ? (
             <Text accessibilityRole="alert" style={[textStyles['body-sm'], { color: p.danger }]}>
               {error}
@@ -627,6 +648,7 @@ export function LeaguesScreen({
                 timezone,
                 description: description?.trim() || null,
                 round_frequency: roundFrequency,
+                scoring_rules: scoringRules,
               });
               if (!result.success) {
                 setError(
@@ -654,6 +676,7 @@ export function LeaguesScreen({
               onPress={() => {
                 setMode('create');
                 setRoundFrequency('weekly');
+                setScoringRules(legacyScoringRules);
                 setError('');
               }}
             />

@@ -6,7 +6,18 @@ import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { radii, shadows, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
 import { roundFrequencyLabel, roundSchedule } from '../roundSchedule';
-import type { LeagueRound, RoundFrequency } from '../schemas';
+import {
+  legacyScoringRules,
+  type LeagueRound,
+  type RoundFrequency,
+  type ScoringRules,
+} from '../schemas';
+import {
+  dailyCreditSummary,
+  sameScoringRules,
+  scoringFormulaExplanation,
+  scoringFormulaLabel,
+} from '../scoringRules';
 import { LeagueCard, LeagueIconButton, leagueStyles } from './LeagueUI';
 
 const rules = [
@@ -51,10 +62,12 @@ export function LeagueRules({
   timezone,
   currentRound,
   configuredFrequency,
+  configuredScoring,
 }: Readonly<{
   timezone: string | null;
   currentRound?: LeagueRound;
   configuredFrequency?: RoundFrequency;
+  configuredScoring?: ScoringRules;
 }>) {
   const language = useLanguage();
   const t = getTranslation(language);
@@ -65,6 +78,11 @@ export function LeagueRules({
   const nextFrequency =
     currentRound && configuredFrequency && currentRound.round_frequency !== configuredFrequency
       ? configuredFrequency
+      : null;
+  const activeScoring = currentRound?.scoring_rules ?? legacyScoringRules;
+  const nextScoring =
+    currentRound && configuredScoring && !sameScoringRules(activeScoring, configuredScoring)
+      ? configuredScoring
       : null;
   const dismiss = () => setTip(null);
   useEffect(() => {
@@ -80,7 +98,10 @@ export function LeagueRules({
       </Text>
       <View>
         {rules.map((rule, index) => {
-          const summary = rule.id === 'roundSchedule' && schedule ? schedule : t(rule.summaryKey);
+          let summary = t(rule.summaryKey);
+          if (rule.id === 'roundSchedule' && schedule) summary = schedule;
+          if (rule.id === 'score') summary = scoringFormulaLabel(activeScoring.formula, language);
+          if (rule.id === 'dailyCredit') summary = dailyCreditSummary(activeScoring, language);
           return (
             <Pressable
               key={rule.id}
@@ -111,6 +132,14 @@ export function LeagueRules({
                   <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
                     {t('leagues.nextRoundFrequency', {
                       frequency: roundFrequencyLabel(nextFrequency, language),
+                    })}
+                  </Text>
+                ) : null}
+                {rule.id === 'score' && nextScoring ? (
+                  <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+                    {t('leagues.nextRoundScoring', {
+                      formula: scoringFormulaLabel(nextScoring.formula, language),
+                      rules: dailyCreditSummary(nextScoring, language),
                     })}
                   </Text>
                 ) : null}
@@ -163,7 +192,9 @@ export function LeagueRules({
                   role="status"
                   style={[textStyles.body, { color: p.ink }]}
                 >
-                  {t(tip.detailKey)}
+                  {tip.id === 'score'
+                    ? scoringFormulaExplanation(activeScoring.formula, language)
+                    : t(tip.detailKey)}
                   {tip.id === 'roundSchedule' && currentRound
                     ? ` ${t(`leagues.roundFrequencyHelp_${currentRound.round_frequency}`)}`
                     : null}

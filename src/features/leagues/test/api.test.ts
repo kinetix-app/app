@@ -11,7 +11,7 @@ test('keeps round filters, offsets and cancellation on the standings and history
   await leaguesApi.standingsPage(9, 2, 0, signal);
   await leaguesApi.contributions(9, 2, 20, signal);
   await leaguesApi.scoreHistory(9, 8, null, signal);
-  await leaguesApi.scoreHistory(9, 8, '2026-11-17', signal);
+  await leaguesApi.scoreHistory(9, 8, { localDay: '2026-11-17', sessionId: 42 }, signal);
   expect(get.mock.calls).toEqual([
     ['/api/v1/leagues/9/standings/page?offset=20', { signal, schema: standingsPageSchema }],
     [
@@ -24,7 +24,7 @@ test('keeps round filters, offsets and cancellation on the standings and history
     ],
     ['/api/v1/leagues/9/members/8/score-history', { signal, schema: scoreHistoryPageSchema }],
     [
-      '/api/v1/leagues/9/members/8/score-history?before=2026-11-17',
+      '/api/v1/leagues/9/members/8/score-history?before=2026-11-17&before_session_id=42',
       { signal, schema: scoreHistoryPageSchema },
     ],
   ]);
