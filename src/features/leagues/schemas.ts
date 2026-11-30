@@ -151,6 +151,7 @@ export const pendingResultsSchema = z.array(
     end_at: z.string(),
     standings: z.array(standingSchema),
     loser_user_ids: z.array(id),
+    penalty_options: z.array(z.string().min(1)).max(20).optional(),
   }),
 );
 export type PendingResult = z.infer<typeof pendingResultsSchema>[number];

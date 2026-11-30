@@ -1065,5 +1065,12 @@
     "saveError": "Could not save the penalty pool. Please try again.",
     "invalidPool": "Enter up to 20 distinct penalties, each 120 characters or fewer.",
     "saveForbidden": "Only league administrators can edit the penalty pool."
+  },
+  "leaguePenaltyDraw": {
+    "title": "Penalty roulette",
+    "spin": "Spin",
+    "spinning": "Spinning…",
+    "revealError": "Could not reveal the penalty. Press Spin to try again.",
+    "selected": "Selected penalty"
   }
 }

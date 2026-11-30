@@ -30,11 +30,8 @@ async def main():
             if not row["name"].startswith("Acceptance league"):
                 raise SystemExit("Only run-owned acceptance leagues may be prepared")
             start, end = weekly_bounds(datetime.now(UTC), row["timezone"])
-            before = (
-                start - timedelta(days=7)
-                if len(sys.argv) > 2 and sys.argv[2] == "history"
-                else start
-            )
+            mode = sys.argv[2] if len(sys.argv) > 2 else None
+            before = start - timedelta(days=7) if mode in {"history", "roulette"} else start
             await conn.execute(league.update().where(league.c.id == lid).values(created_at=before))
             await conn.execute(
                 league_round.update()
@@ -50,6 +47,14 @@ async def main():
                 .where(league_member.c.league_id == lid)
                 .values(joined_at=before)
             )
+            if mode == "roulette":
+                from app.features.leagues.penalties import league_penalty_pool
+
+                await conn.execute(
+                    league_penalty_pool.update()
+                    .where(league_penalty_pool.c.league_id == lid)
+                    .values(effective_at=before)
+                )
         else:
             if (
                 await conn.scalar(

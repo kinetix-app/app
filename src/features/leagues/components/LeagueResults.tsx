@@ -7,6 +7,7 @@ import { radii, shadows, spacing, textStyles, usePalette } from '@/theme/tokens'
 import { leaguesApi } from '../api';
 import { LeagueAction, LeagueRankingRow } from './LeagueUI';
 import type { PendingResult } from '../schemas';
+import { LeaguePenaltyRoulette } from './LeaguePenaltyRoulette';
 
 export function LeagueResults({
   accountId,
@@ -108,6 +109,14 @@ export function LeagueResults({
                 ? `${getTranslation(language)('socialAdditional.lowestScore_833e0b')}: ${losers.map((row) => row.display_name ?? getTranslation(language)('socialAdditional.member_10100e')).join(', ')}`
                 : getTranslation(language)('socialAdditional.noLosingOutcomeForThisRound_2d02c6')}
             </Text>
+            {result.penalty_options?.length ? (
+              <LeaguePenaltyRoulette
+                key={`${accountId}:${leagueId}:${result.id}`}
+                leagueId={leagueId}
+                resultId={result.id}
+                options={result.penalty_options}
+              />
+            ) : null}
             <Text accessibilityRole="header" style={[textStyles.body, { color: p.ink }]}>
               {getTranslation(language)('socialAdditional.finalStandings_98dfa9')}
             </Text>

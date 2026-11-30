@@ -48,7 +48,7 @@ async function verifyLeaguePicturePreview(page: Page, name: string) {
   await expect(enlarge).toBeVisible();
 }
 
-function prepare(lid?: number, history = false) {
+function prepare(lid?: number, mode?: 'history' | 'roulette') {
   if (!process.env.KINETIX_BACKEND_ROOT) throw new Error('Set KINETIX_BACKEND_ROOT');
   execFileSync(
     'uv',
@@ -58,7 +58,7 @@ function prepare(lid?: number, history = false) {
       '--no-build',
       'python',
       path.resolve('e2e/web/league_fixture.py'),
-      ...(lid ? [String(lid), ...(history ? ['history'] : [])] : []),
+      ...(lid ? [String(lid), ...(mode ? [mode] : [])] : []),
     ],
     {
       cwd: process.env.KINETIX_BACKEND_ROOT,
@@ -253,6 +253,83 @@ test('named scoring rules score eligible workouts and defer changes to the next 
   ).toBeVisible();
   await page.getByRole('tab', { name: 'Points breakdown', exact: true }).click();
   await expect(page.getByText(/^Workout #/)).toHaveCount(2);
+});
+
+test('a delegated admin schedules a penalty pool and Spin reveals the saved draw', async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  await prepareAccounts();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const name = `Acceptance league roulette ${randomUUID().slice(0, 8)}`;
+  const created = await request(0, '/leagues', 'POST', { name, timezone: 'UTC' });
+  expect(created.status).toBe(201);
+  const { id } = await created.json();
+  const league = `/leagues/${id}`;
+  const { token } = await (await request(0, `${league}/invitations`, 'POST')).json();
+  expect((await request(1, `/league-invitations/${token}/accept`, 'POST')).status).toBe(200);
+  const bob = await (await request(1, '/me')).json();
+  const pool = `${league}/penalty-pool`;
+  const options = ['Choose the next playlist', 'Pick the next warm-up'];
+  expect((await request(1, pool, 'PUT', { penalties: options })).status).toBe(403);
+  expect((await request(2, pool)).status).toBe(404);
+  expect(
+    (await request(0, `${league}/members/${bob.id}/role`, 'PATCH', { role: 'admin' })).status,
+  ).toBe(200);
+
+  async function openLeague() {
+    await signIn(page, 1);
+    await page.getByRole('tab', { name: 'League', exact: true }).click();
+    await page.getByRole('button', { name, exact: true }).click();
+  }
+  async function openRules() {
+    await page.getByRole('button', { name: `View league information for ${name}` }).click();
+    await page.getByRole('tab', { name: 'League rules', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Penalty pool', exact: true })).toBeVisible();
+  }
+
+  await openLeague();
+  await openRules();
+  await page.getByRole('button', { name: 'Edit penalty pool', exact: true }).click();
+  for (const option of options) {
+    await page.getByRole('textbox', { name: 'New penalty', exact: true }).fill(option);
+    await page.getByRole('button', { name: 'Add penalty', exact: true }).click();
+  }
+  await page.getByRole('button', { name: 'Save penalty pool', exact: true }).click();
+  await expect(page.getByRole('heading', { name: /^Next round / })).toBeVisible();
+  const saved = await (await request(0, pool)).json();
+  expect(saved.active_penalties).toEqual([]);
+  expect(saved.configured_penalties).toEqual(options);
+  expect(saved.takes_effect_at).toBeTruthy();
+  await page.reload();
+  await openLeague();
+  await openRules();
+  for (const option of options) await expect(page.getByText(option, { exact: true })).toBeVisible();
+
+  // Age the run-owned league and its scheduled pool. The real API closes and draws the result.
+  prepare(id, 'roulette');
+  await page.reload();
+  await openLeague();
+  await expect(page.getByRole('heading', { name: 'Round result', exact: true })).toBeVisible();
+  const [result] = await (await request(1, `${league}/results/pending`)).json();
+  expect(result.loser_user_ids).toHaveLength(2);
+  expect(result.penalty_options).toEqual(options);
+  expect(result).not.toHaveProperty('selected_penalty_index');
+  const spin = `${league}/results/${result.id}/spin`;
+  await page.route(`**${spin}`, (route) => route.abort('failed'), { times: 1 });
+  const button = page.getByRole('button', { name: 'Spin', exact: true });
+  await button.click();
+  await expect(page.getByRole('alert')).toContainText('Could not reveal the penalty');
+  await button.click();
+  await expect(page.getByText('Selected penalty', { exact: true })).toBeVisible();
+  const choice = await (await request(0, spin, 'POST')).json();
+  expect(choice.penalty).toBe(options[choice.selected_index]);
+  await expect(page.getByText(choice.penalty, { exact: true })).toBeVisible();
+  await expect(button).toHaveCount(0);
+  expect((await request(2, spin, 'POST')).status).toBe(404);
+  await page.getByRole('button', { name: 'Got it', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Round result', exact: true })).toHaveCount(0);
+  expect(await (await request(1, spin, 'POST')).json()).toEqual(choice);
 });
 
 test('private league create/join, persisted scoring, isolation and independent saved-result acknowledgement', async ({
@@ -523,7 +600,7 @@ test('private league create/join, persisted scoring, isolation and independent s
       .every((entry: { calculation?: unknown }) => !entry.calculation),
   ).toBe(true);
   // Reopen, display persisted closed all-zero round, and acknowledge as A only.
-  prepare(lid, true);
+  prepare(lid, 'history');
   await page.getByRole('button', { name: 'Back to league', exact: true }).click();
   await page.getByRole('button', { name: 'Back to leagues' }).click();
   await expect(page.getByRole('tab', { name: 'League', exact: true })).toBeVisible();

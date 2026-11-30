@@ -16,11 +16,11 @@ The creator can choose Gym volume, Workout count or Training minutes, plus the m
 
 Weekly and fortnightly rounds close Mondays at 00:00 in the league timezone. Monthly rounds close at 00:00 on the first of each month. The first round and the first round after a change run until the next closing boundary of their cadence. Frequency edits preserve the active round and history, and take effect at the next round. Historical persistence-only leagues without an agreed timezone/exact membership timestamp require explicit migration; the app shows a calendar error rather than inventing history.
 
-A selected league fetches persisted pending round outcomes oldest first. The dialog identifies every tied lowest-score member (or no losing outcome with fewer than two participants) and shows saved standings. Only pressing **Got it** acknowledges the displayed result for your membership. Failed acknowledgement retains the dialog for retry. Acknowledged results do not automatically return after reopening; crashes or simultaneous devices can display an unacknowledged result again. Closure assigns no penalty and publishes no post.
+A selected league fetches persisted pending round outcomes oldest first. The dialog identifies every tied lowest-score member (or no losing outcome with fewer than two participants) and shows saved standings. When a round has losers and an eligible pool, **Spin** animates to the one saved penalty shared by the losers. Retrying or another member spinning reveals the same choice. **Got it** acknowledges the result for your membership. Failed acknowledgement retains the dialog for retry. Closure publishes no post.
 
 Members can view the active penalty pool in League rules. Admins can add or remove league-owned entries and review the list scheduled for next round. Saving an empty list clears the pool at the next boundary.
 
-Roulette, social sharing, custom challenges, leaving/expulsion/transfer/deletion are outside this increment.
+Social sharing, custom challenges, leaving, expulsion, ownership transfer and deletion are outside this increment.
 
 ## Verification
 
