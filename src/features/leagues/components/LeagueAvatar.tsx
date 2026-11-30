@@ -61,6 +61,7 @@ export function LeagueAvatar({
   preview,
   retryable = false,
   invitationToken,
+  onOpenPicture,
 }: Readonly<{
   accountId: number;
   path?: string | null;
@@ -70,8 +71,10 @@ export function LeagueAvatar({
   preview?: string;
   retryable?: boolean;
   invitationToken?: string;
+  onOpenPicture?: (uri: string) => void;
 }>) {
   const language = useLanguage();
+  const t = getTranslation(language);
   const p = usePalette();
   const { uri, failed, loading, setFailedUri, retry } = useLeaguePhoto(
     accountId,
@@ -79,33 +82,59 @@ export function LeagueAvatar({
     preview,
     invitationToken,
   );
-  let label: string;
-  if (member) label = getTranslation(language)('leagues.profilePicture', { name });
-  else label = getTranslation(language)('leagues.leaguePicture', { name });
+  const label = t(member ? 'leagues.profilePicture' : 'leagues.leaguePicture', { name });
+  const avatar = (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: radii['radius-pill'],
+        backgroundColor: p['brand-soft'],
+        overflow: 'hidden',
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <LeagueAvatarVisual
+        uri={uri}
+        failed={Boolean(failed)}
+        loading={loading}
+        member={member}
+        name={name}
+        label={label}
+        size={size}
+        onImageError={() => uri && setFailedUri(uri)}
+      />
+    </View>
+  );
   return (
     <View style={{ alignItems: 'center', gap: spacing['space-2'], flexShrink: 0 }}>
-      <View
-        style={{
-          width: size,
-          height: size,
-          borderRadius: radii['radius-pill'],
-          backgroundColor: p['brand-soft'],
-          overflow: 'hidden',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <LeagueAvatarVisual
-          uri={uri}
-          failed={Boolean(failed)}
-          loading={loading}
-          member={member}
-          name={name}
-          label={label}
-          size={size}
-          onImageError={() => uri && setFailedUri(uri)}
-        />
-      </View>
+      {onOpenPicture && uri && !failed ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('leagues.enlargeLeaguePicture', { name })}
+          onPress={() => onOpenPicture(uri)}
+          style={({ pressed }) => ({ opacity: pressed ? 0.65 : 1 })}
+        >
+          {avatar}
+          <Ionicons
+            name="expand-outline"
+            size={14}
+            color={p.ink}
+            aria-hidden
+            style={{
+              position: 'absolute',
+              bottom: 0,
+              right: 0,
+              padding: spacing['space-1'],
+              borderRadius: radii['radius-pill'],
+              backgroundColor: p['surface-300'],
+            }}
+          />
+        </Pressable>
+      ) : (
+        avatar
+      )}
       {failed && retryable && path ? (
         <Pressable
           accessibilityRole="button"

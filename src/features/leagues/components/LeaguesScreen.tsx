@@ -363,6 +363,7 @@ export function LeaguesScreen({
     if (selected !== null)
       return (
         <LeaguePageHeader
+          key={selected}
           accountId={accountId}
           title={leagueTitle}
           picture={detail.data?.picture_url}
@@ -379,6 +380,7 @@ export function LeaguesScreen({
           onBack={back}
           disabled={pending}
           onOpen={!information && detail.data ? openInformation : undefined}
+          enlargePicture={information && !editing}
           navigationLabel={navigationLabel}
           onEdit={information && !editing && detail.data?.role === 'admin' ? beginEdit : undefined}
         />
@@ -696,6 +698,7 @@ export function LeaguesScreen({
         ) : null}
         {active && token ? (
           <LeagueInvitationCard
+            key={token}
             accountId={accountId}
             token={token}
             invitation={preview.data}

@@ -1,10 +1,11 @@
 import { getTranslation } from '@/i18n/catalog';
 import { useLanguage } from '@/i18n/Language';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import React from 'react';
-import { Pressable, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { Modal, Pressable, Text, View } from 'react-native';
 import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
 import { LeagueAvatar } from './LeagueAvatar';
+import { LeaguePicturePreview } from './LeaguePicturePreview';
 import { leagueStyles } from './LeagueUI';
 
 export function LeaguePageHeader({
@@ -19,6 +20,7 @@ export function LeaguePageHeader({
   navigationLabel,
   onEdit,
   disabled,
+  enlargePicture,
 }: Readonly<{
   accountId: number;
   title: string;
@@ -31,12 +33,22 @@ export function LeaguePageHeader({
   navigationLabel: string;
   onEdit?: () => void;
   disabled?: boolean;
+  enlargePicture?: boolean;
 }>) {
   const language = useLanguage();
   const p = usePalette();
+  const [previewUri, setPreviewUri] = useState<string>();
+  const closePreview = () => setPreviewUri(undefined);
   const identity = (
     <>
-      <LeagueAvatar accountId={accountId} name={title} path={picture} member={member} size={44} />
+      <LeagueAvatar
+        accountId={accountId}
+        name={title}
+        path={picture}
+        member={member}
+        size={44}
+        onOpenPicture={enlargePicture && !onOpen && !disabled ? setPreviewUri : undefined}
+      />
       <View style={{ flex: 1, minWidth: 0, gap: spacing['space-1'] }}>
         <Text
           accessibilityRole="header"
@@ -109,6 +121,11 @@ export function LeaguePageHeader({
           ) : null}
         </View>
       )}
+      {previewUri && enlargePicture ? (
+        <Modal animationType="fade" onRequestClose={closePreview}>
+          <LeaguePicturePreview name={title} uri={previewUri} onClose={closePreview} />
+        </Modal>
+      ) : null}
     </View>
   );
 }

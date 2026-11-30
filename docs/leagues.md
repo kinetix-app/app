@@ -8,6 +8,8 @@ List ranks use the same league-local current week and shared-rank ties as curren
 
 Admins can stage a picture selection or removal while editing. Save applies the name, description and picture together. Failed saves retain the draft for retry. JPEG, PNG and WebP files up to 5 MiB are normalized by the backend. Existing leagues retain a trophy fallback. List/header images refresh after saving and persist across reloads. Members can read pictures through authenticated endpoints; outsiders cannot.
 
+Tap the league picture in an invitation preview or in League information to see the full image. Closing it returns to the same invitation or information view.
+
 Member lists, standings, daily contributions and result standings show each person beside their current profile image, with an initial fallback. Uploaded profile images use a league-scoped, member-authorized image endpoint rather than exposing another account’s private profile route. Existing HTTPS profile images are supported. Historical result names/scores remain saved while profile pictures refresh. Rules are fixed; this view does not introduce custom scoring or calendar editing.
 
 Selected leagues show the approved fixed rules, current/past round standings, general standings and daily contributions. Integer scores remain exact decimal strings. Only your contributions expose source workout and calculation inputs; another member cannot inspect your body weight or private workout details. The fixed score is confirmed gym volume × elapsed hours / snapshotted profile weight, rounded to an integer with halves up. Each local start day credits only the highest scoring session; equal scores use earliest completion then source ID.

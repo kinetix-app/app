@@ -514,6 +514,9 @@
   "leagues": {
     "profilePicture": "Imagen de perfil de {{name}}",
     "leaguePicture": "Imagen de liga de {{name}}",
+    "enlargeLeaguePicture": "Ampliar la imagen de la liga {{name}}",
+    "enlargedLeaguePicture": "Imagen ampliada de la liga {{name}}",
+    "closeLeaguePicture": "Cerrar imagen de la liga",
     "retry": "Reintentar {{label}}",
     "retryPicture": "Reintentar imagen",
     "loading": "Cargando {{label}}",

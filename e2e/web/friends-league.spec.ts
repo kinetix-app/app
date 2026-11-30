@@ -34,6 +34,20 @@ async function signIn(page: Page, index: number, route = '/') {
     timeout: 30000,
   });
 }
+
+async function verifyLeaguePicturePreview(page: Page, name: string) {
+  const enlarge = page.getByRole('button', { name: `Enlarge ${name} league picture`, exact: true });
+  const thumbnail = await enlarge.boundingBox();
+  expect(thumbnail).not.toBeNull();
+  await enlarge.click();
+  const picture = page.getByRole('img', { name: `Enlarged ${name} league picture`, exact: true });
+  await expect(picture).toBeVisible();
+  expect((await picture.boundingBox())!.width).toBeGreaterThan(thumbnail!.width);
+  await page.getByRole('button', { name: 'Close league picture', exact: true }).click();
+  await expect(picture).toHaveCount(0);
+  await expect(enlarge).toBeVisible();
+}
+
 function prepare(lid?: number, history = false) {
   if (!process.env.KINETIX_BACKEND_ROOT) throw new Error('Set KINETIX_BACKEND_ROOT');
   execFileSync(
@@ -70,12 +84,14 @@ test('private league create/join, persisted scoring, isolation and independent s
   await page.setViewportSize({ width: 390, height: 844 });
   prepare();
   for (let i = 0; i < 3; i++) {
-    expect((await request(i, '/auth/me')).status).toBe(200);
+    expect((await request(i, '/me')).status).toBe(200);
     expect(
       (
         await request(i, '/me/profile', 'PATCH', {
           display_name: ['League Alice', 'League Bob', 'League Outsider'][i],
           age: 30,
+          sex: 'female',
+          activity_level: 'moderate',
           height_cm: '170',
           weight_kg: '80',
           measurement_system: 'metric',
@@ -133,6 +149,8 @@ test('private league create/join, persisted scoring, isolation and independent s
   expect((await (await request(0, `/leagues/${lid}`)).json()).timezone).toBe(timezone);
   await expect(page.getByRole('tab', { name: 'League', exact: true })).toHaveCount(0);
   await expect(page.getByRole('img', { name: `${name} league picture` })).toBeVisible();
+  await verifyLeaguePicturePreview(page, name);
+  await expect(page.getByRole('tab', { name: 'About', exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Generate invitation' }).click();
   await expect(page.getByRole('heading', { name: 'Invitation link', exact: true })).toBeVisible();
@@ -180,6 +198,8 @@ test('private league create/join, persisted scoring, isolation and independent s
   }).format(new Date(preview.created_at));
   await expect(bob.getByText(created, { exact: true })).toBeVisible();
   await expect(bob.getByRole('img', { name: `${name} league picture`, exact: true })).toBeVisible();
+  await verifyLeaguePicturePreview(bob, name);
+  await expect(bob.getByRole('button', { name: 'Join league', exact: true })).toBeVisible();
   await bob.screenshot({ path: '.codex/artifacts/previews/league-invitation.png' });
   expect(
     (await (await request(1, '/leagues')).json()).some((item: { id: number }) => item.id === lid),
@@ -507,6 +527,7 @@ test('private league create/join, persisted scoring, isolation and independent s
   await expect(page.getByRole('button', { name: 'Edit league', exact: true })).toBeVisible();
   expect((await request(0, `/leagues/${lid}/picture`)).status).toBe(404);
   expect((await (await request(0, `/leagues/${lid}`)).json()).picture_url).toBeNull();
+  await expect(page.getByRole('button', { name: /^Enlarge .* league picture$/ })).toHaveCount(0);
   await bob.reload();
   await signIn(bob, 1);
   await bob.getByRole('tab', { name: 'League', exact: true }).click();

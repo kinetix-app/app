@@ -1,9 +1,16 @@
 import React from 'react';
 import { LanguageProvider } from '@/i18n/Language';
-import { Share, Text as MockText } from 'react-native';
+import { Modal, Share, Text as MockText } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import {
+  cleanup,
+  cleanupAsync,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
 import { ApiError } from '@/services/apiClient';
 import { leaguesApi } from '../api';
 import { leagueDetailSchema } from '../schemas';
@@ -25,6 +32,8 @@ jest.mock('../api', () => ({
     saveConfiguration: jest.fn(),
     invite: jest.fn(),
     preview: jest.fn(),
+    picture: jest.fn(),
+    invitationPicture: jest.fn(),
     accept: jest.fn(),
     changeRole: jest.fn(),
   },
@@ -38,6 +47,26 @@ jest.mock('../components/LeagueStandings', () => ({
   ),
 }));
 const clients: QueryClient[] = [];
+const leaguePictureUri = 'data:image/jpeg;base64,anBlZw==';
+
+function mockPictureReader() {
+  class PictureReader {
+    static LOADING = 1;
+    result = leaguePictureUri;
+    readyState = 2;
+    onload?: () => void;
+    readAsDataURL() {
+      this.onload?.();
+    }
+  }
+  const originalReader = globalThis.FileReader;
+  globalThis.FileReader = PictureReader as unknown as typeof FileReader;
+  return async () => {
+    await cleanupAsync();
+    globalThis.FileReader = originalReader;
+  };
+}
+
 function setup(
   role: 'admin' | 'member',
   position: number | null = 2,
@@ -131,6 +160,31 @@ test('members can view concise rules and identities without admin controls', asy
   expect(screen.queryByRole('button', { name: 'Choose league picture' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Edit league' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Generate invitation' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Enlarge Early birds league picture' })).toBeNull();
+});
+
+test('enlarges a member-authorized league picture from League information', async () => {
+  const restoreReader = mockPictureReader();
+  try {
+    const picturePath = '/api/v1/leagues/9/picture?v=picture-revision';
+    const league = setup('member');
+    jest.mocked(leaguesApi.detail).mockResolvedValue({ ...league, picture_url: picturePath });
+    jest.mocked(leaguesApi.picture).mockResolvedValue(new Blob());
+    await openInformation();
+    const thumbnail = await findButton('Enlarge Early birds league picture');
+    expect(leaguesApi.picture).toHaveBeenLastCalledWith(picturePath, expect.any(AbortSignal));
+    const loadCount = jest.mocked(leaguesApi.picture).mock.calls.length;
+    fireEvent.press(thumbnail);
+    const image = screen.getByRole('image', { name: 'Enlarged Early birds league picture' });
+    expect(image.props).toMatchObject({ source: { uri: leaguePictureUri }, resizeMode: 'contain' });
+    expect(leaguesApi.picture).toHaveBeenCalledTimes(loadCount);
+    fireEvent.press(button('Close league picture'));
+    expect(screen.queryByLabelText('Enlarged Early birds league picture')).toBeNull();
+    expect(button('Enlarge Early birds league picture')).toBeVisible();
+    expect(screen.getByRole('header', { name: 'About' })).toBeVisible();
+  } finally {
+    await restoreReader();
+  }
 });
 
 test('opens a member score history from About and returns to the member list', async () => {
@@ -317,6 +371,32 @@ test('retries a temporary invitation error, previews the league and joins it', a
   expect(await screen.findByText('Standings content')).toBeVisible();
   expect(leaguesApi.preview).toHaveBeenLastCalledWith('team-token', expect.anything());
   expect(leaguesApi.accept).toHaveBeenCalledWith('team-token');
+});
+
+test('reveals the invitation picture before joining and restores the invitation on close', async () => {
+  const restoreReader = mockPictureReader();
+  try {
+    setup('member');
+    jest.mocked(leaguesApi.preview).mockResolvedValue({ ...invitation, has_picture: true });
+    jest.mocked(leaguesApi.invitationPicture).mockResolvedValue(new Blob());
+    await previewInvitation();
+    fireEvent.press(await findButton('Enlarge Early birds league picture'));
+    expect(
+      screen.getByRole('image', { name: 'Enlarged Early birds league picture' }).props,
+    ).toMatchObject({ source: { uri: leaguePictureUri }, resizeMode: 'contain' });
+    expect(screen.queryByRole('button', { name: 'Join league' })).toBeNull();
+    expect(leaguesApi.invitationPicture).toHaveBeenCalledTimes(1);
+    expect(leaguesApi.invitationPicture).toHaveBeenCalledWith(
+      'team-token',
+      expect.any(AbortSignal),
+    );
+    expect(leaguesApi.accept).not.toHaveBeenCalled();
+    fireEvent(screen.UNSAFE_getByType(Modal), 'requestClose');
+    expect(button('Join league')).toBeVisible();
+    expect(leaguesApi.invitationPicture).toHaveBeenCalledTimes(1);
+  } finally {
+    await restoreReader();
+  }
 });
 
 test('shows an expired invitation without a retry or join action', async () => {

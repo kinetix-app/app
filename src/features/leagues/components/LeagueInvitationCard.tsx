@@ -1,12 +1,13 @@
 import { getTranslation } from '@/i18n/catalog';
 import { useLanguage } from '@/i18n/Language';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import React from 'react';
+import React, { useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { radii, shadows, spacing, textStyles, usePalette } from '@/theme/tokens';
 import type { InvitationPreview } from '../schemas';
 import { LeagueAvatar } from './LeagueAvatar';
+import { LeaguePicturePreview } from './LeaguePicturePreview';
 import { LeagueAction, LeagueIconButton } from './LeagueUI';
 
 export function LeagueInvitationCard({
@@ -31,8 +32,9 @@ export function LeagueInvitationCard({
   onClose: () => void;
 }>) {
   const language = useLanguage();
-
   const p = usePalette();
+  const [previewUri, setPreviewUri] = useState<string>();
+  const closePreview = () => setPreviewUri(undefined);
   const muted = p['ink-muted'];
   const close = () => {
     if (!joining) onClose();
@@ -59,8 +61,20 @@ export function LeagueInvitationCard({
     ? getTranslation(language)('socialAdditional.joining_bda079')
     : getTranslation(language)('socialAdditional.joinLeague_790f40');
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={close}>
-      <SafeAreaView style={{ flex: 1, justifyContent: 'center', padding: spacing['space-4'] }}>
+    <Modal
+      visible
+      transparent
+      animationType="fade"
+      onRequestClose={previewUri ? closePreview : close}
+    >
+      <SafeAreaView
+        style={{
+          flex: 1,
+          justifyContent: 'center',
+          padding: spacing['space-4'],
+          display: previewUri ? 'none' : 'flex',
+        }}
+      >
         <Pressable
           accessible={false}
           importantForAccessibility="no"
@@ -117,6 +131,7 @@ export function LeagueInvitationCard({
                     invitation?.name ?? getTranslation(language)('socialAdditional.league_5e61e1')
                   }
                   size={84}
+                  onOpenPicture={joining ? undefined : setPreviewUri}
                 />
               </View>
               <Text style={[textStyles.overline, { color: p['brand-ink'] }]}>
@@ -221,6 +236,9 @@ export function LeagueInvitationCard({
           </ScrollView>
         </View>
       </SafeAreaView>
+      {previewUri && invitation ? (
+        <LeaguePicturePreview name={invitation.name} uri={previewUri} onClose={closePreview} />
+      ) : null}
     </Modal>
   );
 }
