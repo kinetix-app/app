@@ -278,7 +278,7 @@ async function openInformation() {
   fireEvent.press(button('View league information for Early birds'));
 }
 
-test('creates the league with its selected timezone and round frequency', async () => {
+test('keeps the creation draft across steps and submits the initial penalties', async () => {
   mockAnchoredPicker();
   const league = setup('admin');
   jest.mocked(leaguesApi.timezones).mockRejectedValueOnce(new Error('Offline'));
@@ -289,7 +289,7 @@ test('creates the league with its selected timezone and round frequency', async 
     round_frequency: 'monthly',
   });
   fireEvent.press(await findButton('Create league'));
-  fireEvent.press(button('Create league'));
+  fireEvent.press(button('Next'));
   expect(await screen.findByText('Enter a league name.')).toBeVisible();
   expect(leaguesApi.createConfiguration).not.toHaveBeenCalled();
   fireEvent.changeText(screen.getByLabelText('League name'), 'Early birds');
@@ -302,9 +302,18 @@ test('creates the league with its selected timezone and round frequency', async 
   fireEvent.changeText(screen.getByLabelText('Search timezones'), 'new york');
   fireEvent.press(await findButton('America/New_York'));
   expect(button('Timezone: America/New_York')).toBeVisible();
+  fireEvent.press(button('Next'));
   fireEvent.press(button('Round frequency: Weekly'));
   fireEvent.press(await findButton('Monthly'));
   expect(button('Round frequency: Monthly')).toBeVisible();
+  fireEvent.press(button('Next'));
+  fireEvent.changeText(screen.getByLabelText('New penalty'), '  Choose the warm-up  ');
+  expect(button('Create league')).toBeDisabled();
+  fireEvent.press(button('Add penalty'));
+  fireEvent.press(button('Back'));
+  expect(button('Round frequency: Monthly')).toBeVisible();
+  fireEvent.press(button('Next'));
+  expect(screen.getByText('Choose the warm-up')).toBeVisible();
   fireEvent.press(button('Create league'));
   expect(await screen.findByText('Standings content')).toBeVisible();
   const form = jest.mocked(leaguesApi.createConfiguration).mock.calls[0][0];
@@ -315,6 +324,7 @@ test('creates the league with its selected timezone and round frequency', async 
       description: 'Start strong',
       round_frequency: 'monthly',
       scoring_rules: legacyScoringRules,
+      penalties: ['Choose the warm-up'],
     }),
   );
 });
@@ -376,7 +386,7 @@ test('allows another admin to edit metadata without sending the creator-only sch
 test.each(['admin', 'member'] as const)('shows the active penalty pool to a %s', async (role) => {
   setup(role, 2, 2, 'en', 2);
   await openInformation();
-  fireEvent.press(screen.getByRole('tab', { name: 'League rules' }));
+  fireEvent.press(screen.getByRole('tab', { name: 'Penalties' }));
   expect(await screen.findByText('Pick the next warm-up')).toBeVisible();
   expect(Boolean(screen.queryByRole('button', { name: 'Edit penalty pool' }))).toBe(
     role === 'admin',

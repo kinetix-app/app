@@ -51,7 +51,7 @@ export function LeagueInformation({
   const language = useLanguage();
 
   const p = usePalette();
-  const [tab, setTab] = useState<'about' | 'rules'>('about');
+  const [tab, setTab] = useState<'about' | 'rules' | 'penalties'>('about');
   const [target, setTarget] = useState<Member | null>(null);
   const needsSchedule = tab === 'rules' && Boolean(league.timezone);
   const rounds = useLeagueRounds(accountId, league.id, needsSchedule);
@@ -77,8 +77,39 @@ export function LeagueInformation({
         equalWidth
         onPress={() => setTab('rules')}
       />
+      <AnimatedTextSelector
+        role="tab"
+        label={getTranslation(language)('leagues.penalties')}
+        selected={tab === 'penalties'}
+        reduceMotion
+        equalWidth
+        onPress={() => setTab('penalties')}
+      />
     </View>
   );
+
+  if (tab === 'penalties') {
+    return (
+      <>
+        {tabs}
+        {league.timezone ? (
+          <LeaguePenaltyPool
+            key={`${accountId}:${league.id}`}
+            accountId={accountId}
+            leagueId={league.id}
+            canEdit={league.role === 'admin'}
+            timezone={league.timezone}
+          />
+        ) : (
+          <LeagueCard>
+            <Text style={[textStyles.body, { color: p['ink-muted'] }]}>
+              {getTranslation(language)('leagues.penaltiesUnavailable')}
+            </Text>
+          </LeagueCard>
+        )}
+      </>
+    );
+  }
 
   if (tab === 'rules') {
     const currentRound = rounds.data?.rounds.find(({ id }) => id === rounds.data?.current_round_id);
@@ -91,15 +122,6 @@ export function LeagueInformation({
           configuredFrequency={league.round_frequency}
           configuredScoring={league.scoring_rules}
         />
-        {league.timezone ? (
-          <LeaguePenaltyPool
-            key={`${accountId}:${league.id}`}
-            accountId={accountId}
-            leagueId={league.id}
-            canEdit={league.role === 'admin'}
-            timezone={league.timezone}
-          />
-        ) : null}
         {needsSchedule && rounds.isPending ? (
           <ActivityIndicator
             color={p.brand}

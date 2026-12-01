@@ -20,7 +20,9 @@ A selected league fetches persisted pending round outcomes oldest first. The dia
 
 Members can view the active penalty pool in League rules. Admins can add or remove league-owned entries and review the list scheduled for next round. Saving an empty list clears the pool at the next boundary.
 
-Social sharing, custom challenges, leaving, expulsion, ownership transfer and deletion are outside this increment.
+From **About**, members can leave a league. Their existing scores remain visible in the rounds they participated in, and they are excluded from loser selection while away. They can return using an invitation. The last admin must promote another member before leaving. Admins can permanently delete the league after confirming the warning.
+
+Social sharing, custom challenges, expulsion and ownership transfer are outside this increment.
 
 ## Verification
 

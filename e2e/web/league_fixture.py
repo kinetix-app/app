@@ -48,7 +48,7 @@ async def main():
                 .values(joined_at=before)
             )
             if mode == "roulette":
-                from app.features.leagues.penalties import league_penalty_pool
+                from app.features.leagues.models import league_penalty_pool
 
                 await conn.execute(
                     league_penalty_pool.update()

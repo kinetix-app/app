@@ -52,11 +52,13 @@ export function LeagueAction({
   disabled = false,
   variant = 'neutral',
   icon,
+  compact = false,
 }: Readonly<{
   label: string;
   onPress: () => void;
   disabled?: boolean;
-  variant?: 'primary' | 'positive' | 'neutral';
+  variant?: 'primary' | 'positive' | 'neutral' | 'danger';
+  compact?: boolean;
   icon?: ComponentProps<typeof Ionicons>['name'];
 }>) {
   const p = usePalette();
@@ -64,6 +66,7 @@ export function LeagueAction({
     primary: { color: p['on-brand'], backgroundColor: p.brand },
     positive: { color: p['brand-ink'], backgroundColor: p['brand-soft'] },
     neutral: { color: p.ink, backgroundColor: p['surface-300'] },
+    danger: { color: p.danger, backgroundColor: p['surface-300'] },
   };
   const { color, backgroundColor } = colors[variant];
   return (
@@ -77,9 +80,11 @@ export function LeagueAction({
         const pressedOpacity = pressed ? 0.75 : 1;
         return [
           leagueStyles.action,
+          compact && { minHeight: sizes['tap-min'], paddingVertical: spacing['space-2'] },
           {
             backgroundColor,
-            borderColor: variant === 'neutral' ? p['line-strong'] : 'transparent',
+            borderColor:
+              variant === 'neutral' || variant === 'danger' ? p['line-strong'] : 'transparent',
             opacity: disabled ? 0.5 : pressedOpacity,
           },
         ];
@@ -175,7 +180,7 @@ export const leagueStyles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing['space-3'] },
   action: {
     minHeight: sizes['control-height'],
-    borderRadius: radii['radius-pill'],
+    borderRadius: radii['radius-md'],
     borderWidth: 1,
     paddingHorizontal: spacing['space-4'],
     paddingVertical: spacing['space-3'],

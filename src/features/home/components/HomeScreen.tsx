@@ -106,7 +106,7 @@ function HomeNavigation({
     refetchInterval: 60000,
   });
   const incomingRequests = requests.data?.incoming.length ?? 0;
-  const [leagueDetailOpen, setLeagueDetailOpen] = useState(false);
+  const [leagueFullScreen, setLeagueFullScreen] = useState(false);
   const [visited, setVisited] = useState<HomeTab[]>([initialTab]);
   const [profileOrigin, setProfileOrigin] = useState<ProfileOrigin>(
     initialTab === 'profile' ? 'home' : initialTab,
@@ -326,7 +326,7 @@ function HomeNavigation({
           accountId={accountId}
           initialInvitation={initialInvitation}
           active={tab === 'league'}
-          onDetailOpenChange={setLeagueDetailOpen}
+          onFullScreenChange={setLeagueFullScreen}
         />
       );
     if (item === 'workout')
@@ -363,7 +363,7 @@ function HomeNavigation({
       {!addingFood &&
       (tab !== 'home' || (!composerOpen && composeSessionId === null)) &&
       (tab !== 'workout' || !routineEditing) &&
-      (tab !== 'league' || !leagueDetailOpen) &&
+      (tab !== 'league' || !leagueFullScreen) &&
       (tab !== 'profile' || profilePanel !== 'progress') ? (
         <BottomBar
           tab={tab}

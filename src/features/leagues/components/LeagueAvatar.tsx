@@ -117,20 +117,6 @@ export function LeagueAvatar({
           style={({ pressed }) => ({ opacity: pressed ? 0.65 : 1 })}
         >
           {avatar}
-          <Ionicons
-            name="expand-outline"
-            size={14}
-            color={p.ink}
-            aria-hidden
-            style={{
-              position: 'absolute',
-              bottom: 0,
-              right: 0,
-              padding: spacing['space-1'],
-              borderRadius: radii['radius-pill'],
-              backgroundColor: p['surface-300'],
-            }}
-          />
         </Pressable>
       ) : (
         avatar

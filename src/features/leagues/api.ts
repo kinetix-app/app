@@ -88,6 +88,8 @@ export const leaguesApi = {
     apiClient.postMultipart(`/api/v1/leagues/${id}/configuration`, form, {
       schema: leagueDetailSchema,
     }),
+  deleteLeague: (id: number) => apiClient.delete(`/api/v1/leagues/${id}`),
+  leaveLeague: (id: number) => apiClient.delete(`/api/v1/leagues/${id}/members/me`),
   invite: (id: number) =>
     apiClient.post(`/api/v1/leagues/${id}/invitations`, undefined, { schema: invitationSchema }),
   invitationPicture: (token: string, signal?: AbortSignal) =>
