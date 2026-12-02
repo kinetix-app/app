@@ -17,6 +17,7 @@ jest.mock('../api', () => ({
     standingsPage: jest.fn(),
     contributions: jest.fn(),
     scoreHistory: jest.fn(),
+    savedResults: jest.fn(),
   },
 }));
 
@@ -328,4 +329,44 @@ test('shows temporary penalized badge for last round losers on the current round
   selectRound('Current round', 'All rounds');
   expect(await screen.findByRole('button', { name: '#2 Bob: 0 points' })).toBeTruthy();
   expect(screen.queryByText('Penalized')).toBeNull();
+});
+
+test('lets a member share a previously closed round result from standings or shows shared state', async () => {
+  jest.mocked(leaguesApi.rounds).mockResolvedValue({
+    timezone: 'Europe/Madrid',
+    current_round_id: currentRound.id,
+    rounds: [currentRound, pastRound],
+    last_round_loser_user_ids: [bob.user_id],
+  });
+  jest.mocked(leaguesApi.standingsPage).mockResolvedValue({
+    items: [alice, bob],
+    next_offset: null,
+  });
+  jest.mocked(leaguesApi.savedResults).mockResolvedValue([
+    {
+      result_id: 41,
+      round_id: pastRound.id,
+      start_at: pastRound.start_at,
+      end_at: pastRound.end_at,
+      author_score: '9007199254740993',
+      author_position: 1,
+      author_is_loser: false,
+      has_penalty: true,
+      selected_penalty: '50 burpees',
+      already_shared: false,
+    },
+  ]);
+  const onShareResult = jest.fn();
+  render(
+    <QueryClientProvider client={client}>
+      <LeagueStandings leagueId={9} accountId={1} onShareResult={onShareResult} />
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByRole('button', { name: /#1 Alice:/ })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Share result' })).toBeNull();
+
+  selectRound('Current round', 'Nov 9, 2026 – Nov 15, 2026');
+  expect(await screen.findByText('Assigned penalty: 50 burpees')).toBeTruthy();
+  fireEvent.press(screen.getByRole('button', { name: 'Share result' }));
+  expect(onShareResult).toHaveBeenCalledWith({ leagueId: 9, resultId: 41, mode: 'result' });
 });

@@ -11,8 +11,16 @@ import { useHardwareBack } from '@/hooks/useHardwareBack';
 import { ApiError } from '@/services/apiClient';
 import { spacing, textStyles, usePalette } from '@/theme/tokens';
 import { PersonScreen } from '@/features/friends';
+import type { ComposeLeagueResult } from '@/features/leagues/schemas';
 import { feedApi } from '../api';
-import { prependPost, removePost, scopedFeedKey, updatePost, workoutOptionsKey } from '../cache';
+import {
+  leagueResultOptionsKey,
+  prependPost,
+  removePost,
+  scopedFeedKey,
+  updatePost,
+  workoutOptionsKey,
+} from '../cache';
 import type { Post } from '../schemas';
 import { PostOptions, type WorkoutActions } from './PostOptions';
 import { CommentsScreen } from './CommentsScreen';
@@ -24,7 +32,7 @@ type Panel =
   | { kind: 'feed' }
   | { kind: 'comments'; post: Post }
   | { kind: 'workout'; post: Post }
-  | { kind: 'share'; sessionId?: number | null }
+  | { kind: 'share'; sessionId?: number | null; leagueResult?: ComposeLeagueResult | null }
   | { kind: 'person'; id: number; name: string | null };
 
 type FeedScreenProps = Readonly<{
@@ -34,6 +42,8 @@ type FeedScreenProps = Readonly<{
   profileButton?: React.ReactNode;
   /** Opens the new-post screen with this completed workout selected (e.g. from history). */
   composeSessionId?: number | null;
+  /** Opens the new-post screen with a saved league round result or penalty preselected. */
+  composeLeagueResult?: ComposeLeagueResult | null;
   onComposeClosed?: () => void;
   onComposerOpenChange?: (open: boolean) => void;
   /** Opens the shell's friends screen. */
@@ -46,6 +56,7 @@ export function FeedScreen({
   active = true,
   profileButton,
   composeSessionId = null,
+  composeLeagueResult = null,
   onComposeClosed,
   onComposerOpenChange,
   onFindFriends,
@@ -66,8 +77,9 @@ export function FeedScreen({
     getNextPageParam: (page) => page.next_before_id ?? undefined,
   });
   // A share request from the shell takes over until the composer closes.
-  const view: Panel =
-    composeSessionId !== null ? { kind: 'share', sessionId: composeSessionId } : panel;
+  let view: Panel = panel;
+  if (composeLeagueResult !== null) view = { kind: 'share', leagueResult: composeLeagueResult };
+  else if (composeSessionId !== null) view = { kind: 'share', sessionId: composeSessionId };
   const isComposing = view.kind === 'share';
   useEffect(() => {
     onComposerOpenChange?.(isComposing);
@@ -149,15 +161,20 @@ export function FeedScreen({
       ) : null}
       {view.kind === 'share' ? (
         <ShareWorkoutScreen
-          key={`share-${view.sessionId ?? 'new'}`}
+          key={`share-${view.sessionId ?? 'none'}-${view.leagueResult ? `${view.leagueResult.resultId}-${view.leagueResult.mode}` : 'new'}`}
           accountId={accountId}
           initialSessionId={view.sessionId}
+          initialLeagueResult={view.leagueResult}
           active={active}
           onClose={closePanel}
           onShared={(post) => {
             prependPost(cache, accountId, post);
             if (post.workout)
               void cache.invalidateQueries({ queryKey: workoutOptionsKey(accountId) });
+            if (post.league_result) {
+              void cache.invalidateQueries({ queryKey: leagueResultOptionsKey(accountId) });
+              void cache.invalidateQueries({ queryKey: ['leagues', accountId] });
+            }
             if (!feed.data) void feed.refetch();
             closePanel();
           }}
@@ -182,6 +199,10 @@ export function FeedScreen({
           removePost(cache, accountId, post.id);
           if (post.workout)
             void cache.invalidateQueries({ queryKey: workoutOptionsKey(accountId) });
+          if (post.league_result) {
+            void cache.invalidateQueries({ queryKey: leagueResultOptionsKey(accountId) });
+            void cache.invalidateQueries({ queryKey: ['leagues', accountId] });
+          }
           setDeleting(null);
         }}
       />

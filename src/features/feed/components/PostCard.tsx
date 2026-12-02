@@ -9,6 +9,7 @@ import { WorkoutSummaryCard } from '@/features/training/components/WorkoutSummar
 import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
 import { authorName, countLabel, relativeTime } from '../format';
 import type { Post, WorkoutSummary } from '../schemas';
+import { LeagueResultCard } from './LeagueResultCard';
 import { PostImage } from './PostImage';
 
 type PostCardProps = Readonly<{
@@ -96,6 +97,9 @@ function PostBody({
           label={getTranslation(language)('feed.seeSWorkout', { name })}
           onPress={onWorkout ? () => onWorkout(post) : undefined}
         />
+      ) : null}
+      {post.league_result ? (
+        <LeagueResultCard summary={post.league_result} isPenalty={post.type === 'LEAGUE_PENALTY'} />
       ) : null}
     </>
   );
@@ -197,6 +201,10 @@ function PostByline({
   const p = usePalette();
   let visibilityLabel = '';
   if (post.visibility === 'PRIVATE') visibilityLabel = getTranslation(language)('feed.onlyYou');
+  else if (post.visibility === 'LEAGUE')
+    visibilityLabel = post.league_name
+      ? getTranslation(language)('leaguePosts.bylineLeagueNamed', { name: post.league_name })
+      : getTranslation(language)('leaguePosts.bylineLeague');
   const byline = (
     <>
       <PersonAvatar accountId={accountId} person={post.author} />

@@ -35,7 +35,13 @@ export function LeaguePenaltyRoulette({
   leagueId,
   resultId,
   options,
-}: Readonly<{ leagueId: number; resultId: number; options: string[] }>) {
+  onRevealed,
+}: Readonly<{
+  leagueId: number;
+  resultId: number;
+  options: string[];
+  onRevealed?: (penalty: string) => void;
+}>) {
   const t = useTranslation();
   const p = usePalette();
   const [previewIndex, setPreviewIndex] = useState<number>();
@@ -46,8 +52,8 @@ export function LeaguePenaltyRoulette({
   const inFlight = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const feedback = useRef<RouletteFeedback | null>(null);
-  const slotShift = useRef(new Animated.Value(0)).current;
-  const revealScale = useRef(new Animated.Value(1)).current;
+  const [slotShift] = useState(() => new Animated.Value(0));
+  const [revealScale] = useState(() => new Animated.Value(1));
   const useNativeDriver = Platform.OS !== 'web';
   const reveal = useMutation({
     mutationFn: async () => {
@@ -122,6 +128,7 @@ export function LeaguePenaltyRoulette({
         function finish() {
           setPenalty(saved);
           setPreviewIndex(undefined);
+          onRevealed?.(saved);
           getFeedback().reveal(soundEnabledRef.current);
           if (motionAllowed.current) animateReveal();
           if (Platform.OS === 'ios') {

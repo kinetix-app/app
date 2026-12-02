@@ -1,12 +1,12 @@
 import { getTranslation } from '@/i18n/catalog';
 import { useLanguage } from '@/i18n/Language';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { ActivityIndicator, Modal, ScrollView, Text, View } from 'react-native';
 import { radii, shadows, spacing, textStyles, usePalette } from '@/theme/tokens';
 import { leaguesApi } from '../api';
 import { LeagueAction, LeagueRankingRow } from './LeagueUI';
-import type { PendingResult } from '../schemas';
+import type { ComposeLeagueResult, PendingResult } from '../schemas';
 import { LeaguePenaltyRoulette } from './LeaguePenaltyRoulette';
 
 export function LeagueResults({
@@ -14,12 +14,21 @@ export function LeagueResults({
   leagueId,
   active = true,
   timezone,
-}: Readonly<{ accountId: number; leagueId: number; active?: boolean; timezone?: string | null }>) {
+  onShareResult,
+}: Readonly<{
+  accountId: number;
+  leagueId: number;
+  active?: boolean;
+  timezone?: string | null;
+  onShareResult?: (draft: ComposeLeagueResult) => void;
+}>) {
   const language = useLanguage();
+  const t = getTranslation(language);
 
   const p = usePalette();
   const cache = useQueryClient();
   const acknowledging = useRef(false);
+  const [revealedResultId, setRevealedResultId] = useState<number | null>(null);
   const key = ['leagues', accountId, leagueId, 'results', 'pending'];
   const query = useQuery({
     queryKey: key,
@@ -36,28 +45,39 @@ export function LeagueResults({
         results?.filter((result) => result.id !== id),
       );
       void cache.invalidateQueries({ queryKey: key });
+      void cache.invalidateQueries({
+        queryKey: ['leagues', accountId, leagueId, 'results', 'saved'],
+      });
     },
   });
   const result = query.data?.[0];
   const losers =
     result?.standings.filter((row) => result.loser_user_ids.includes(row.user_id)) ?? [];
+  const hasPenaltyOptions = Boolean(result?.penalty_options?.length);
+  const penaltyRevealed = result !== undefined && revealedResultId === result.id;
+
+  function shareAndAcknowledge(mode: 'result' | 'penalty') {
+    if (!result || !onShareResult) return;
+    if (!acknowledging.current) {
+      acknowledging.current = true;
+      acknowledge.mutate(result.id);
+    }
+    onShareResult({ leagueId, resultId: result.id, mode });
+  }
+
   if (!active) return null;
   if (query.isPending)
     return (
-      <ActivityIndicator
-        accessibilityLabel={getTranslation(language)(
-          'socialAdditional.loadingLeagueResults_335f66',
-        )}
-      />
+      <ActivityIndicator accessibilityLabel={t('socialAdditional.loadingLeagueResults_335f66')} />
     );
   if (query.isError && !result)
     return (
       <View>
         <Text accessibilityRole="alert" style={{ color: p.danger }}>
-          {getTranslation(language)('socialAdditional.couldNotLoadLeagueResults_df9ef3')}
+          {t('socialAdditional.couldNotLoadLeagueResults_df9ef3')}
         </Text>
         <LeagueAction
-          label={getTranslation(language)('socialAdditional.retryResults_057782')}
+          label={t('socialAdditional.retryResults_057782')}
           onPress={() => {
             void query.refetch();
           }}
@@ -99,26 +119,50 @@ export function LeagueResults({
             }}
           >
             <Text accessibilityRole="header" style={[textStyles['title-lg'], { color: p.ink }]}>
-              {getTranslation(language)('socialAdditional.roundResult_e4c4c8')}
+              {t('socialAdditional.roundResult_e4c4c8')}
             </Text>
             <Text style={[textStyles.body, { color: p.ink }]}>
               {date.format(new Date(result.start_at))} – {date.format(new Date(result.end_at))}
             </Text>
             <Text style={[textStyles.body, { color: p.ink }]}>
               {losers.length
-                ? `${getTranslation(language)('socialAdditional.lowestScore_833e0b')}: ${losers.map((row) => row.display_name ?? getTranslation(language)('socialAdditional.member_10100e')).join(', ')}`
-                : getTranslation(language)('socialAdditional.noLosingOutcomeForThisRound_2d02c6')}
+                ? `${t('socialAdditional.lowestScore_833e0b')}: ${losers.map((row) => row.display_name ?? t('socialAdditional.member_10100e')).join(', ')}`
+                : t('socialAdditional.noLosingOutcomeForThisRound_2d02c6')}
             </Text>
-            {result.penalty_options?.length ? (
+            {hasPenaltyOptions ? (
               <LeaguePenaltyRoulette
                 key={`${accountId}:${leagueId}:${result.id}`}
                 leagueId={leagueId}
                 resultId={result.id}
-                options={result.penalty_options}
+                options={result.penalty_options!}
+                onRevealed={() => setRevealedResultId(result.id)}
               />
             ) : null}
+            {hasPenaltyOptions && penaltyRevealed && onShareResult ? (
+              <View
+                style={{
+                  gap: spacing['space-2'],
+                  borderRadius: radii['radius-md'],
+                  borderWidth: 1,
+                  borderColor: p['line-strong'],
+                  backgroundColor: p['surface-300'],
+                  padding: spacing['space-3'],
+                }}
+              >
+                <Text style={[textStyles.body, { color: p.ink }]}>
+                  {t('leaguePosts.penaltyRevealedPrompt')}
+                </Text>
+                <LeagueAction
+                  label={t('leaguePosts.sharePenalty')}
+                  icon="share-social-outline"
+                  variant="positive"
+                  disabled={acknowledge.isPending}
+                  onPress={() => shareAndAcknowledge('penalty')}
+                />
+              </View>
+            ) : null}
             <Text accessibilityRole="header" style={[textStyles.body, { color: p.ink }]}>
-              {getTranslation(language)('socialAdditional.finalStandings_98dfa9')}
+              {t('socialAdditional.finalStandings_98dfa9')}
             </Text>
             {result.standings.map((row) => (
               <LeagueRankingRow
@@ -130,16 +174,23 @@ export function LeagueResults({
             ))}
             {acknowledge.isError ? (
               <Text accessibilityRole="alert" style={{ color: p.danger }}>
-                {getTranslation(language)(
-                  'socialAdditional.couldNotAcknowledgeThisResultPlease_e9b116',
-                )}
+                {t('socialAdditional.couldNotAcknowledgeThisResultPlease_e9b116')}
               </Text>
+            ) : null}
+            {!hasPenaltyOptions && onShareResult ? (
+              <LeagueAction
+                label={t('leaguePosts.shareResult')}
+                icon="share-social-outline"
+                variant="positive"
+                disabled={acknowledge.isPending}
+                onPress={() => shareAndAcknowledge('result')}
+              />
             ) : null}
             <LeagueAction
               label={
                 acknowledge.isPending
-                  ? getTranslation(language)('socialAdditional.saving_444c23')
-                  : getTranslation(language)('socialAdditional.gotIt_b12e36')
+                  ? t('socialAdditional.saving_444c23')
+                  : t('socialAdditional.gotIt_b12e36')
               }
               variant="primary"
               disabled={acknowledge.isPending}

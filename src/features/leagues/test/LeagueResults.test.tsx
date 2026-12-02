@@ -191,3 +191,42 @@ test('does not fetch or display results while the league tab is hidden', async (
   expect(screen.queryByText('Round result')).toBeNull();
   expect(acknowledge).not.toHaveBeenCalled();
 });
+
+test('suggests sharing the penalty after roulette reveal and opens the post composer preselected', async () => {
+  jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+  const penaltyOptions = ['Choose the playlist', 'Pick the warm-up'];
+  pending.mockResolvedValue([{ ...results[0], penalty_options: penaltyOptions }]);
+  acknowledge.mockResolvedValue(undefined);
+  spin.mockResolvedValue({ selected_index: 1, penalty: penaltyOptions[1] });
+  const onShareResult = jest.fn();
+  const client = makeClient();
+  render(
+    <QueryClientProvider client={client}>
+      <LeagueResults accountId={1} leagueId={9} onShareResult={onShareResult} />
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByRole('button', { name: 'Spin' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Share penalty' })).toBeNull();
+
+  fireEvent.press(screen.getByRole('button', { name: 'Spin' }));
+  expect(await screen.findByText('Want to share this penalty in a post?')).toBeTruthy();
+
+  fireEvent.press(screen.getByRole('button', { name: 'Share penalty' }));
+  expect(onShareResult).toHaveBeenCalledWith({ leagueId: 9, resultId: 1, mode: 'penalty' });
+  await waitFor(() => expect(acknowledge).toHaveBeenCalledWith(9, 1));
+});
+
+test('offers Share result directly when a closed round has no penalty options', async () => {
+  pending.mockResolvedValue([{ ...results[0], loser_user_ids: [] }]);
+  acknowledge.mockResolvedValue(undefined);
+  const onShareResult = jest.fn();
+  const client = makeClient();
+  render(
+    <QueryClientProvider client={client}>
+      <LeagueResults accountId={1} leagueId={9} onShareResult={onShareResult} />
+    </QueryClientProvider>,
+  );
+  fireEvent.press(await screen.findByRole('button', { name: 'Share result' }));
+  expect(onShareResult).toHaveBeenCalledWith({ leagueId: 9, resultId: 1, mode: 'result' });
+  await waitFor(() => expect(acknowledge).toHaveBeenCalledWith(9, 1));
+});

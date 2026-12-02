@@ -1,17 +1,18 @@
 import { getTranslation } from '@/i18n/catalog';
 import { useLanguage } from '@/i18n/Language';
 import { AnchoredPicker } from '@/components/AnchoredPicker';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import React, { useState } from 'react';
 import { ActivityIndicator, FlatList, Text, View } from 'react-native';
 import { AnimatedTextSelector } from '@/components/AnimatedTextSelector';
 import { screenContentStyle } from '@/components/ScreenHeader';
 import { useHardwareBack } from '@/hooks/useHardwareBack';
 import { ApiError } from '@/services/apiClient';
-import { spacing, textStyles, usePalette } from '@/theme/tokens';
+import { radii, spacing, textStyles, usePalette } from '@/theme/tokens';
 import { leaguesApi, leagueViewGcTime } from '../api';
 import {
   legacyScoringRules,
+  type ComposeLeagueResult,
   type LeagueContribution,
   type ScoreHistoryMember,
   type ScoringFormula,
@@ -59,14 +60,17 @@ export function LeagueStandings({
   header,
   active = true,
   onBack,
+  onShareResult,
 }: Readonly<{
   accountId: number;
   leagueId: number;
   header?: React.ReactNode;
   active?: boolean;
   onBack?: () => void;
+  onShareResult?: (draft: ComposeLeagueResult) => void;
 }>) {
   const language = useLanguage();
+  const t = getTranslation(language);
 
   const p = usePalette();
   const [view, setView] = useState<'rankings' | 'breakdown'>('rankings');
@@ -74,7 +78,17 @@ export function LeagueStandings({
   const [aggregateFormula, setAggregateFormula] = useState<ScoringFormula>();
   const [member, setMember] = useState<ScoreHistoryMember | null>(null);
   const rounds = useLeagueRounds(accountId, leagueId, active);
+  const savedResults = useQuery({
+    gcTime: leagueViewGcTime,
+    queryKey: ['leagues', accountId, leagueId, 'results', 'saved'],
+    enabled: active && Boolean(onShareResult),
+    queryFn: ({ signal }) => leaguesApi.savedResults(leagueId, signal),
+  });
   const roundId = roundSelection === 'current' ? rounds.data?.current_round_id : roundSelection;
+  const closedRoundResult =
+    typeof roundId === 'number' && roundId !== rounds.data?.current_round_id
+      ? (savedResults.data?.find((item) => item.round_id === roundId) ?? null)
+      : null;
   const catalog = rounds.data?.rounds ?? [];
   const formulas = [
     ...new Set(catalog.map((round) => (round.scoring_rules ?? legacyScoringRules).formula)),
@@ -261,6 +275,50 @@ export function LeagueStandings({
                 formula={roundId === null ? cumulativeFormula : selectedRules.formula}
                 rules={roundId === null ? undefined : selectedRules}
               />
+              {closedRoundResult && onShareResult ? (
+                <View
+                  style={{
+                    gap: spacing['space-2'],
+                    borderRadius: radii['radius-md'],
+                    borderWidth: 1,
+                    borderColor: p['line-strong'],
+                    backgroundColor: p['surface-200'],
+                    padding: spacing['space-3'],
+                  }}
+                >
+                  {closedRoundResult.selected_penalty ? (
+                    <Text style={[textStyles['body-sm'], { color: p.ink }]}>
+                      {t('leaguePosts.assignedPenalty')}: {closedRoundResult.selected_penalty}
+                    </Text>
+                  ) : null}
+                  {closedRoundResult.already_shared ? (
+                    <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+                      {t('leaguePosts.resultShared')}
+                    </Text>
+                  ) : (
+                    <LeagueAction
+                      compact
+                      variant="positive"
+                      icon="share-social-outline"
+                      label={t(
+                        closedRoundResult.author_is_loser && closedRoundResult.has_penalty
+                          ? 'leaguePosts.sharePenalty'
+                          : 'leaguePosts.shareResult',
+                      )}
+                      onPress={() =>
+                        onShareResult({
+                          leagueId,
+                          resultId: closedRoundResult.result_id,
+                          mode:
+                            closedRoundResult.author_is_loser && closedRoundResult.has_penalty
+                              ? 'penalty'
+                              : 'result',
+                        })
+                      }
+                    />
+                  )}
+                </View>
+              ) : null}
               <View
                 accessibilityRole="tablist"
                 accessibilityLabel={getTranslation(language)(

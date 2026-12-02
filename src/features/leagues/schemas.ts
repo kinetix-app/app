@@ -156,6 +156,27 @@ export const pendingResultsSchema = z.array(
 );
 export type PendingResult = z.infer<typeof pendingResultsSchema>[number];
 
+export const leagueRoundResultItemSchema = z.object({
+  result_id: id,
+  round_id: id,
+  start_at: z.iso.datetime({ offset: true }),
+  end_at: z.iso.datetime({ offset: true }),
+  author_score: integerString.nullable(),
+  author_position: z.number().int().positive().nullable(),
+  author_is_loser: z.boolean(),
+  has_penalty: z.boolean(),
+  selected_penalty: z.string().nullable(),
+  already_shared: z.boolean(),
+});
+export const leagueRoundResultsSchema = z.array(leagueRoundResultItemSchema);
+export type LeagueRoundResultItem = z.infer<typeof leagueRoundResultItemSchema>;
+
+export type ComposeLeagueResult = Readonly<{
+  leagueId: number;
+  resultId: number;
+  mode: 'result' | 'penalty';
+}>;
+
 export type LeagueDetail = z.infer<typeof leagueDetailSchema>;
 
 const roundDates = {

@@ -26,6 +26,7 @@ import {
   invitationToken,
   legacyScoringRules,
   nameSchema,
+  type ComposeLeagueResult,
   type RoundFrequency,
   type ScoringRules,
   type ScoreHistoryMember,
@@ -166,11 +167,13 @@ export function LeaguesScreen({
   initialInvitation,
   active = true,
   onFullScreenChange,
+  onShareResult,
 }: Readonly<{
   accountId: number;
   initialInvitation?: string;
   active?: boolean;
   onFullScreenChange?: (open: boolean) => void;
+  onShareResult?: (draft: ComposeLeagueResult) => void;
 }>) {
   const language = useLanguage();
 
@@ -977,6 +980,7 @@ export function LeaguesScreen({
           leagueId={league.id}
           active={active}
           timezone={league.timezone}
+          onShareResult={onShareResult}
         />
       ) : null}
       {league && historyMember ? (
@@ -998,6 +1002,7 @@ export function LeaguesScreen({
           active={active}
           header={header}
           onBack={back}
+          onShareResult={onShareResult}
         />
       ) : null}
       {!(league && (historyMember || !information)) ? (

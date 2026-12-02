@@ -8,6 +8,7 @@ import {
   leagueListSchema,
   timezonesSchema,
   previewSchema,
+  leagueRoundResultsSchema,
   pendingResultsSchema,
   roundsSchema,
   contributionsPageSchema,
@@ -73,6 +74,11 @@ export const leaguesApi = {
       signal,
     });
   },
+  savedResults: (id: number, signal?: AbortSignal) =>
+    apiClient.get(`/api/v1/leagues/${id}/results`, {
+      schema: leagueRoundResultsSchema,
+      signal,
+    }),
   pendingResults: (id: number, signal?: AbortSignal) =>
     apiClient.get(`/api/v1/leagues/${id}/results/pending`, {
       schema: pendingResultsSchema,

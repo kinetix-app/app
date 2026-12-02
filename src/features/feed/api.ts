@@ -3,6 +3,7 @@ import {
   commentInputSchema,
   commentPageSchema,
   commentSchema,
+  leagueResultOptionsSchema,
   likeSchema,
   mediaPathSchema,
   postPageSchema,
@@ -10,6 +11,7 @@ import {
   workoutDetailSchema,
   workoutOptionsSchema,
   workoutTemplateSchema,
+  type LeaguePostType,
   type PostVisibility,
 } from './schemas';
 
@@ -22,8 +24,11 @@ export type PostPhoto = Readonly<{
 }>;
 
 export type PostInput = Readonly<{
-  /** A post without a workout needs a caption, description or photo. */
+  /** A post without a workout or league result needs a caption, description or photo. */
   trainingSessionId: number | null;
+  leagueId?: number | null;
+  leagueResultId?: number | null;
+  postType?: LeaguePostType | null;
   caption: string;
   description: string;
   visibility: PostVisibility;
@@ -34,6 +39,9 @@ export function buildPostForm(input: PostInput) {
   const form = new FormData();
   if (input.trainingSessionId !== null)
     form.append('training_session_id', String(input.trainingSessionId));
+  if (input.leagueId != null) form.append('league_id', String(input.leagueId));
+  if (input.leagueResultId != null) form.append('league_result_id', String(input.leagueResultId));
+  if (input.postType != null) form.append('post_type', input.postType);
   form.append('caption', input.caption.trim());
   form.append('description', input.description.trim());
   form.append('visibility', input.visibility);
@@ -75,6 +83,12 @@ export const feedApi = {
       '/api/v1/posts/workout-options' +
         (selectedSessionId === null ? '' : `?selected_session_id=${selectedSessionId}`),
       { schema: workoutOptionsSchema, signal },
+    ),
+  leagueResultOptions: (selectedResultId: number | null, signal?: AbortSignal) =>
+    apiClient.get(
+      '/api/v1/posts/league-result-options' +
+        (selectedResultId === null ? '' : `?selected_result_id=${selectedResultId}`),
+      { schema: leagueResultOptionsSchema, signal },
     ),
   workoutTemplate: (postId: number) =>
     apiClient.get(`/api/v1/posts/${postId}/workout-template`, { schema: workoutTemplateSchema }),
