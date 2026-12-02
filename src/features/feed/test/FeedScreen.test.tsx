@@ -985,9 +985,9 @@ test('renders league result and league penalty cards with score, formula, positi
   expect(screen.getByText('4 workouts')).toBeTruthy();
   expect(screen.getByText('#3 of 3')).toBeTruthy();
   expect(screen.getByText('1 workouts')).toBeTruthy();
-  expect(screen.getAllByText(/Formula: Workout count · Weekly/).length).toBe(2);
+  expect(screen.getAllByText(/Formula: Workout count · Weekly/)).toHaveLength(2);
   expect(screen.getByText('Your penalty')).toBeTruthy();
-  expect(screen.getAllByText('50 burpees').length).toBe(2);
+  expect(screen.getAllByText('50 burpees')).toHaveLength(2);
   expect(screen.getByText(/ · Iron Squad/)).toBeTruthy();
 });
 

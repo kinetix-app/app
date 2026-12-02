@@ -176,29 +176,15 @@ export function ShareWorkoutScreen({
     setPending(true);
     setError('');
     let post: Post;
-    const postType: LeaguePostType | null = selectedLeagueResult
-      ? isPenaltyPost
-        ? 'LEAGUE_PENALTY'
-        : 'LEAGUE_RESULT'
-      : null;
-    const payload: PostInput = selectedLeagueResult
-      ? {
-          trainingSessionId: null,
-          leagueId: selectedLeagueResult.league_id,
-          leagueResultId: selectedLeagueResult.result_id,
-          postType,
-          caption,
-          description,
-          visibility: effectiveVisibility,
-          photos,
-        }
-      : {
-          trainingSessionId: selected?.session_id ?? null,
-          caption,
-          description,
-          visibility: effectiveVisibility,
-          photos,
-        };
+    const payload = buildPostPayload({
+      selected,
+      selectedLeagueResult,
+      isPenaltyPost,
+      caption,
+      description,
+      visibility: effectiveVisibility,
+      photos,
+    });
     try {
       post = await feedApi.create(payload);
     } catch (error_) {
@@ -658,18 +644,10 @@ function LeagueResultPicker({
         disabled={pending}
         showTriggerDetail={false}
         menuFooter={
-          leagueResults.isPending ? (
-            <Loading />
-          ) : leagueResults.data && !options.length ? (
-            <Text
-              style={[
-                textStyles['body-sm'],
-                { color: p['ink-muted'], padding: spacing['space-2'] },
-              ]}
-            >
-              {t('leaguePosts.noLeagueResultsAvailable')}
-            </Text>
-          ) : null
+          <LeagueResultMenuStatus
+            loading={leagueResults.isPending}
+            empty={Boolean(leagueResults.data && !options.length)}
+          />
         }
       />
       {selected ? <LeagueResultCard summary={selected} isPenalty={isPenalty} /> : null}
@@ -743,15 +721,7 @@ function AudiencePicker({
         fallbackLabel={fallbackLabel}
         closeLabel={t('leaguePosts.closeAudienceMenu')}
         menuTestId="post-audience-menu"
-        icon={
-          visibility === 'LEAGUE'
-            ? 'trophy-outline'
-            : visibility === 'PUBLIC'
-              ? 'globe-outline'
-              : visibility === 'PRIVATE'
-                ? 'lock-closed-outline'
-                : 'people-outline'
-        }
+        icon={audienceIcon(visibility)}
         disabled={pending}
         showTriggerDetail={false}
       />
@@ -772,30 +742,100 @@ function audienceHintText(
   return t('socialAdditional.yourFriendsWillSeeThisPost_41a739');
 }
 
+function buildPostPayload({
+  selected,
+  selectedLeagueResult,
+  isPenaltyPost,
+  caption,
+  description,
+  visibility,
+  photos,
+}: Readonly<{
+  selected: WorkoutSummary | null;
+  selectedLeagueResult: LeagueResultSummary | null;
+  isPenaltyPost: boolean;
+  caption: string;
+  description: string;
+  visibility: PostVisibility;
+  photos: readonly PostPhoto[];
+}>): PostInput {
+  if (!selectedLeagueResult) {
+    return {
+      trainingSessionId: selected?.session_id ?? null,
+      caption,
+      description,
+      visibility,
+      photos,
+    };
+  }
+  const postType: LeaguePostType = isPenaltyPost ? 'LEAGUE_PENALTY' : 'LEAGUE_RESULT';
+  return {
+    trainingSessionId: null,
+    leagueId: selectedLeagueResult.league_id,
+    leagueResultId: selectedLeagueResult.result_id,
+    postType,
+    caption,
+    description,
+    visibility,
+    photos,
+  };
+}
+
+function LeagueResultMenuStatus({
+  loading,
+  empty,
+}: Readonly<{ loading: boolean; empty: boolean }>) {
+  const language = useLanguage();
+  const p = usePalette();
+  if (loading) return <Loading />;
+  if (!empty) return null;
+  return (
+    <Text style={[textStyles['body-sm'], { color: p['ink-muted'], padding: spacing['space-2'] }]}>
+      {getTranslation(language)('leaguePosts.noLeagueResultsAvailable')}
+    </Text>
+  );
+}
+
+function audienceIcon(visibility: PostVisibility) {
+  switch (visibility) {
+    case 'LEAGUE':
+      return 'trophy-outline' as const;
+    case 'PUBLIC':
+      return 'globe-outline' as const;
+    case 'PRIVATE':
+      return 'lock-closed-outline' as const;
+    default:
+      return 'people-outline' as const;
+  }
+}
+
+const SHARE_STATUS_KEYS: Record<number, Parameters<ReturnType<typeof getTranslation>>[0]> = {
+  413: 'socialAdditional.photosAreTooLargeUseUp_10a1cb',
+  415: 'socialAdditional.useJpegPngOrWebpPhotos_92cbfa',
+  422: 'socialAdditional.addACaptionDescriptionPhotoOr_4f9c6c',
+  503: 'socialAdditional.photoUploadIsUnavailableRightNow_285c89',
+  401: 'socialAdditional.yourAccountCannotShareRightNow_6b9e4c',
+  403: 'socialAdditional.yourAccountCannotShareRightNow_6b9e4c',
+};
+
 export function shareErrorMessage(
   error: unknown,
   language: 'en' | 'es' = 'en',
   isLeagueResult = false,
 ) {
+  const t = getTranslation(language);
   if (error instanceof ApiError) {
-    if (error.status === 409)
-      return getTranslation(language)(
+    if (error.status === 409) {
+      return t(
         isLeagueResult
           ? 'leaguePosts.alreadySharedError'
           : 'socialAdditional.youAlreadySharedThisWorkoutChoose_f81769',
       );
-    if (error.status === 413)
-      return getTranslation(language)('socialAdditional.photosAreTooLargeUseUp_10a1cb');
-    if (error.status === 415)
-      return getTranslation(language)('socialAdditional.useJpegPngOrWebpPhotos_92cbfa');
-    if (error.status === 422)
-      return getTranslation(language)('socialAdditional.addACaptionDescriptionPhotoOr_4f9c6c');
-    if (error.status === 503)
-      return getTranslation(language)('socialAdditional.photoUploadIsUnavailableRightNow_285c89');
-    if ([401, 403].includes(error.status))
-      return getTranslation(language)('socialAdditional.yourAccountCannotShareRightNow_6b9e4c');
+    }
+    const key = SHARE_STATUS_KEYS[error.status];
+    if (key) return t(key);
   }
-  return getTranslation(language)('socialAdditional.couldNotShareYourPostYour_9b1fb4');
+  return t('socialAdditional.couldNotShareYourPostYour_9b1fb4');
 }
 
 const styles = StyleSheet.create({

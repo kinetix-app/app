@@ -63,7 +63,10 @@ export function LeaguePenaltyPool({
   return (
     <LeagueCard>
       <View style={[leagueStyles.row, { justifyContent: 'space-between' }]}>
-        <Text accessibilityRole="header" style={[textStyles['title-md'], { color: p.ink, flex: 1 }]}>
+        <Text
+          accessibilityRole="header"
+          style={[textStyles['title-md'], { color: p.ink, flex: 1 }]}
+        >
           {t('leaguePenaltyPool.title')}
         </Text>
         {data && !draft && canEdit ? (

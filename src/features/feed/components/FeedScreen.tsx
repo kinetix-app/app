@@ -161,7 +161,7 @@ export function FeedScreen({
       ) : null}
       {view.kind === 'share' ? (
         <ShareWorkoutScreen
-          key={`share-${view.sessionId ?? 'none'}-${view.leagueResult ? `${view.leagueResult.resultId}-${view.leagueResult.mode}` : 'new'}`}
+          key={shareComposerKey(view.sessionId, view.leagueResult)}
           accountId={accountId}
           initialSessionId={view.sessionId}
           initialLeagueResult={view.leagueResult}
@@ -478,6 +478,11 @@ function DeleteConfirmation({
       </View>
     </Modal>
   );
+}
+
+function shareComposerKey(sessionId?: number | null, leagueResult?: ComposeLeagueResult | null) {
+  const leaguePart = leagueResult ? `${leagueResult.resultId}-${leagueResult.mode}` : 'new';
+  return `share-${sessionId ?? 'none'}-${leaguePart}`;
 }
 
 function without(values: ReadonlySet<number>, value: number) {
