@@ -1078,7 +1078,7 @@
     "limit": "The pool can contain up to 20 penalties.",
     "cancel": "Cancel",
     "saving": "Saving…",
-    "save": "Save penalty pool",
+    "save": "Save",
     "saveError": "Could not save the penalty pool. Please try again.",
     "invalidPool": "Enter up to 20 distinct penalties, each 120 characters or fewer.",
     "saveForbidden": "Only league administrators can edit the penalty pool."
@@ -1088,6 +1088,10 @@
     "spin": "Spin",
     "spinning": "Spinning…",
     "revealError": "Could not reveal the penalty. Press Spin to try again.",
-    "selected": "Selected penalty"
+    "selected": "Selected penalty",
+    "muteSound": "Mute roulette sound",
+    "unmuteSound": "Enable roulette sound",
+    "lastRoundLoserBadge": "Penalized",
+    "lastRoundLoserA11y": ", penalized from last round"
   }
 }

@@ -75,10 +75,10 @@ test('an administrator validates additions, retains a failed save, and sees the 
   expect(screen.getByRole('button', { name: 'Add penalty' })).toBeDisabled();
   fireEvent.changeText(input, `  ${newPenalty}  `);
   fireEvent.press(screen.getByRole('button', { name: 'Add penalty' }));
-  fireEvent.press(screen.getByRole('button', { name: 'Save penalty pool' }));
+  fireEvent.press(screen.getByRole('button', { name: 'Save' }));
   expect(await screen.findByRole('alert')).toHaveTextContent(/Could not save the penalty pool/);
   expect(screen.getByRole('button', { name: `Remove penalty: ${newPenalty}` })).toBeTruthy();
-  fireEvent.press(screen.getByRole('button', { name: 'Save penalty pool' }));
+  fireEvent.press(screen.getByRole('button', { name: 'Save' }));
   expect(await screen.findByRole('button', { name: 'Edit penalty pool' })).toBeTruthy();
   expect(screen.getByText(newPenalty)).toBeTruthy();
   expect(save.mock.calls).toEqual([
@@ -97,7 +97,7 @@ test('an administrator can save an empty next-round pool in Spanish', async () =
   renderPool(true, 'es');
   fireEvent.press(await screen.findByRole('button', { name: 'Editar lista de penalizaciones' }));
   fireEvent.press(screen.getByRole('button', { name: `Quitar penalización: ${activePenalty}` }));
-  fireEvent.press(screen.getByRole('button', { name: 'Guardar lista de penalizaciones' }));
+  fireEvent.press(screen.getByRole('button', { name: 'Guardar' }));
   expect(
     await screen.findByRole('button', { name: 'Editar lista de penalizaciones' }),
   ).toBeTruthy();

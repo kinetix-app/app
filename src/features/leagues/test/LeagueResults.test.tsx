@@ -3,12 +3,23 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import React from 'react';
 import { AccessibilityInfo } from 'react-native';
 import { leaguesApi } from '../api';
+import { buildRouletteSchedule } from '../components/LeaguePenaltyRoulette';
 import { LeagueResults } from '../components/LeagueResults';
 import { revealPenalty } from '../penaltyDrawApi';
 
 jest.mock('@expo/vector-icons/Ionicons', () => () => null);
 jest.mock('../api', () => ({ leaguesApi: { pendingResults: jest.fn(), acknowledge: jest.fn() } }));
 jest.mock('../penaltyDrawApi', () => ({ revealPenalty: jest.fn() }));
+const mockFeedbackTick = jest.fn();
+const mockFeedbackReveal = jest.fn();
+const mockFeedbackRelease = jest.fn();
+jest.mock('../rouletteFeedback', () => ({
+  createRouletteFeedback: () => ({
+    tick: (...args: unknown[]) => mockFeedbackTick(...args),
+    reveal: (...args: unknown[]) => mockFeedbackReveal(...args),
+    release: (...args: unknown[]) => mockFeedbackRelease(...args),
+  }),
+}));
 const pending = jest.mocked(leaguesApi.pendingResults);
 const acknowledge = jest.mocked(leaguesApi.acknowledge);
 const spin = jest.mocked(revealPenalty);
@@ -115,6 +126,19 @@ test('Spin retries revealing the same saved result and removes the action after 
   expect(screen.queryByRole('button', { name: 'Spin' })).toBeNull();
 });
 
+test('buildRouletteSchedule decelerates smoothly over several seconds and leads into the selected option', () => {
+  const schedule = buildRouletteSchedule(4, 2);
+  expect(schedule.length).toBeGreaterThanOrEqual(20);
+  const totalDuration = schedule.reduce((sum, step) => sum + step.delayMs, 0);
+  expect(totalDuration).toBeGreaterThanOrEqual(3500);
+  expect(totalDuration).toBeLessThanOrEqual(5500);
+  for (let i = 1; i < schedule.length; i += 1) {
+    expect(schedule[i].delayMs).toBeGreaterThanOrEqual(schedule[i - 1].delayMs);
+  }
+  expect(schedule[schedule.length - 1].delayMs).toBeGreaterThan(schedule[0].delayMs * 5);
+  expect((schedule[schedule.length - 1].optionIndex + 1) % 4).toBe(2);
+});
+
 test('roulette animates the options and lands on the server choice without a second request', async () => {
   jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(false);
   const penaltyOptions = ['Choose the playlist', 'Pick the warm-up'];
@@ -123,9 +147,25 @@ test('roulette animates the options and lands on the server choice without a sec
   setup();
   fireEvent.press(await screen.findByRole('button', { name: 'Spin' }));
   expect(await screen.findByRole('button', { name: 'Spinning…' })).toBeDisabled();
-  expect(await screen.findByText('Selected penalty', {}, { timeout: 2000 })).toBeTruthy();
+  expect(await screen.findByText('Selected penalty', {}, { timeout: 6000 })).toBeTruthy();
   expect(screen.getByText(penaltyOptions[1])).toBeTruthy();
   expect(spin).toHaveBeenCalledTimes(1);
+  expect(mockFeedbackTick).toHaveBeenCalled();
+  expect(mockFeedbackTick).toHaveBeenCalledWith(expect.any(Number), true);
+  expect(mockFeedbackReveal).toHaveBeenCalledWith(true);
+});
+
+test('roulette sound toggle mutes sound feedback when disabled', async () => {
+  jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+  const penaltyOptions = ['Choose the playlist', 'Pick the warm-up'];
+  pending.mockResolvedValue([{ ...results[0], penalty_options: penaltyOptions }]);
+  spin.mockResolvedValue({ selected_index: 0, penalty: penaltyOptions[0] });
+  setup();
+  fireEvent.press(await screen.findByRole('button', { name: 'Mute roulette sound' }));
+  expect(screen.getByRole('button', { name: 'Enable roulette sound' })).toBeTruthy();
+  fireEvent.press(screen.getByRole('button', { name: 'Spin' }));
+  expect(await screen.findByText('Selected penalty')).toBeTruthy();
+  expect(mockFeedbackReveal).toHaveBeenCalledWith(false);
 });
 
 test('does not fetch or display results while the league tab is hidden', async () => {

@@ -300,3 +300,32 @@ test('retries the standings page without refetching available rounds', async () 
   expect(leaguesApi.rounds).toHaveBeenCalledTimes(1);
   expect(leaguesApi.standingsPage).toHaveBeenCalledTimes(2);
 });
+
+test('shows temporary penalized badge for last round losers on the current round only', async () => {
+  jest.mocked(leaguesApi.rounds).mockResolvedValue({
+    timezone: 'Europe/Madrid',
+    current_round_id: currentRound.id,
+    rounds: [currentRound, pastRound],
+    last_round_loser_user_ids: [bob.user_id],
+  });
+  jest.mocked(leaguesApi.standingsPage).mockResolvedValue({
+    items: [alice, bob],
+    next_offset: null,
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <LeagueStandings leagueId={9} accountId={1} />
+    </QueryClientProvider>,
+  );
+  expect(
+    await screen.findByRole('button', { name: '#2 Bob: 0 points, penalized from last round' }),
+  ).toBeTruthy();
+  expect(screen.getByText('Penalized')).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: '#1 Alice: 9007199254740993 points, you' }),
+  ).toBeTruthy();
+
+  selectRound('Current round', 'All rounds');
+  expect(await screen.findByRole('button', { name: '#2 Bob: 0 points' })).toBeTruthy();
+  expect(screen.queryByText('Penalized')).toBeNull();
+});

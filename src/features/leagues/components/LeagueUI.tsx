@@ -99,6 +99,7 @@ export function LeagueAction({
 export function LeagueRankingRow({
   row,
   current = false,
+  lastRoundLoser = false,
   accountId,
   onPress,
 }: Readonly<{
@@ -110,6 +111,7 @@ export function LeagueRankingRow({
   };
   accountId: number;
   current?: boolean;
+  lastRoundLoser?: boolean;
   onPress?: () => void;
 }>) {
   const language = useLanguage();
@@ -118,6 +120,9 @@ export function LeagueRankingRow({
   let accessibilityHint: string | undefined;
   if (onPress) accessibilityHint = getTranslation(language)('leagues.opensMemberScoreHistory');
   const selfLabel = rankingSelfLabel(current, language);
+  const loserLabel = lastRoundLoser
+    ? getTranslation(language)('leaguePenaltyDraw.lastRoundLoserA11y')
+    : '';
   const Row = onPress ? Pressable : View;
   return (
     <Row
@@ -143,8 +148,37 @@ export function LeagueRankingRow({
         member
         size={36}
       />
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={[textStyles.label, { color: p.ink }]}>{memberName}</Text>
+      <View style={{ flex: 1, minWidth: 0, gap: spacing['space-1'] }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: spacing['space-2'],
+          }}
+        >
+          <Text style={[textStyles.label, { color: p.ink }]}>{memberName}</Text>
+          {lastRoundLoser ? (
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: spacing['space-1'],
+                paddingHorizontal: spacing['space-2'],
+                paddingVertical: 2,
+                borderRadius: radii['radius-pill'],
+                borderWidth: 1,
+                borderColor: p.warning,
+                backgroundColor: p['surface-200'],
+              }}
+            >
+              <Ionicons name="flame" size={12} color={p.warning} />
+              <Text style={[textStyles.caption, { color: p.warning }]}>
+                {getTranslation(language)('leaguePenaltyDraw.lastRoundLoserBadge')}
+              </Text>
+            </View>
+          ) : null}
+        </View>
         {current ? (
           <Text style={[textStyles['body-sm'], { color: p['brand-ink'] }]}>
             {getTranslation(language)('leagues.you_715a9a')}

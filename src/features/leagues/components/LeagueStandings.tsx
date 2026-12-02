@@ -130,6 +130,7 @@ export function LeagueStandings({
     );
   }
   const options = roundOptions(rounds.data, language);
+  const lastRoundLosers = new Set(rounds.data?.last_round_loser_user_ids ?? []);
   const showingRankings = view === 'rankings';
   const page = showingRankings ? rankings : contributions;
   const next = () => {
@@ -304,6 +305,7 @@ export function LeagueStandings({
             row={item}
             accountId={accountId}
             current={item.user_id === accountId}
+            lastRoundLoser={roundSelection === 'current' && lastRoundLosers.has(item.user_id)}
             onPress={() => setMember(item)}
           />
         ) : (

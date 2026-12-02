@@ -1078,7 +1078,7 @@
     "limit": "La lista admite hasta 20 penalizaciones.",
     "cancel": "Cancelar",
     "saving": "Guardando…",
-    "save": "Guardar lista de penalizaciones",
+    "save": "Guardar",
     "saveError": "No se pudo guardar la lista de penalizaciones. Inténtalo de nuevo.",
     "invalidPool": "Introduce hasta 20 penalizaciones distintas, de un máximo de 120 caracteres cada una.",
     "saveForbidden": "Solo los administradores de la liga pueden editar la lista de penalizaciones."
@@ -1088,6 +1088,10 @@
     "spin": "Girar",
     "spinning": "Girando…",
     "revealError": "No se pudo mostrar la penalización. Pulsa Girar para intentarlo de nuevo.",
-    "selected": "Penalización seleccionada"
+    "selected": "Penalización seleccionada",
+    "muteSound": "Silenciar sonido de la ruleta",
+    "unmuteSound": "Activar sonido de la ruleta",
+    "lastRoundLoserBadge": "Penalizado",
+    "lastRoundLoserA11y": ", penalizado de la última ronda"
   }
 }

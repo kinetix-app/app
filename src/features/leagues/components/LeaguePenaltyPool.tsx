@@ -6,7 +6,7 @@ import { ApiError } from '@/services/apiClient';
 import { textStyles, usePalette } from '@/theme/tokens';
 import { penaltyPoolApi } from '../penaltyPoolApi';
 import { LeaguePenaltyEditor, PenaltyEntries } from './LeaguePenaltyEditor';
-import { LeagueAction, LeagueCard, leagueStyles } from './LeagueUI';
+import { LeagueAction, LeagueCard, LeagueIconButton, leagueStyles } from './LeagueUI';
 
 export function LeaguePenaltyPool({
   accountId,
@@ -62,9 +62,18 @@ export function LeaguePenaltyPool({
 
   return (
     <LeagueCard>
-      <Text accessibilityRole="header" style={[textStyles['title-md'], { color: p.ink }]}>
-        {t('leaguePenaltyPool.title')}
-      </Text>
+      <View style={[leagueStyles.row, { justifyContent: 'space-between' }]}>
+        <Text accessibilityRole="header" style={[textStyles['title-md'], { color: p.ink, flex: 1 }]}>
+          {t('leaguePenaltyPool.title')}
+        </Text>
+        {data && !draft && canEdit ? (
+          <LeagueIconButton
+            label={t('leaguePenaltyPool.edit')}
+            icon="pencil-outline"
+            onPress={() => edit(data.configured_penalties)}
+          />
+        ) : null}
+      </View>
       {pool.isPending ? (
         <ActivityIndicator color={p.brand} accessibilityLabel={t('leaguePenaltyPool.loading')} />
       ) : null}
@@ -82,12 +91,19 @@ export function LeaguePenaltyPool({
       ) : null}
       {data ? (
         <>
-          <PenaltyEntries entries={data.active_penalties} empty={t('leaguePenaltyPool.empty')} />
           {draft && canEdit ? (
             <>
-              <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
-                {t('leaguePenaltyPool.editTiming')}
-              </Text>
+              {nextDate ? (
+                <>
+                  <PenaltyEntries
+                    entries={data.active_penalties}
+                    empty={t('leaguePenaltyPool.empty')}
+                  />
+                  <Text accessibilityRole="header" style={[textStyles.label, { color: p.ink }]}>
+                    {t('leaguePenaltyPool.nextPool', { date: nextDate })}
+                  </Text>
+                </>
+              ) : null}
               <LeaguePenaltyEditor
                 entries={draft}
                 input={input}
@@ -98,33 +114,48 @@ export function LeaguePenaltyPool({
                 }}
                 disabled={save.isPending}
               />
+              <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+                {t('leaguePenaltyPool.editTiming')}
+              </Text>
               {save.isError ? (
                 <Text accessibilityRole="alert" style={[textStyles.body, { color: p.danger }]}>
                   {t(saveErrorKey(save.error))}
                 </Text>
               ) : null}
-              <View style={[leagueStyles.row, { flexWrap: 'wrap' }]}>
-                <LeagueAction
-                  compact
-                  label={t(save.isPending ? 'leaguePenaltyPool.saving' : 'leaguePenaltyPool.save')}
-                  variant="primary"
-                  disabled={save.isPending || !changed || Boolean(input.trim())}
-                  onPress={() => {
-                    if (saving.current) return;
-                    saving.current = true;
-                    save.mutate(draft);
-                  }}
-                />
-                <LeagueAction
-                  compact
-                  label={t('leaguePenaltyPool.cancel')}
-                  disabled={save.isPending}
-                  onPress={() => edit(null)}
-                />
+              <View style={[leagueStyles.row, { alignItems: 'stretch' }]}>
+                <View style={{ flex: 1 }}>
+                  <LeagueAction
+                    compact
+                    fill
+                    label={t('leaguePenaltyPool.cancel')}
+                    disabled={save.isPending}
+                    onPress={() => edit(null)}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <LeagueAction
+                    compact
+                    fill
+                    label={t(
+                      save.isPending ? 'leaguePenaltyPool.saving' : 'leaguePenaltyPool.save',
+                    )}
+                    variant="primary"
+                    disabled={save.isPending || !changed || Boolean(input.trim())}
+                    onPress={() => {
+                      if (saving.current) return;
+                      saving.current = true;
+                      save.mutate(draft);
+                    }}
+                  />
+                </View>
               </View>
             </>
           ) : (
             <>
+              <PenaltyEntries
+                entries={data.active_penalties}
+                empty={t('leaguePenaltyPool.empty')}
+              />
               {nextDate ? (
                 <>
                   <Text accessibilityRole="header" style={[textStyles.label, { color: p.ink }]}>
@@ -135,16 +166,6 @@ export function LeaguePenaltyPool({
                     empty={t('leaguePenaltyPool.nextEmpty')}
                   />
                 </>
-              ) : null}
-              {canEdit ? (
-                <View style={{ alignItems: 'flex-start' }}>
-                  <LeagueAction
-                    compact
-                    label={t('leaguePenaltyPool.edit')}
-                    icon="pencil-outline"
-                    onPress={() => edit(data.configured_penalties)}
-                  />
-                </View>
               ) : null}
             </>
           )}
