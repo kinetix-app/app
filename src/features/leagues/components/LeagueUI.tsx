@@ -53,12 +53,14 @@ export function LeagueAction({
   variant = 'neutral',
   icon,
   compact = false,
+  fill = false,
 }: Readonly<{
   label: string;
   onPress: () => void;
   disabled?: boolean;
   variant?: 'primary' | 'positive' | 'neutral' | 'danger';
   compact?: boolean;
+  fill?: boolean;
   icon?: ComponentProps<typeof Ionicons>['name'];
 }>) {
   const p = usePalette();
@@ -81,6 +83,7 @@ export function LeagueAction({
         return [
           leagueStyles.action,
           compact && { minHeight: sizes['tap-min'], paddingVertical: spacing['space-2'] },
+          fill && { flex: 1 },
           {
             backgroundColor,
             borderColor:
@@ -130,7 +133,7 @@ export function LeagueRankingRow({
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityHint={accessibilityHint}
       accessible
-      accessibilityLabel={`#${row.position} ${memberName}: ${row.score} ${getTranslation(language)('leagues.points')}${selfLabel}`}
+      accessibilityLabel={`#${row.position} ${memberName}: ${row.score} ${getTranslation(language)('leagues.points')}${selfLabel}${loserLabel}`}
       style={[
         leagueStyles.ranking,
         { backgroundColor: current ? p['brand-soft'] : p['surface-300'] },
