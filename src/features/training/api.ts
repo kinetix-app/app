@@ -12,6 +12,7 @@ import {
   type CompletionInput,
   type WeightUnit,
   exercisePageSchema,
+  exerciseBookmarkSchema,
   exerciseSchema,
   bodyPartsSchema,
   routineInputSchema,
@@ -74,6 +75,7 @@ export const trainingApi = {
     signal?: AbortSignal,
     name = '',
     activityType = '',
+    bookmarked?: boolean,
   ) => {
     const bodyPartParams = [...new Set(bodyParts.map((part) => part.trim()).filter(Boolean))]
       .sort((a, b) => a.localeCompare(b))
@@ -81,11 +83,21 @@ export const trainingApi = {
       .join('');
     const trimmedName = name.trim();
     const nameParam = trimmedName ? queryParameter('name', trimmedName) : '';
+    const bookmarkedParam =
+      bookmarked === undefined ? '' : queryParameter('bookmarked', String(bookmarked));
     return apiClient.get(
-      `/api/v1/exercises?limit=20&offset=${offset}${bodyPartParams}${nameParam}${activityType ? queryParameter('activity_type', activityType) : ''}`,
+      `/api/v1/exercises?limit=20&offset=${offset}${bodyPartParams}${nameParam}${activityType ? queryParameter('activity_type', activityType) : ''}${bookmarkedParam}`,
       { schema: exercisePageSchema, signal },
     );
   },
+  bookmarkExercise: (id: number) =>
+    apiClient.put(`/api/v1/exercises/${id}/bookmark`, undefined, {
+      schema: exerciseBookmarkSchema,
+    }),
+  unbookmarkExercise: (id: number) =>
+    apiClient.delete(`/api/v1/exercises/${id}/bookmark`, {
+      schema: exerciseBookmarkSchema,
+    }),
   bodyParts: (signal?: AbortSignal) =>
     apiClient.get('/api/v1/exercises/body-parts', {
       schema: bodyPartsSchema,

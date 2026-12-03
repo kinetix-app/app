@@ -15,6 +15,11 @@ export const exerciseSummarySchema = z.object({
   target_muscles: nullableStrings,
   equipments: nullableStrings,
   image_url: z.string().nullable(),
+  bookmarked: z.boolean().default(false),
+});
+export const exerciseBookmarkSchema = z.object({
+  exercise_id: entityId,
+  bookmarked: z.boolean(),
 });
 export const bodyPartsSchema = z.object({ items: z.array(z.string()) });
 export const exerciseSchema = z.object({
@@ -29,6 +34,7 @@ export const exerciseSchema = z.object({
   instructions: nullableStrings,
   image_url: z.string().nullable(),
   video_url: z.string().nullable(),
+  bookmarked: z.boolean().default(false),
 });
 export const setSchema = z.object({
   set_number: z.number().int().positive(),
@@ -149,6 +155,7 @@ export const routineInputSchema = z.object({
     .max(500),
 });
 export type ExerciseSummary = z.infer<typeof exerciseSummarySchema>;
+export type ExerciseBookmark = z.infer<typeof exerciseBookmarkSchema>;
 export type Exercise = z.infer<typeof exerciseSchema>;
 export type RoutineSummary = z.infer<typeof routineSummarySchema>;
 export type Routine = z.infer<typeof routineSchema>;
