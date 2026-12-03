@@ -8,16 +8,23 @@ import {
   leagueListSchema,
   timezonesSchema,
   previewSchema,
+  leagueRoundResultsSchema,
   pendingResultsSchema,
   roundsSchema,
   contributionsPageSchema,
   standingsPageSchema,
   scoreHistoryPageSchema,
+  type ScoringFormula,
 } from './schemas';
 
-function standingsQuery(roundId: number | null, offset: number) {
+type StandingsScope = number | ScoringFormula | null;
+export type LeagueScoreCursor = Readonly<{ localDay: string; sessionId?: number | null }>;
+
+function standingsQuery(scope: StandingsScope, offset: number) {
   const query = `offset=${offset}`;
-  return roundId === null ? query : `${query}&round_id=${roundId}`;
+  if (typeof scope === 'number') return `${query}&round_id=${scope}`;
+  if (scope) return `${query}&scoring_formula=${scope}`;
+  return query;
 }
 
 // Keep recently viewed league data available during in-app navigation.
@@ -34,14 +41,14 @@ export const leaguesApi = {
   },
   rounds: (id: number, signal?: AbortSignal) =>
     apiClient.get(`/api/v1/leagues/${id}/standings/rounds`, { schema: roundsSchema, signal }),
-  standingsPage: (id: number, roundId: number | null, offset: number, signal?: AbortSignal) =>
-    apiClient.get(`/api/v1/leagues/${id}/standings/page?${standingsQuery(roundId, offset)}`, {
+  standingsPage: (id: number, scope: StandingsScope, offset: number, signal?: AbortSignal) =>
+    apiClient.get(`/api/v1/leagues/${id}/standings/page?${standingsQuery(scope, offset)}`, {
       schema: standingsPageSchema,
       signal,
     }),
-  contributions: (id: number, roundId: number | null, offset: number, signal?: AbortSignal) =>
+  contributions: (id: number, scope: StandingsScope, offset: number, signal?: AbortSignal) =>
     apiClient.get(
-      `/api/v1/leagues/${id}/standings/contributions?${standingsQuery(roundId, offset)}`,
+      `/api/v1/leagues/${id}/standings/contributions?${standingsQuery(scope, offset)}`,
       {
         schema: contributionsPageSchema,
         signal,
@@ -56,15 +63,22 @@ export const leaguesApi = {
   scoreHistory: (
     leagueId: number,
     memberId: number,
-    before: string | null,
+    before: LeagueScoreCursor | null,
     signal?: AbortSignal,
   ) => {
-    const query = before ? `?before=${before}` : '';
+    const query = before
+      ? `?before=${before.localDay}${before.sessionId ? `&before_session_id=${before.sessionId}` : ''}`
+      : '';
     return apiClient.get(`/api/v1/leagues/${leagueId}/members/${memberId}/score-history${query}`, {
       schema: scoreHistoryPageSchema,
       signal,
     });
   },
+  savedResults: (id: number, signal?: AbortSignal) =>
+    apiClient.get(`/api/v1/leagues/${id}/results`, {
+      schema: leagueRoundResultsSchema,
+      signal,
+    }),
   pendingResults: (id: number, signal?: AbortSignal) =>
     apiClient.get(`/api/v1/leagues/${id}/results/pending`, {
       schema: pendingResultsSchema,
@@ -80,6 +94,8 @@ export const leaguesApi = {
     apiClient.postMultipart(`/api/v1/leagues/${id}/configuration`, form, {
       schema: leagueDetailSchema,
     }),
+  deleteLeague: (id: number) => apiClient.delete(`/api/v1/leagues/${id}`),
+  leaveLeague: (id: number) => apiClient.delete(`/api/v1/leagues/${id}/members/me`),
   invite: (id: number) =>
     apiClient.post(`/api/v1/leagues/${id}/invitations`, undefined, { schema: invitationSchema }),
   invitationPicture: (token: string, signal?: AbortSignal) =>

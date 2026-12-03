@@ -18,25 +18,32 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useHardwareBack } from '@/hooks/useHardwareBack';
 import { AnchoredPicker } from '@/components/AnchoredPicker';
 import { TextField } from '@/components/TextField';
+import { roundRange } from '@/features/leagues/scoreDisplay';
+import type { ComposeLeagueResult } from '@/features/leagues/schemas';
 import { Button, IconButton, Loading, ui } from '@/features/training/components/ui';
 import { SessionWorkoutDetailModal } from '@/features/training/components/SessionWorkoutDetail';
 import { ApiError } from '@/services/apiClient';
 import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
-import { feedApi, type PostPhoto } from '../api';
-import { workoutOptionsKey } from '../cache';
+import { feedApi, type PostInput, type PostPhoto } from '../api';
+import { leagueResultOptionsKey, workoutOptionsKey } from '../cache';
 import {
   MAX_POST_CAPTION,
   MAX_POST_DESCRIPTION,
   MAX_POST_IMAGE_BYTES,
   MAX_POST_IMAGES,
   POST_IMAGE_TYPES,
+  type LeaguePostType,
+  type LeagueResultSummary,
   type Post,
+  type PostVisibility,
   type WorkoutSummary,
 } from '../schemas';
+import { LeagueResultCard } from './LeagueResultCard';
 
 type ShareWorkoutScreenProps = Readonly<{
   accountId: number;
   initialSessionId?: number | null;
+  initialLeagueResult?: ComposeLeagueResult | null;
   active: boolean;
   onClose: () => void;
   onShared: (post: Post) => void;
@@ -45,19 +52,30 @@ type ShareWorkoutScreenProps = Readonly<{
 export function ShareWorkoutScreen({
   accountId,
   initialSessionId,
+  initialLeagueResult,
   active,
   onClose,
   onShared,
 }: ShareWorkoutScreenProps) {
   const language = useLanguage();
+  const t = getTranslation(language);
 
   const p = usePalette();
   const requestedSessionId = initialSessionId ?? null;
+  const requestedResultId = initialLeagueResult?.resultId ?? null;
   const workouts = useQuery({
     queryKey: [...workoutOptionsKey(accountId), requestedSessionId],
     queryFn: ({ signal }) => feedApi.workoutOptions(requestedSessionId, signal),
   });
+  const leagueResults = useQuery({
+    queryKey: [...leagueResultOptionsKey(accountId), requestedResultId],
+    queryFn: ({ signal }) => feedApi.leagueResultOptions(requestedResultId, signal),
+  });
   const [chosen, setChosen] = useState<WorkoutSummary | null>();
+  const [chosenLeagueResult, setChosenLeagueResult] = useState<LeagueResultSummary | null>();
+  const [visibility, setVisibility] = useState<PostVisibility>(
+    initialLeagueResult ? 'LEAGUE' : 'FRIENDS',
+  );
   const [detailSessionId, setDetailSessionId] = useState<number | null>(null);
   const [caption, setCaption] = useState('');
   const [description, setDescription] = useState('');
@@ -68,16 +86,47 @@ export function ShareWorkoutScreen({
   const [pending, setPending] = useState(false);
   const busy = useRef(false);
   const selected = chosen === undefined ? (workouts.data?.selected ?? null) : chosen;
+  const selectedLeagueResult =
+    chosenLeagueResult === undefined ? (leagueResults.data?.selected ?? null) : chosenLeagueResult;
   const unresolvedSelection = requestedSessionId !== null && chosen === undefined && !workouts.data;
+  const unresolvedLeagueSelection =
+    requestedResultId !== null && chosenLeagueResult === undefined && !leagueResults.data;
+  const effectiveVisibility: PostVisibility =
+    visibility === 'LEAGUE' && !selectedLeagueResult ? 'FRIENDS' : visibility;
+  const isPenaltyPost = Boolean(
+    selectedLeagueResult?.selected_penalty &&
+    (initialLeagueResult?.mode === 'penalty' || selectedLeagueResult.author_is_loser),
+  );
   const canShare =
     !unresolvedSelection &&
-    Boolean(selected || caption.trim() || description.trim() || photos.length);
+    !unresolvedLeagueSelection &&
+    Boolean(
+      selected || selectedLeagueResult || caption.trim() || description.trim() || photos.length,
+    );
 
   const dirty =
     caption.length > 0 ||
     description.length > 0 ||
     photos.length > 0 ||
-    (selected?.session_id ?? null) !== (workouts.data?.selected?.session_id ?? null);
+    (selected?.session_id ?? null) !== (workouts.data?.selected?.session_id ?? null) ||
+    (selectedLeagueResult?.result_id ?? null) !== (leagueResults.data?.selected?.result_id ?? null);
+
+  function selectWorkoutOption(workout: WorkoutSummary | null) {
+    setChosen(workout);
+    if (workout) {
+      setChosenLeagueResult(null);
+      if (visibility === 'LEAGUE') setVisibility('FRIENDS');
+    }
+  }
+
+  function selectLeagueResultOption(result: LeagueResultSummary | null) {
+    setChosenLeagueResult(result);
+    if (result) {
+      setChosen(null);
+    } else if (visibility === 'LEAGUE') {
+      setVisibility('FRIENDS');
+    }
+  }
 
   function back() {
     if (busy.current) return;
@@ -102,9 +151,7 @@ export function ShareWorkoutScreen({
       if (Platform.OS !== 'web') {
         const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
         if (!permission.granted) {
-          setPhotoError(
-            getTranslation(language)('socialAdditional.photoAccessIsNeededAllowAccess_ad01e6'),
-          );
+          setPhotoError(t('socialAdditional.photoAccessIsNeededAllowAccess_ad01e6'));
           return;
         }
       }
@@ -117,12 +164,9 @@ export function ShareWorkoutScreen({
       if (result.canceled) return;
       const { accepted, rejected } = acceptPhotos(result.assets.slice(0, room));
       setPhotos((current) => [...current, ...accepted].slice(0, MAX_POST_IMAGES));
-      if (rejected)
-        setPhotoError(
-          getTranslation(language)('socialAdditional.rejectedPhotos', { count: rejected }),
-        );
+      if (rejected) setPhotoError(t('socialAdditional.rejectedPhotos', { count: rejected }));
     } catch {
-      setPhotoError(getTranslation(language)('socialAdditional.couldNotOpenYourPhotosTry_1be001'));
+      setPhotoError(t('socialAdditional.couldNotOpenYourPhotosTry_1be001'));
     }
   }
 
@@ -132,19 +176,24 @@ export function ShareWorkoutScreen({
     setPending(true);
     setError('');
     let post: Post;
+    const payload = buildPostPayload({
+      selected,
+      selectedLeagueResult,
+      isPenaltyPost,
+      caption,
+      description,
+      visibility: effectiveVisibility,
+      photos,
+    });
     try {
-      // Every post goes to the author's friends.
-      post = await feedApi.create({
-        trainingSessionId: selected?.session_id ?? null,
-        caption,
-        description,
-        visibility: 'FRIENDS',
-        photos,
-      });
+      post = await feedApi.create(payload);
     } catch (error_) {
       // Keep every entered value so the person can correct and retry.
-      setError(shareErrorMessage(error_, language));
-      if (error_ instanceof ApiError && error_.status === 409) void workouts.refetch();
+      setError(shareErrorMessage(error_, language, Boolean(selectedLeagueResult)));
+      if (error_ instanceof ApiError && error_.status === 409) {
+        if (selectedLeagueResult) void leagueResults.refetch();
+        else void workouts.refetch();
+      }
       busy.current = false;
       setPending(false);
       return;
@@ -153,6 +202,12 @@ export function ShareWorkoutScreen({
     // The parent closes this screen; no state updates may follow.
     onShared(post);
   }
+
+  const audienceHint = audienceHintText(
+    effectiveVisibility,
+    selectedLeagueResult?.league_name ?? null,
+    language,
+  );
 
   return (
     <SafeAreaView
@@ -171,23 +226,23 @@ export function ShareWorkoutScreen({
         <View style={ui.row}>
           <IconButton
             icon="arrow-left"
-            label={getTranslation(language)('socialAdditional.backToFeed_d3d2e0')}
+            label={t('socialAdditional.backToFeed_d3d2e0')}
             disabled={pending}
             onPress={back}
           />
           <Text accessibilityRole="header" style={[ui.heading, { color: p.ink }]}>
-            {getTranslation(language)('socialAdditional.newPost_6d3cf1')}
+            {t('socialAdditional.newPost_6d3cf1')}
           </Text>
         </View>
 
         <View style={ui.gap}>
           <Text nativeID="caption-label" style={[textStyles['title-md'], { color: p.ink }]}>
-            {getTranslation(language)('socialAdditional.caption_30b86d')}
+            {t('socialAdditional.caption_30b86d')}
           </Text>
           <TextField
-            accessibilityLabel={getTranslation(language)('socialAdditional.caption_30b86d')}
+            accessibilityLabel={t('socialAdditional.caption_30b86d')}
             accessibilityLabelledBy="caption-label"
-            placeholder={getTranslation(language)('socialAdditional.addAShortCaption_e144e0')}
+            placeholder={t('socialAdditional.addAShortCaption_e144e0')}
             value={caption}
             onChangeText={setCaption}
             maxLength={MAX_POST_CAPTION}
@@ -197,12 +252,12 @@ export function ShareWorkoutScreen({
 
         <View style={ui.gap}>
           <Text nativeID="description-label" style={[textStyles['title-md'], { color: p.ink }]}>
-            {getTranslation(language)('socialAdditional.description_1a7d6f')}
+            {t('socialAdditional.description_1a7d6f')}
           </Text>
           <TextField
-            accessibilityLabel={getTranslation(language)('socialAdditional.description_1a7d6f')}
+            accessibilityLabel={t('socialAdditional.description_1a7d6f')}
             accessibilityLabelledBy="description-label"
-            placeholder={getTranslation(language)('socialAdditional.howDidItGo_3f223b')}
+            placeholder={t('socialAdditional.howDidItGo_3f223b')}
             value={description}
             onChangeText={setDescription}
             maxLength={MAX_POST_DESCRIPTION}
@@ -215,15 +270,40 @@ export function ShareWorkoutScreen({
           </Text>
         </View>
 
-        <WorkoutPicker
-          workouts={workouts}
-          selected={selected}
-          unresolvedSelection={unresolvedSelection}
-          unavailableSelection={requestedSessionId !== null && workouts.data?.selected === null}
-          pending={pending}
-          onPreview={setDetailSessionId}
-          onSelect={setChosen}
-        />
+        {requestedResultId !== null ||
+        selectedLeagueResult !== null ||
+        Boolean(leagueResults.data?.items.length) ? (
+          <LeagueResultPicker
+            leagueResults={leagueResults}
+            selected={selectedLeagueResult}
+            isPenalty={isPenaltyPost}
+            unresolvedSelection={unresolvedLeagueSelection}
+            alreadySharedSelection={
+              requestedResultId !== null && Boolean(leagueResults.data?.selected_already_shared)
+            }
+            unavailableSelection={
+              requestedResultId !== null &&
+              Boolean(leagueResults.data) &&
+              leagueResults.data?.selected === null &&
+              !leagueResults.data?.selected_already_shared
+            }
+            pending={pending}
+            onSelect={selectLeagueResultOption}
+          />
+        ) : null}
+
+        {!selectedLeagueResult ? (
+          <WorkoutPicker
+            workouts={workouts}
+            selected={selected}
+            unresolvedSelection={unresolvedSelection}
+            unavailableSelection={requestedSessionId !== null && workouts.data?.selected === null}
+            pending={pending}
+            onPreview={setDetailSessionId}
+            onSelect={selectWorkoutOption}
+          />
+        ) : null}
+
         <PostPhotos
           photos={photos}
           pending={pending}
@@ -234,9 +314,13 @@ export function ShareWorkoutScreen({
           }}
         />
 
-        <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
-          {getTranslation(language)('socialAdditional.yourFriendsWillSeeThisPost_41a739')}
-        </Text>
+        <AudiencePicker
+          visibility={effectiveVisibility}
+          leagueName={selectedLeagueResult?.league_name ?? null}
+          pending={pending}
+          onSelect={setVisibility}
+        />
+        <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>{audienceHint}</Text>
 
         {error ? (
           <Text accessibilityRole="alert" style={{ color: p.danger }}>
@@ -245,9 +329,7 @@ export function ShareWorkoutScreen({
         ) : null}
         <Button
           title={
-            pending
-              ? getTranslation(language)('socialAdditional.sharing_f88745')
-              : getTranslation(language)('socialAdditional.share_50b8b4')
+            pending ? t('socialAdditional.sharing_f88745') : t('socialAdditional.share_50b8b4')
           }
           disabled={pending || !canShare}
           onPress={() => {
@@ -267,18 +349,14 @@ export function ShareWorkoutScreen({
             style={[ui.card, styles.dialog, { backgroundColor: p['surface-200'] }]}
           >
             <Text accessibilityRole="header" style={[ui.heading, { color: p.ink }]}>
-              {getTranslation(language)('socialAdditional.discardThisPost_8aae79')}
+              {t('socialAdditional.discardThisPost_8aae79')}
             </Text>
             <Button
-              title={getTranslation(language)('socialAdditional.keepEditing_ba7ea4')}
+              title={t('socialAdditional.keepEditing_ba7ea4')}
               secondary
               onPress={() => setDiscardOpen(false)}
             />
-            <Button
-              title={getTranslation(language)('socialAdditional.discard_671592')}
-              tone="danger"
-              onPress={onClose}
-            />
+            <Button title={t('socialAdditional.discard_671592')} tone="danger" onPress={onClose} />
           </View>
         </View>
       </Modal>
@@ -286,7 +364,7 @@ export function ShareWorkoutScreen({
         <SessionWorkoutDetailModal
           accountId={accountId}
           sessionId={detailSessionId}
-          backLabel={getTranslation(language)('socialAdditional.backToNewPost_36b7ab')}
+          backLabel={t('socialAdditional.backToNewPost_36b7ab')}
           onBack={() => setDetailSessionId(null)}
           showShare={false}
         />
@@ -514,22 +592,250 @@ function WorkoutMenuStatus({ loading, empty }: Readonly<{ loading: boolean; empt
   );
 }
 
-export function shareErrorMessage(error: unknown, language: 'en' | 'es' = 'en') {
-  if (error instanceof ApiError) {
-    if (error.status === 409)
-      return getTranslation(language)('socialAdditional.youAlreadySharedThisWorkoutChoose_f81769');
-    if (error.status === 413)
-      return getTranslation(language)('socialAdditional.photosAreTooLargeUseUp_10a1cb');
-    if (error.status === 415)
-      return getTranslation(language)('socialAdditional.useJpegPngOrWebpPhotos_92cbfa');
-    if (error.status === 422)
-      return getTranslation(language)('socialAdditional.addACaptionDescriptionPhotoOr_4f9c6c');
-    if (error.status === 503)
-      return getTranslation(language)('socialAdditional.photoUploadIsUnavailableRightNow_285c89');
-    if ([401, 403].includes(error.status))
-      return getTranslation(language)('socialAdditional.yourAccountCannotShareRightNow_6b9e4c');
+function LeagueResultPicker({
+  leagueResults,
+  selected,
+  isPenalty,
+  unresolvedSelection,
+  alreadySharedSelection,
+  unavailableSelection,
+  pending,
+  onSelect,
+}: Readonly<{
+  leagueResults: UseQueryResult<Awaited<ReturnType<typeof feedApi.leagueResultOptions>>>;
+  selected: LeagueResultSummary | null;
+  isPenalty: boolean;
+  unresolvedSelection: boolean;
+  alreadySharedSelection: boolean;
+  unavailableSelection: boolean;
+  pending: boolean;
+  onSelect: (result: LeagueResultSummary | null) => void;
+}>) {
+  const language = useLanguage();
+  const t = getTranslation(language);
+  const p = usePalette();
+  const items = leagueResults.data?.items ?? [];
+  const options =
+    selected && !items.some((item) => item.result_id === selected.result_id)
+      ? [selected, ...items]
+      : items;
+
+  return (
+    <View style={ui.gap}>
+      <Text style={[textStyles['title-md'], { color: p.ink }]}>
+        {t('leaguePosts.leagueResultOptional')}
+      </Text>
+      <AnchoredPicker
+        selection={selected?.result_id ?? null}
+        options={[
+          { value: null, label: t('leaguePosts.noLeagueResult') },
+          ...options.map((item) => ({
+            value: item.result_id,
+            label: item.league_name,
+            detail: roundRange(item.start_at, item.end_at, item.timezone ?? 'UTC', language),
+          })),
+        ]}
+        onSelect={(id) => onSelect(options.find((item) => item.result_id === id) ?? null)}
+        labelPrefix={t('leaguePosts.leagueResultToShare')}
+        fallbackLabel={selected?.league_name ?? t('leaguePosts.noLeagueResult')}
+        closeLabel={t('leaguePosts.closeLeagueResultMenu')}
+        menuTestId="post-league-result-menu"
+        icon={isPenalty ? 'flame-outline' : 'trophy-outline'}
+        disabled={pending}
+        showTriggerDetail={false}
+        menuFooter={
+          <LeagueResultMenuStatus
+            loading={leagueResults.isPending}
+            empty={Boolean(leagueResults.data && !options.length)}
+          />
+        }
+      />
+      {selected ? <LeagueResultCard summary={selected} isPenalty={isPenalty} /> : null}
+      {unresolvedSelection && leagueResults.isPending ? <Loading /> : null}
+      {alreadySharedSelection ? (
+        <Text accessibilityRole="alert" style={{ color: p['ink-muted'] }}>
+          {t('leaguePosts.leagueResultAlreadyShared')}
+        </Text>
+      ) : null}
+      {unavailableSelection ? (
+        <Text accessibilityRole="alert" style={{ color: p['ink-muted'] }}>
+          {t('leaguePosts.leagueResultUnavailable')}
+        </Text>
+      ) : null}
+      {leagueResults.isError ? (
+        <View style={ui.gap}>
+          <Text accessibilityRole="alert" style={{ color: p.danger }}>
+            {t('leaguePosts.couldNotLoadLeagueResults')}
+          </Text>
+          <Button
+            title={t('socialAdditional.retry_95b6f5')}
+            secondary
+            onPress={() => void leagueResults.refetch()}
+          />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function AudiencePicker({
+  visibility,
+  leagueName,
+  pending,
+  onSelect,
+}: Readonly<{
+  visibility: PostVisibility;
+  leagueName: string | null;
+  pending: boolean;
+  onSelect: (visibility: PostVisibility) => void;
+}>) {
+  const language = useLanguage();
+  const t = getTranslation(language);
+  const p = usePalette();
+  const options: { value: PostVisibility; label: string }[] = [
+    ...(leagueName
+      ? [
+          {
+            value: 'LEAGUE' as const,
+            label: t('leaguePosts.audienceLeagueNamed', { name: leagueName }),
+          },
+        ]
+      : []),
+    { value: 'FRIENDS', label: t('leaguePosts.audience_FRIENDS') },
+    { value: 'PUBLIC', label: t('leaguePosts.audience_PUBLIC') },
+    { value: 'PRIVATE', label: t('leaguePosts.audience_PRIVATE') },
+  ];
+  const fallbackLabel =
+    visibility === 'LEAGUE' && leagueName
+      ? t('leaguePosts.audienceLeagueNamed', { name: leagueName })
+      : t(`leaguePosts.audience_${visibility}`);
+
+  return (
+    <View style={ui.gap}>
+      <Text style={[textStyles['title-md'], { color: p.ink }]}>{t('leaguePosts.audience')}</Text>
+      <AnchoredPicker
+        selection={visibility}
+        options={options}
+        onSelect={onSelect}
+        labelPrefix={t('leaguePosts.audienceToShare')}
+        fallbackLabel={fallbackLabel}
+        closeLabel={t('leaguePosts.closeAudienceMenu')}
+        menuTestId="post-audience-menu"
+        icon={audienceIcon(visibility)}
+        disabled={pending}
+        showTriggerDetail={false}
+      />
+    </View>
+  );
+}
+
+function audienceHintText(
+  visibility: PostVisibility,
+  leagueName: string | null,
+  language: 'en' | 'es',
+) {
+  const t = getTranslation(language);
+  if (visibility === 'LEAGUE' && leagueName)
+    return t('leaguePosts.audienceHint_LEAGUE', { name: leagueName });
+  if (visibility === 'PUBLIC') return t('leaguePosts.audienceHint_PUBLIC');
+  if (visibility === 'PRIVATE') return t('leaguePosts.audienceHint_PRIVATE');
+  return t('socialAdditional.yourFriendsWillSeeThisPost_41a739');
+}
+
+function buildPostPayload({
+  selected,
+  selectedLeagueResult,
+  isPenaltyPost,
+  caption,
+  description,
+  visibility,
+  photos,
+}: Readonly<{
+  selected: WorkoutSummary | null;
+  selectedLeagueResult: LeagueResultSummary | null;
+  isPenaltyPost: boolean;
+  caption: string;
+  description: string;
+  visibility: PostVisibility;
+  photos: readonly PostPhoto[];
+}>): PostInput {
+  if (!selectedLeagueResult) {
+    return {
+      trainingSessionId: selected?.session_id ?? null,
+      caption,
+      description,
+      visibility,
+      photos,
+    };
   }
-  return getTranslation(language)('socialAdditional.couldNotShareYourPostYour_9b1fb4');
+  const postType: LeaguePostType = isPenaltyPost ? 'LEAGUE_PENALTY' : 'LEAGUE_RESULT';
+  return {
+    trainingSessionId: null,
+    leagueId: selectedLeagueResult.league_id,
+    leagueResultId: selectedLeagueResult.result_id,
+    postType,
+    caption,
+    description,
+    visibility,
+    photos,
+  };
+}
+
+function LeagueResultMenuStatus({
+  loading,
+  empty,
+}: Readonly<{ loading: boolean; empty: boolean }>) {
+  const language = useLanguage();
+  const p = usePalette();
+  if (loading) return <Loading />;
+  if (!empty) return null;
+  return (
+    <Text style={[textStyles['body-sm'], { color: p['ink-muted'], padding: spacing['space-2'] }]}>
+      {getTranslation(language)('leaguePosts.noLeagueResultsAvailable')}
+    </Text>
+  );
+}
+
+function audienceIcon(visibility: PostVisibility) {
+  switch (visibility) {
+    case 'LEAGUE':
+      return 'trophy-outline' as const;
+    case 'PUBLIC':
+      return 'globe-outline' as const;
+    case 'PRIVATE':
+      return 'lock-closed-outline' as const;
+    default:
+      return 'people-outline' as const;
+  }
+}
+
+const SHARE_STATUS_KEYS: Record<number, Parameters<ReturnType<typeof getTranslation>>[0]> = {
+  413: 'socialAdditional.photosAreTooLargeUseUp_10a1cb',
+  415: 'socialAdditional.useJpegPngOrWebpPhotos_92cbfa',
+  422: 'socialAdditional.addACaptionDescriptionPhotoOr_4f9c6c',
+  503: 'socialAdditional.photoUploadIsUnavailableRightNow_285c89',
+  401: 'socialAdditional.yourAccountCannotShareRightNow_6b9e4c',
+  403: 'socialAdditional.yourAccountCannotShareRightNow_6b9e4c',
+};
+
+export function shareErrorMessage(
+  error: unknown,
+  language: 'en' | 'es' = 'en',
+  isLeagueResult = false,
+) {
+  const t = getTranslation(language);
+  if (error instanceof ApiError) {
+    if (error.status === 409) {
+      return t(
+        isLeagueResult
+          ? 'leaguePosts.alreadySharedError'
+          : 'socialAdditional.youAlreadySharedThisWorkoutChoose_f81769',
+      );
+    }
+    const key = SHARE_STATUS_KEYS[error.status];
+    if (key) return t(key);
+  }
+  return t('socialAdditional.couldNotShareYourPostYour_9b1fb4');
 }
 
 const styles = StyleSheet.create({

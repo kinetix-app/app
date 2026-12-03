@@ -110,7 +110,7 @@ export function LeagueContributionRow({
         <View style={leagueStyles.row}>{heading}</View>
       )}
       <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>{detail}</Text>
-      {calculation ? (
+      {calculation && calculation.volume_kg_reps !== null && calculation.body_weight_kg !== null ? (
         <Text style={[textStyles['body-sm'], { color: p.ink }]}>
           {getTranslation(language)('socialAdditional.volume_bbc801')}{' '}
           {formatScoreMeasurement(calculation.volume_kg_reps)} kg{' '}
@@ -119,6 +119,11 @@ export function LeagueContributionRow({
           {durationHours(calculation.duration_us)} h ·{' '}
           {getTranslation(language)('socialAdditional.bodyWeight_dc5637')}{' '}
           {formatScoreMeasurement(calculation.body_weight_kg)} kg
+        </Text>
+      ) : calculation ? (
+        <Text style={[textStyles['body-sm'], { color: p.ink }]}>
+          {getTranslation(language)('socialAdditional.duration_c00c5f')}{' '}
+          {durationHours(calculation.duration_us)} h
         </Text>
       ) : null}
       {own && onOpenWorkout ? (

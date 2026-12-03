@@ -8,7 +8,13 @@ import { IconButton } from '@/features/training/components/ui';
 import { WorkoutSummaryCard } from '@/features/training/components/WorkoutSummaryCard';
 import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
 import { authorName, countLabel, relativeTime } from '../format';
-import type { Post, WorkoutSummary } from '../schemas';
+import {
+  DETAIL_DESCRIPTION_LIMIT,
+  FEED_DESCRIPTION_LIMIT,
+  type Post,
+  type WorkoutSummary,
+} from '../schemas';
+import { LeagueResultCard } from './LeagueResultCard';
 import { PostImage } from './PostImage';
 
 type PostCardProps = Readonly<{
@@ -18,6 +24,8 @@ type PostCardProps = Readonly<{
   likeError?: boolean;
   onLike?: (post: Post) => void;
   onComments?: (post: Post) => void;
+  onSeeMore?: (post: Post) => void;
+  expandableDescription?: boolean;
   onOptions?: (post: Post) => void;
   onAuthor?: (post: Post) => void;
   onWorkout?: (post: Post) => void;
@@ -30,6 +38,8 @@ export function PostCard({
   likeError,
   onLike,
   onComments,
+  onSeeMore,
+  expandableDescription = false,
   onOptions,
   onAuthor,
   onWorkout,
@@ -54,14 +64,20 @@ export function PostCard({
         ) : null}
       </View>
       <MediaCarousel accountId={accountId} post={post} name={name} />
-      <PostBody post={post} name={name} onWorkout={onWorkout} />
-      {onLike && onComments ? (
+      <PostBody
+        post={post}
+        name={name}
+        onWorkout={onWorkout}
+        onSeeMore={onSeeMore}
+        expandableDescription={expandableDescription}
+      />
+      {onLike || onComments ? (
         <PostReactions
           post={post}
           name={name}
           likePending={likePending}
-          onLike={() => onLike(post)}
-          onComments={() => onComments(post)}
+          onLike={onLike ? () => onLike(post) : undefined}
+          onComments={onComments ? () => onComments(post) : undefined}
         />
       ) : null}
       <PostLikeError visible={Boolean(likeError)} language={language} />
@@ -73,9 +89,33 @@ function PostBody({
   post,
   name,
   onWorkout,
-}: Readonly<{ post: Post; name: string; onWorkout?: (post: Post) => void }>) {
+  onSeeMore,
+  expandableDescription = false,
+}: Readonly<{
+  post: Post;
+  name: string;
+  onWorkout?: (post: Post) => void;
+  onSeeMore?: (post: Post) => void;
+  expandableDescription?: boolean;
+}>) {
   const language = useLanguage();
+  const t = getTranslation(language);
   const p = usePalette();
+  const [expanded, setExpanded] = useState(false);
+
+  const feedTruncated =
+    Boolean(onSeeMore) &&
+    (post.description_truncated || post.description.length > FEED_DESCRIPTION_LIMIT);
+  const detailExpandable =
+    expandableDescription && post.description.length > DETAIL_DESCRIPTION_LIMIT;
+
+  let displayedDescription = post.description;
+  if (feedTruncated) {
+    displayedDescription = `${post.description.slice(0, FEED_DESCRIPTION_LIMIT).trimEnd()}…`;
+  } else if (detailExpandable && !expanded) {
+    displayedDescription = `${post.description.slice(0, DETAIL_DESCRIPTION_LIMIT).trimEnd()}…`;
+  }
+
   return (
     <>
       {post.caption || post.description ? (
@@ -86,16 +126,51 @@ function PostBody({
             </Text>
           ) : null}
           {post.description ? (
-            <Text style={[textStyles.body, { color: p.ink }]}>{post.description}</Text>
+            <>
+              <Text style={[textStyles.body, { color: p.ink }]}>{displayedDescription}</Text>
+              {feedTruncated && onSeeMore ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => onSeeMore(post)}
+                  hitSlop={spacing['space-1']}
+                  style={({ pressed }) => ({
+                    alignSelf: 'flex-start',
+                    opacity: pressed ? 0.65 : 1,
+                  })}
+                >
+                  <Text style={[textStyles.label, { color: p['brand-ink'] }]}>
+                    {t('feed.seeMore')}
+                  </Text>
+                </Pressable>
+              ) : null}
+              {detailExpandable ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setExpanded((current) => !current)}
+                  hitSlop={spacing['space-1']}
+                  style={({ pressed }) => ({
+                    alignSelf: 'flex-start',
+                    opacity: pressed ? 0.65 : 1,
+                  })}
+                >
+                  <Text style={[textStyles.label, { color: p['brand-ink'] }]}>
+                    {t(expanded ? 'feed.seeLess' : 'feed.seeMore')}
+                  </Text>
+                </Pressable>
+              ) : null}
+            </>
           ) : null}
         </View>
       ) : null}
       {post.workout ? (
         <PostWorkoutSummary
           workout={post.workout}
-          label={getTranslation(language)('feed.seeSWorkout', { name })}
+          label={t('feed.seeSWorkout', { name })}
           onPress={onWorkout ? () => onWorkout(post) : undefined}
         />
+      ) : null}
+      {post.league_result ? (
+        <LeagueResultCard summary={post.league_result} isPenalty={post.type === 'LEAGUE_PENALTY'} />
       ) : null}
     </>
   );
@@ -129,8 +204,8 @@ function PostReactions({
   post: Post;
   name: string;
   likePending: boolean;
-  onLike: () => void;
-  onComments: () => void;
+  onLike?: () => void;
+  onComments?: () => void;
 }>) {
   const language = useLanguage();
   const p = usePalette();
@@ -143,46 +218,53 @@ function PostReactions({
   );
   return (
     <View style={styles.actions}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={getTranslation(language)('feed.postBy', { likeAction, name })}
-        accessibilityState={{
-          selected: post.liked_by_me,
-          disabled: likePending,
-          busy: likePending,
-        }}
-        disabled={likePending}
-        onPress={onLike}
-        style={({ pressed }) => [styles.action, { opacity: likePending || pressed ? 0.55 : 1 }]}
-      >
-        <Ionicons
-          name={post.liked_by_me ? 'heart' : 'heart-outline'}
-          size={24}
-          color={post.liked_by_me ? p.brand : p.ink}
-        />
-        <Text style={[textStyles.label, styles.tabular, { color: p.ink }]}>
-          {countLabel(
-            post.like_count,
-            getTranslation(language)('feed.like_0ae3df'),
-            getTranslation(language)('feed.likes'),
-          )}
-        </Text>
-      </Pressable>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${commentsLabel}, ${commentCountLabel}`}
-        onPress={onComments}
-        style={({ pressed }) => [styles.action, { opacity: pressed ? 0.55 : 1 }]}
-      >
-        <Ionicons name="chatbubble-outline" size={22} color={p.ink} />
-        <Text style={[textStyles.label, styles.tabular, { color: p.ink }]}>
-          {countLabel(
-            post.comment_count,
-            getTranslation(language)('feed.comment'),
-            getTranslation(language)('feed.comments_fa510e'),
-          )}
-        </Text>
-      </Pressable>
+      {onLike ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={getTranslation(language)('feed.postBy', { likeAction, name })}
+          accessibilityState={{
+            selected: post.liked_by_me,
+            disabled: likePending,
+            busy: likePending,
+          }}
+          disabled={likePending}
+          onPress={onLike}
+          style={({ pressed }) => [styles.action, { opacity: likePending || pressed ? 0.55 : 1 }]}
+        >
+          <Ionicons
+            name={post.liked_by_me ? 'heart' : 'heart-outline'}
+            size={24}
+            color={post.liked_by_me ? p.brand : p.ink}
+          />
+          <Text style={[textStyles.label, styles.tabular, { color: p.ink }]}>
+            {countLabel(
+              post.like_count,
+              getTranslation(language)('feed.like_0ae3df'),
+              getTranslation(language)('feed.likes'),
+            )}
+          </Text>
+        </Pressable>
+      ) : null}
+      {onComments ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${commentsLabel}, ${commentCountLabel}`}
+          onPress={onComments}
+          style={({ pressed }) => [styles.action, { opacity: pressed ? 0.55 : 1 }]}
+        >
+          <Ionicons name="chatbubble-outline" size={22} color={p.ink} />
+          <Text style={[textStyles.label, styles.tabular, { color: p.ink }]}>
+            {commentCountLabel}
+          </Text>
+        </Pressable>
+      ) : (
+        <View style={styles.action}>
+          <Ionicons name="chatbubble-outline" size={22} color={p['ink-muted']} />
+          <Text style={[textStyles.label, styles.tabular, { color: p['ink-muted'] }]}>
+            {commentCountLabel}
+          </Text>
+        </View>
+      )}
     </View>
   );
 }
@@ -197,6 +279,10 @@ function PostByline({
   const p = usePalette();
   let visibilityLabel = '';
   if (post.visibility === 'PRIVATE') visibilityLabel = getTranslation(language)('feed.onlyYou');
+  else if (post.visibility === 'LEAGUE')
+    visibilityLabel = post.league_name
+      ? getTranslation(language)('leaguePosts.bylineLeagueNamed', { name: post.league_name })
+      : getTranslation(language)('leaguePosts.bylineLeague');
   const byline = (
     <>
       <PersonAvatar accountId={accountId} person={post.author} />

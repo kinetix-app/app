@@ -1,5 +1,6 @@
 import { getTranslation } from '@/i18n/catalog';
 import { useLanguage } from '@/i18n/Language';
+import { AnchoredPicker } from '@/components/AnchoredPicker';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import React, { useState } from 'react';
 import { ActivityIndicator, FlatList, Text, View } from 'react-native';
@@ -7,10 +8,20 @@ import { AnimatedTextSelector } from '@/components/AnimatedTextSelector';
 import { screenContentStyle } from '@/components/ScreenHeader';
 import { useHardwareBack } from '@/hooks/useHardwareBack';
 import { ApiError } from '@/services/apiClient';
-import { spacing, textStyles, usePalette } from '@/theme/tokens';
+import { radii, spacing, textStyles, usePalette } from '@/theme/tokens';
 import { leaguesApi, leagueViewGcTime } from '../api';
-import type { LeagueContribution, ScoreHistoryMember, StandingRow } from '../schemas';
+import {
+  legacyScoringRules,
+  type ComposeLeagueResult,
+  type LeagueContribution,
+  type ScoreHistoryMember,
+  type ScoringFormula,
+  type StandingRow,
+} from '../schemas';
+import { roundFrequencyLabel, roundSchedule, useLeagueRounds } from '../roundSchedule';
+import { scoringFormulaLabel } from '../scoringRules';
 import { LeagueContributionRow } from './LeagueContributionRow';
+import { LeagueFormulaInfo } from './LeagueFormulaInfo';
 import { LeagueRoundPicker, type RoundSelection } from './LeagueRoundPicker';
 import { roundRange } from '../scoreDisplay';
 import { LeagueScoreHistory } from './LeagueScoreHistory';
@@ -29,15 +40,14 @@ function roundOptions(
     options.push({
       value: 'current',
       label: getTranslation(language)('socialAdditional.currentRound_2b8f19'),
-      detail: current
-        ? roundRange(current.start_at, current.end_at, timezone, language)
-        : undefined,
+      detail: current ? roundSchedule(current, timezone, language) : undefined,
     });
     for (const round of catalog.rounds) {
       if (round.id !== current_round_id)
         options.push({
           value: round.id,
           label: roundRange(round.start_at, round.end_at, timezone, language),
+          detail: roundFrequencyLabel(round.round_frequency, language),
         });
     }
   }
@@ -50,42 +60,66 @@ export function LeagueStandings({
   header,
   active = true,
   onBack,
+  onShareResult,
 }: Readonly<{
   accountId: number;
   leagueId: number;
   header?: React.ReactNode;
   active?: boolean;
   onBack?: () => void;
+  onShareResult?: (draft: ComposeLeagueResult) => void;
 }>) {
   const language = useLanguage();
+  const t = getTranslation(language);
 
   const p = usePalette();
   const [view, setView] = useState<'rankings' | 'breakdown'>('rankings');
   const [roundSelection, setRoundSelection] = useState<RoundSelection>('current');
+  const [aggregateFormula, setAggregateFormula] = useState<ScoringFormula>();
   const [member, setMember] = useState<ScoreHistoryMember | null>(null);
-  const rounds = useQuery({
+  const rounds = useLeagueRounds(accountId, leagueId, active);
+  const savedResults = useQuery({
     gcTime: leagueViewGcTime,
-    queryKey: ['leagues', accountId, leagueId, 'rounds'],
-    queryFn: ({ signal }) => leaguesApi.rounds(leagueId, signal),
-    enabled: active,
+    queryKey: ['leagues', accountId, leagueId, 'results', 'saved'],
+    enabled: active && Boolean(onShareResult),
+    queryFn: ({ signal }) => leaguesApi.savedResults(leagueId, signal),
   });
   const roundId = roundSelection === 'current' ? rounds.data?.current_round_id : roundSelection;
+  const closedRoundResult =
+    typeof roundId === 'number' && roundId !== rounds.data?.current_round_id
+      ? (savedResults.data?.find((item) => item.round_id === roundId) ?? null)
+      : null;
+  const catalog = rounds.data?.rounds ?? [];
+  const formulas = [
+    ...new Set(catalog.map((round) => (round.scoring_rules ?? legacyScoringRules).formula)),
+  ];
+  const currentRules =
+    catalog.find(({ id }) => id === rounds.data?.current_round_id)?.scoring_rules ??
+    legacyScoringRules;
+  const selectedRules =
+    catalog.find(({ id }) => id === roundId)?.scoring_rules ?? legacyScoringRules;
+  const cumulativeFormula =
+    aggregateFormula && formulas.includes(aggregateFormula)
+      ? aggregateFormula
+      : currentRules.formula;
+  const scope = roundId === null ? cumulativeFormula : roundId;
+  const requestScope = roundId === null && formulas.length === 1 ? null : scope;
   const rankings = useInfiniteQuery({
     gcTime: leagueViewGcTime,
-    queryKey: ['leagues', accountId, leagueId, 'rankings', roundId],
+    queryKey: ['leagues', accountId, leagueId, 'rankings', scope],
     initialPageParam: 0,
     enabled: active && view === 'rankings' && roundId !== undefined && rounds.isSuccess,
     queryFn: ({ pageParam, signal }) =>
-      leaguesApi.standingsPage(leagueId, roundId ?? null, pageParam, signal),
+      leaguesApi.standingsPage(leagueId, requestScope ?? null, pageParam, signal),
     getNextPageParam: (page) => page.next_offset ?? undefined,
   });
   const contributions = useInfiniteQuery({
     gcTime: leagueViewGcTime,
-    queryKey: ['leagues', accountId, leagueId, 'contributions', roundId],
+    queryKey: ['leagues', accountId, leagueId, 'contributions', scope],
     initialPageParam: 0,
     enabled: active && view === 'breakdown' && roundId !== undefined && rounds.isSuccess,
     queryFn: ({ pageParam, signal }) =>
-      leaguesApi.contributions(leagueId, roundId ?? null, pageParam, signal),
+      leaguesApi.contributions(leagueId, requestScope ?? null, pageParam, signal),
     getNextPageParam: (page) => page.next_offset ?? undefined,
   });
   useHardwareBack(() => {
@@ -110,6 +144,8 @@ export function LeagueStandings({
     );
   }
   const options = roundOptions(rounds.data, language);
+  const lastRoundLosers = new Set(rounds.data?.last_round_loser_user_ids ?? []);
+  const lastRoundLoserStreaks = rounds.data?.last_round_loser_streaks ?? {};
   const showingRankings = view === 'rankings';
   const page = showingRankings ? rankings : contributions;
   const next = () => {
@@ -128,7 +164,7 @@ export function LeagueStandings({
         new Map(
           contributions.data?.pages
             .flatMap((page) => page.items)
-            .map((row) => [`${row.user_id}:${row.local_day}`, row] as const),
+            .map((row) => [row.session_id, row] as const),
         ).values(),
       );
   function renderPagination() {
@@ -199,9 +235,7 @@ export function LeagueStandings({
     <FlatList
       key={view}
       data={rows}
-      keyExtractor={(item) =>
-        'position' in item ? String(item.user_id) : `${item.user_id}:${item.local_day}`
-      }
+      keyExtractor={(item) => String('position' in item ? item.user_id : item.session_id)}
       contentContainerStyle={[
         screenContentStyle,
         {
@@ -213,9 +247,6 @@ export function LeagueStandings({
       ListHeaderComponent={
         <View style={leagueStyles.section}>
           {header}
-          <Text accessibilityRole="header" style={[textStyles['title-lg'], { color: p.ink }]}>
-            {getTranslation(language)('socialAdditional.standings_1527d5')}
-          </Text>
           {rounds.data ? (
             <>
               <LeagueRoundPicker
@@ -223,6 +254,69 @@ export function LeagueStandings({
                 options={options}
                 onSelect={setRoundSelection}
               />
+              {roundId === null && formulas.length > 1 ? (
+                <AnchoredPicker
+                  selection={cumulativeFormula}
+                  options={formulas.map((formula) => ({
+                    value: formula,
+                    label: scoringFormulaLabel(formula, language),
+                  }))}
+                  onSelect={setAggregateFormula}
+                  labelPrefix={getTranslation(language)('leagues.cumulativeScoringFormula')}
+                  fallbackLabel={getTranslation(language)('leagues.cumulativeScoringFormula')}
+                  closeLabel={getTranslation(language)('leagues.closeScoringMenu')}
+                  icon="calculator-outline"
+                />
+              ) : null}
+              <LeagueFormulaInfo
+                key={scope}
+                formula={roundId === null ? cumulativeFormula : selectedRules.formula}
+                rules={roundId === null ? undefined : selectedRules}
+              />
+              {closedRoundResult && onShareResult ? (
+                <View
+                  style={{
+                    gap: spacing['space-2'],
+                    borderRadius: radii['radius-md'],
+                    borderWidth: 1,
+                    borderColor: p['line-strong'],
+                    backgroundColor: p['surface-200'],
+                    padding: spacing['space-3'],
+                  }}
+                >
+                  {closedRoundResult.author_is_loser && closedRoundResult.selected_penalty ? (
+                    <Text style={[textStyles['body-sm'], { color: p.ink }]}>
+                      {t('leaguePosts.assignedPenalty')}: {closedRoundResult.selected_penalty}
+                    </Text>
+                  ) : null}
+                  {closedRoundResult.already_shared ? (
+                    <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+                      {t('leaguePosts.resultShared')}
+                    </Text>
+                  ) : (
+                    <LeagueAction
+                      compact
+                      variant="positive"
+                      icon="share-social-outline"
+                      label={t(
+                        closedRoundResult.author_is_loser && closedRoundResult.has_penalty
+                          ? 'leaguePosts.sharePenalty'
+                          : 'leaguePosts.shareResult',
+                      )}
+                      onPress={() =>
+                        onShareResult({
+                          leagueId,
+                          resultId: closedRoundResult.result_id,
+                          mode:
+                            closedRoundResult.author_is_loser && closedRoundResult.has_penalty
+                              ? 'penalty'
+                              : 'result',
+                        })
+                      }
+                    />
+                  )}
+                </View>
+              ) : null}
               <View
                 accessibilityRole="tablist"
                 accessibilityLabel={getTranslation(language)(
@@ -267,6 +361,13 @@ export function LeagueStandings({
             row={item}
             accountId={accountId}
             current={item.user_id === accountId}
+            lastRoundLoser={roundSelection === 'current' && lastRoundLosers.has(item.user_id)}
+            losingStreak={
+              roundSelection === 'current'
+                ? (lastRoundLoserStreaks[String(item.user_id)] ??
+                  (lastRoundLosers.has(item.user_id) ? 1 : 0))
+                : 0
+            }
             onPress={() => setMember(item)}
           />
         ) : (

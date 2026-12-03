@@ -1,6 +1,23 @@
 import { z } from 'zod/v4';
 
 const id = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
+export const roundFrequencySchema = z.enum(['weekly', 'biweekly', 'monthly']);
+export type RoundFrequency = z.infer<typeof roundFrequencySchema>;
+export const scoringFormulaSchema = z.enum(['gym_volume', 'workout_count', 'training_minutes']);
+export type ScoringFormula = z.infer<typeof scoringFormulaSchema>;
+export const minimumWorkoutMinutes = [0, 10, 20, 30] as const;
+export const dailyWorkoutLimits = [1, 2, 3, null] as const;
+export const scoringRulesSchema = z.object({
+  formula: scoringFormulaSchema,
+  minimum_workout_minutes: z.literal(minimumWorkoutMinutes),
+  daily_workout_limit: z.literal(dailyWorkoutLimits),
+});
+export type ScoringRules = z.infer<typeof scoringRulesSchema>;
+export const legacyScoringRules: Readonly<ScoringRules> = {
+  formula: 'gym_volume',
+  minimum_workout_minutes: 0,
+  daily_workout_limit: 1,
+};
 export const leaguePicturePathSchema = z
   .string()
   .regex(/^\/api\/v1\/leagues\/[1-9]\d*\/picture(?:\?v=[a-zA-Z0-9-]+)?$/);
@@ -17,6 +34,8 @@ export const leagueSchema = z.object({
   picture_url: leaguePicturePathSchema.nullable().default(null),
   timezone: z.string().nullable(),
   role: z.string().nullable(),
+  round_frequency: roundFrequencySchema.default('weekly'),
+  scoring_rules: scoringRulesSchema.default(legacyScoringRules),
 });
 export const leagueDetailSchema = leagueSchema.extend({
   creator_id: id,
@@ -66,6 +85,8 @@ export const createSchema = z.object({
         return false;
       }
     }, 'Enter a valid IANA timezone.'),
+  round_frequency: roundFrequencySchema.default('weekly'),
+  scoring_rules: scoringRulesSchema.default(legacyScoringRules),
 });
 export const leagueListItemSchema = leagueSchema.extend({
   member_count: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
@@ -85,6 +106,12 @@ export function invitationToken(value: string) {
 
 const integerString = z.string().regex(/^\d+$/);
 const decimalString = z.string().regex(/^\d+(?:\.\d+)?$/);
+const calculationSchema = z.object({
+  volume_kg_reps: decimalString.nullable(),
+  duration_us: integerString,
+  body_weight_kg: decimalString.nullable(),
+  formula_version: z.string(),
+});
 export const standingSchema = z.object({
   user_id: id,
   display_name: z.string().nullable(),
@@ -100,21 +127,14 @@ export const standingsSchema = z.object({
       id,
       start_at: z.string(),
       end_at: z.string(),
+      scoring_rules: scoringRulesSchema.default(legacyScoringRules),
       standings: z.array(standingSchema),
       contributions: z.array(
         z.object({
           user_id: id,
           local_day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
           score: integerString,
-          calculation: z
-            .object({
-              session_id: id,
-              volume_kg_reps: decimalString,
-              duration_us: integerString,
-              body_weight_kg: decimalString,
-              formula_version: z.string(),
-            })
-            .optional(),
+          calculation: calculationSchema.extend({ session_id: id }).optional(),
         }),
       ),
     }),
@@ -131,9 +151,31 @@ export const pendingResultsSchema = z.array(
     end_at: z.string(),
     standings: z.array(standingSchema),
     loser_user_ids: z.array(id),
+    penalty_options: z.array(z.string().min(1)).max(20).optional(),
   }),
 );
 export type PendingResult = z.infer<typeof pendingResultsSchema>[number];
+
+export const leagueRoundResultItemSchema = z.object({
+  result_id: id,
+  round_id: id,
+  start_at: z.iso.datetime({ offset: true }),
+  end_at: z.iso.datetime({ offset: true }),
+  author_score: integerString.nullable(),
+  author_position: z.number().int().positive().nullable(),
+  author_is_loser: z.boolean(),
+  has_penalty: z.boolean(),
+  selected_penalty: z.string().nullable(),
+  already_shared: z.boolean(),
+});
+export const leagueRoundResultsSchema = z.array(leagueRoundResultItemSchema);
+export type LeagueRoundResultItem = z.infer<typeof leagueRoundResultItemSchema>;
+
+export type ComposeLeagueResult = Readonly<{
+  leagueId: number;
+  resultId: number;
+  mode: 'result' | 'penalty';
+}>;
 
 export type LeagueDetail = z.infer<typeof leagueDetailSchema>;
 
@@ -144,8 +186,18 @@ const roundDates = {
 export const roundsSchema = z.object({
   timezone: z.string(),
   current_round_id: id,
-  rounds: z.array(z.object({ id, ...roundDates })),
+  rounds: z.array(
+    z.object({
+      id,
+      ...roundDates,
+      round_frequency: roundFrequencySchema,
+      scoring_rules: scoringRulesSchema,
+    }),
+  ),
+  last_round_loser_user_ids: z.array(id).optional(),
+  last_round_loser_streaks: z.record(z.string(), z.number().int().positive()).optional(),
 });
+export type LeagueRound = z.infer<typeof roundsSchema>['rounds'][number];
 export const standingsPageSchema = z.object({
   items: z.array(standingSchema),
   next_offset: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).nullable(),
@@ -157,18 +209,12 @@ const scoreHistoryItemSchema = z.object({
   score: integerString,
   session_id: id,
   ended_at: z.iso.datetime({ offset: true }),
-  calculation: z
-    .object({
-      volume_kg_reps: decimalString,
-      duration_us: integerString,
-      body_weight_kg: decimalString,
-      formula_version: z.string(),
-    })
-    .nullish(),
+  calculation: calculationSchema.nullish(),
 });
 export const scoreHistoryPageSchema = z.object({
   items: z.array(scoreHistoryItemSchema),
   next_before: z.iso.date().nullable(),
+  next_before_session_id: id.nullable().optional(),
 });
 export type StandingRow = z.infer<typeof standingSchema>;
 export type ScoreHistoryItem = z.infer<typeof scoreHistoryItemSchema>;

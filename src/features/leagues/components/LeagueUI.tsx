@@ -52,11 +52,15 @@ export function LeagueAction({
   disabled = false,
   variant = 'neutral',
   icon,
+  compact = false,
+  fill = false,
 }: Readonly<{
   label: string;
   onPress: () => void;
   disabled?: boolean;
-  variant?: 'primary' | 'positive' | 'neutral';
+  variant?: 'primary' | 'positive' | 'neutral' | 'danger';
+  compact?: boolean;
+  fill?: boolean;
   icon?: ComponentProps<typeof Ionicons>['name'];
 }>) {
   const p = usePalette();
@@ -64,6 +68,7 @@ export function LeagueAction({
     primary: { color: p['on-brand'], backgroundColor: p.brand },
     positive: { color: p['brand-ink'], backgroundColor: p['brand-soft'] },
     neutral: { color: p.ink, backgroundColor: p['surface-300'] },
+    danger: { color: p.danger, backgroundColor: p['surface-300'] },
   };
   const { color, backgroundColor } = colors[variant];
   return (
@@ -77,9 +82,12 @@ export function LeagueAction({
         const pressedOpacity = pressed ? 0.75 : 1;
         return [
           leagueStyles.action,
+          compact && { minHeight: sizes['tap-min'], paddingVertical: spacing['space-2'] },
+          fill && { flex: 1 },
           {
             backgroundColor,
-            borderColor: variant === 'neutral' ? p['line-strong'] : 'transparent',
+            borderColor:
+              variant === 'neutral' || variant === 'danger' ? p['line-strong'] : 'transparent',
             opacity: disabled ? 0.5 : pressedOpacity,
           },
         ];
@@ -94,6 +102,8 @@ export function LeagueAction({
 export function LeagueRankingRow({
   row,
   current = false,
+  lastRoundLoser = false,
+  losingStreak = 0,
   accountId,
   onPress,
 }: Readonly<{
@@ -105,14 +115,29 @@ export function LeagueRankingRow({
   };
   accountId: number;
   current?: boolean;
+  lastRoundLoser?: boolean;
+  losingStreak?: number;
   onPress?: () => void;
 }>) {
   const language = useLanguage();
+  const t = getTranslation(language);
   const p = usePalette();
-  const memberName = row.display_name ?? getTranslation(language)('leagues.member');
+  const memberName = row.display_name ?? t('leagues.member');
   let accessibilityHint: string | undefined;
-  if (onPress) accessibilityHint = getTranslation(language)('leagues.opensMemberScoreHistory');
+  if (onPress) accessibilityHint = t('leagues.opensMemberScoreHistory');
   const selfLabel = rankingSelfLabel(current, language);
+  const effectiveStreak = losingStreak > 0 ? losingStreak : lastRoundLoser ? 1 : 0;
+  const showPenalizedBadge = effectiveStreak > 0;
+  let loserLabel = '';
+  if (effectiveStreak > 1) {
+    loserLabel = t('leaguePenaltyDraw.lastRoundLoserStreakA11y', { count: effectiveStreak });
+  } else if (showPenalizedBadge) {
+    loserLabel = t('leaguePenaltyDraw.lastRoundLoserA11y');
+  }
+  const loserBadgeText =
+    effectiveStreak > 1
+      ? t('leaguePenaltyDraw.lastRoundLoserStreakBadge', { count: effectiveStreak })
+      : t('leaguePenaltyDraw.lastRoundLoserBadge');
   const Row = onPress ? Pressable : View;
   return (
     <Row
@@ -120,7 +145,7 @@ export function LeagueRankingRow({
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityHint={accessibilityHint}
       accessible
-      accessibilityLabel={`#${row.position} ${memberName}: ${row.score} ${getTranslation(language)('leagues.points')}${selfLabel}`}
+      accessibilityLabel={`#${row.position} ${memberName}: ${row.score} ${getTranslation(language)('leagues.points')}${selfLabel}${loserLabel}`}
       style={[
         leagueStyles.ranking,
         { backgroundColor: current ? p['brand-soft'] : p['surface-300'] },
@@ -138,8 +163,35 @@ export function LeagueRankingRow({
         member
         size={36}
       />
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={[textStyles.label, { color: p.ink }]}>{memberName}</Text>
+      <View style={{ flex: 1, minWidth: 0, gap: spacing['space-1'] }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: spacing['space-2'],
+          }}
+        >
+          <Text style={[textStyles.label, { color: p.ink }]}>{memberName}</Text>
+          {showPenalizedBadge ? (
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: spacing['space-1'],
+                paddingHorizontal: spacing['space-2'],
+                paddingVertical: 2,
+                borderRadius: radii['radius-pill'],
+                borderWidth: 1,
+                borderColor: p.warning,
+                backgroundColor: p['surface-200'],
+              }}
+            >
+              <Ionicons name="flame" size={12} color={p.warning} />
+              <Text style={[textStyles.caption, { color: p.warning }]}>{loserBadgeText}</Text>
+            </View>
+          ) : null}
+        </View>
         {current ? (
           <Text style={[textStyles['body-sm'], { color: p['brand-ink'] }]}>
             {getTranslation(language)('leagues.you_715a9a')}
@@ -175,7 +227,7 @@ export const leagueStyles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing['space-3'] },
   action: {
     minHeight: sizes['control-height'],
-    borderRadius: radii['radius-pill'],
+    borderRadius: radii['radius-md'],
     borderWidth: 1,
     paddingHorizontal: spacing['space-4'],
     paddingVertical: spacing['space-3'],

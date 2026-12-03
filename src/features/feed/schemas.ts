@@ -1,4 +1,9 @@
 import { z } from 'zod/v4';
+import {
+  legacyScoringRules,
+  roundFrequencySchema,
+  scoringRulesSchema,
+} from '@/features/leagues/schemas';
 import { exerciseSummarySchema, workoutTitleSchema } from '@/features/training/schemas';
 
 const entityId = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
@@ -6,6 +11,8 @@ const count = z.number().int().nonnegative();
 
 export const MAX_POST_CAPTION = 160;
 export const MAX_POST_DESCRIPTION = 2200;
+export const FEED_DESCRIPTION_LIMIT = 150;
+export const DETAIL_DESCRIPTION_LIMIT = 200;
 export const MAX_COMMENT_TEXT = 1000;
 export const MAX_POST_IMAGES = 5;
 export const MAX_POST_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -71,17 +78,55 @@ export const workoutTemplateSchema = z.object({
 
 export type WorkoutTemplate = z.infer<typeof workoutTemplateSchema>;
 
+export const leagueResultStandingSchema = z.object({
+  user_id: entityId,
+  display_name: z.string().nullable(),
+  score: z.string().regex(/^\d+$/),
+  position: z.number().int().positive(),
+  is_loser: z.boolean(),
+});
+
+export const leagueResultSummarySchema = z.object({
+  result_id: entityId,
+  league_id: entityId,
+  league_name: z.string(),
+  round_id: entityId,
+  round_frequency: roundFrequencySchema.default('weekly'),
+  scoring_rules: scoringRulesSchema.default(legacyScoringRules),
+  start_at: z.iso.datetime({ offset: true }),
+  end_at: z.iso.datetime({ offset: true }),
+  timezone: z.string().nullable(),
+  author_score: z.string().regex(/^\d+$/).nullable(),
+  author_position: z.number().int().positive().nullable(),
+  author_is_loser: z.boolean(),
+  participant_count: count,
+  loser_user_ids: z.array(entityId),
+  loser_names: z.array(z.string()),
+  standings: z.array(leagueResultStandingSchema),
+  selected_penalty: z.string().nullable(),
+});
+
+export const leagueResultOptionsSchema = z.object({
+  items: z.array(leagueResultSummarySchema),
+  selected: leagueResultSummarySchema.nullable(),
+  selected_already_shared: z.boolean().default(false),
+});
+
 export const postSchema = z
   .object({
     id: entityId,
     caption: z.string().default(''),
     description: z.string().optional(),
+    description_truncated: z.boolean().default(false),
     text: z.string().optional(),
     visibility: z.enum(['PUBLIC', 'FRIENDS', 'PRIVATE', 'LEAGUE']),
-    type: z.enum(['SESSION', 'LEAGUE_PENALTY', 'GENERAL']),
+    type: z.enum(['SESSION', 'LEAGUE_PENALTY', 'LEAGUE_RESULT', 'GENERAL']),
     created_at: z.iso.datetime({ offset: true }),
     author: postAuthorSchema,
     workout: workoutSummarySchema.nullable(),
+    league_id: entityId.nullable().optional().default(null),
+    league_name: z.string().nullable().optional().default(null),
+    league_result: leagueResultSummarySchema.nullable().optional().default(null),
     media: z.array(
       z.object({
         id: entityId,
@@ -130,6 +175,9 @@ export type PostPage = z.infer<typeof postPageSchema>;
 export type WorkoutSummary = z.infer<typeof workoutSummarySchema>;
 export type WorkoutDetail = z.infer<typeof workoutDetailSchema>;
 export type WorkoutSet = WorkoutDetail['detailed_exercises'][number]['sets'][number];
+export type LeagueResultSummary = z.infer<typeof leagueResultSummarySchema>;
+export type LeagueResultOptions = z.infer<typeof leagueResultOptionsSchema>;
+export type LeaguePostType = 'LEAGUE_RESULT' | 'LEAGUE_PENALTY';
 export type Comment = z.infer<typeof commentSchema>;
 export type CommentPage = z.infer<typeof commentPageSchema>;
-export type PostVisibility = 'PUBLIC' | 'FRIENDS' | 'PRIVATE';
+export type PostVisibility = 'PUBLIC' | 'FRIENDS' | 'PRIVATE' | 'LEAGUE';

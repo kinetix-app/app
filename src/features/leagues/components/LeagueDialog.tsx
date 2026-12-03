@@ -10,20 +10,30 @@ export function LeagueDialog({
   title,
   children,
   onClose,
+  busy = false,
 }: React.PropsWithChildren<{
   title: string;
   onClose: () => void;
+  busy?: boolean;
 }>) {
   const language = useLanguage();
   const p = usePalette();
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+    <Modal
+      visible
+      transparent
+      animationType="fade"
+      onRequestClose={() => {
+        if (!busy) onClose();
+      }}
+    >
       <SafeAreaView style={{ flex: 1, justifyContent: 'center', padding: spacing['space-4'] }}>
         <Pressable
           accessible={false}
           importantForAccessibility="no"
           tabIndex={-1}
           onPress={onClose}
+          disabled={busy}
           style={{ position: 'absolute', inset: 0, backgroundColor: p.scrim }}
         />
         <View
@@ -54,6 +64,7 @@ export function LeagueDialog({
                 value1: title.toLowerCase(),
               })}
               icon="close"
+              disabled={busy}
               onPress={onClose}
             />
           </View>
