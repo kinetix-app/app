@@ -7,13 +7,22 @@ import {
   type InfiniteData,
   type QueryClient,
 } from '@tanstack/react-query';
+import { Feather, Ionicons } from '@expo/vector-icons';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, StyleSheet, Text, View } from 'react-native';
+import {
+  FlatList,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { PersonAvatar } from '@/features/friends/components/PersonAvatar';
 import { TextField } from '@/components/TextField';
 import { Button, IconButton, Loading, ui } from '@/features/training/components/ui';
-import { spacing, textStyles, usePalette } from '@/theme/tokens';
+import { sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
 import { ApiError } from '@/services/apiClient';
 import { PostCard } from './PostCard';
 import { feedApi } from '../api';
@@ -134,6 +143,11 @@ function PostCommentsContent({
   pending,
   error,
   post,
+  likePending,
+  likeError,
+  onLike,
+  onAuthor,
+  onWorkout,
   onUnavailable,
   onRetry,
 }: Readonly<{
@@ -142,6 +156,11 @@ function PostCommentsContent({
   pending: boolean;
   error: boolean;
   post?: Post;
+  likePending?: boolean;
+  likeError?: boolean;
+  onLike?: (post: Post) => void;
+  onAuthor?: (post: Post) => void;
+  onWorkout?: (post: Post) => void;
   onUnavailable: () => void;
   onRetry: () => void;
 }>) {
@@ -164,15 +183,43 @@ function PostCommentsContent({
       </View>
     );
   if (!post) return null;
-  return <PostComments accountId={accountId} post={post} onUnavailable={onUnavailable} />;
+  return (
+    <PostComments
+      accountId={accountId}
+      post={post}
+      likePending={likePending}
+      likeError={likeError}
+      onLike={onLike}
+      onAuthor={onAuthor}
+      onWorkout={onWorkout}
+      onUnavailable={onUnavailable}
+    />
+  );
 }
 
 export function CommentsScreen({
   accountId,
   postId,
+  likePending = false,
+  likeError = false,
+  onLike,
+  onOptions,
+  onAuthor,
+  onWorkout,
   onBack,
-}: Readonly<{ accountId: number; postId: number; onBack: () => void }>) {
+}: Readonly<{
+  accountId: number;
+  postId: number;
+  likePending?: boolean;
+  likeError?: boolean;
+  onLike?: (post: Post) => void;
+  onOptions?: (post: Post) => void;
+  onAuthor?: (post: Post) => void;
+  onWorkout?: (post: Post) => void;
+  onBack: () => void;
+}>) {
   const language = useLanguage();
+  const t = getTranslation(language);
   const p = usePalette();
   const cache = useQueryClient();
   const post = useQuery({
@@ -189,20 +236,43 @@ export function CommentsScreen({
     if (gone) removePost(cache, accountId, postId);
   }, [gone, cache, accountId, postId]);
 
+  const currentPost = gone ? undefined : post.data;
+  const showOptions = Boolean(
+    currentPost && onOptions && (currentPost.is_mine || currentPost.workout),
+  );
+
   return (
     <SafeAreaView
-      edges={['top', 'left', 'right']}
+      edges={['top', 'bottom', 'left', 'right']}
       style={[ui.screen, { backgroundColor: p['surface-100'] }]}
     >
-      <View style={[ui.row, styles.header]}>
-        <IconButton
-          icon="arrow-left"
-          label={getTranslation(language)('feed.backToFeed')}
+      <View style={[styles.header, { borderBottomColor: p.line }]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('feed.backToFeed')}
           onPress={onBack}
-        />
-        <Text accessibilityRole="header" style={[ui.heading, { color: p.ink }]}>
-          {getTranslation(language)('feed.comments')}
+          hitSlop={spacing['space-1']}
+          style={({ pressed }) => [styles.headerAction, { opacity: pressed ? 0.55 : 1 }]}
+        >
+          <Ionicons name="chevron-back" size={22} color={p.ink} />
+        </Pressable>
+        <Text
+          accessibilityRole="header"
+          numberOfLines={1}
+          style={[textStyles['title-lg'], styles.headerTitle, { color: p.ink }]}
+        >
+          {t('feed.post')}
         </Text>
+        {showOptions && currentPost && onOptions ? (
+          <IconButton
+            icon={<Feather name="more-horizontal" size={24} color={p.ink} />}
+            label={t('feed.postOptions')}
+            bare
+            onPress={() => onOptions(currentPost)}
+          />
+        ) : (
+          <View style={styles.headerSpacer} />
+        )}
       </View>
       <PostCommentsContent
         accountId={accountId}
@@ -210,6 +280,11 @@ export function CommentsScreen({
         pending={post.isPending}
         error={post.isError}
         post={post.data}
+        likePending={likePending}
+        likeError={likeError}
+        onLike={onLike}
+        onAuthor={onAuthor}
+        onWorkout={onWorkout}
         onUnavailable={markUnavailable}
         onRetry={() => void post.refetch()}
       />
@@ -220,6 +295,11 @@ export function CommentsScreen({
 function CommentsList({
   accountId,
   post,
+  likePending,
+  likeError,
+  onLike,
+  onAuthor,
+  onWorkout,
   items,
   pending,
   error,
@@ -235,6 +315,11 @@ function CommentsList({
 }: Readonly<{
   accountId: number;
   post: Post;
+  likePending?: boolean;
+  likeError?: boolean;
+  onLike?: (post: Post) => void;
+  onAuthor?: (post: Post) => void;
+  onWorkout?: (post: Post) => void;
   items: Comment[];
   pending: boolean;
   error: boolean;
@@ -260,7 +345,16 @@ function CommentsList({
       keyExtractor={(item) => String(item.id)}
       ListHeaderComponent={
         <View style={ui.gap}>
-          <PostCard accountId={accountId} post={post} />
+          <PostCard
+            accountId={accountId}
+            post={post}
+            expandableDescription
+            likePending={likePending}
+            likeError={likeError}
+            onLike={onLike}
+            onAuthor={onAuthor}
+            onWorkout={onWorkout}
+          />
           {pending ? <Loading /> : null}
           {error && !hasData ? <CommentsLoadError language={language} onRetry={onRetry} /> : null}
         </View>
@@ -414,8 +508,22 @@ function CommentComposer({
 function PostComments({
   accountId,
   post,
+  likePending,
+  likeError,
+  onLike,
+  onAuthor,
+  onWorkout,
   onUnavailable,
-}: Readonly<{ accountId: number; post: Post; onUnavailable: () => void }>) {
+}: Readonly<{
+  accountId: number;
+  post: Post;
+  likePending?: boolean;
+  likeError?: boolean;
+  onLike?: (post: Post) => void;
+  onAuthor?: (post: Post) => void;
+  onWorkout?: (post: Post) => void;
+  onUnavailable: () => void;
+}>) {
   const language = useLanguage();
   const cache = useQueryClient();
   const key = commentsKey(accountId, post.id);
@@ -441,6 +549,9 @@ function PostComments({
       ...item,
       comment_count: Math.max(0, item.comment_count + delta),
     }));
+    cache.setQueryData<Post>(['feed', accountId, 'post', post.id], (item) =>
+      item ? { ...item, comment_count: Math.max(0, item.comment_count + delta) } : item,
+    );
   }
 
   function send() {
@@ -486,6 +597,11 @@ function PostComments({
       <CommentsList
         accountId={accountId}
         post={post}
+        likePending={likePending}
+        likeError={likeError}
+        onLike={onLike}
+        onAuthor={onAuthor}
+        onWorkout={onWorkout}
         items={items}
         pending={comments.isPending}
         error={comments.isError}
@@ -512,7 +628,26 @@ function PostComments({
 }
 
 const styles = StyleSheet.create({
-  header: { paddingHorizontal: spacing['space-4'], paddingTop: spacing['space-2'] },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing['space-2'],
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
+    minHeight: sizes['tap-min'],
+    paddingHorizontal: spacing['space-4'],
+    paddingVertical: spacing['space-2'],
+    borderBottomWidth: 1,
+  },
+  headerAction: {
+    minWidth: sizes['tap-min'],
+    minHeight: sizes['tap-min'],
+    alignItems: 'flex-start',
+    justifyContent: 'center',
+  },
+  headerTitle: { flex: 1, minWidth: 0 },
+  headerSpacer: { width: sizes['tap-min'] },
   comment: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing['space-3'] },
   composer: {
     borderTopWidth: 1,

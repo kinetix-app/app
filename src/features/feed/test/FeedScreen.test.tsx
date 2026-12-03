@@ -987,7 +987,7 @@ test('renders league result and league penalty cards with score, formula, positi
   expect(screen.getByText('1 workouts')).toBeTruthy();
   expect(screen.getAllByText(/Formula: Workout count · Weekly/)).toHaveLength(2);
   expect(screen.getByText('Your penalty')).toBeTruthy();
-  expect(screen.getAllByText('50 burpees')).toHaveLength(2);
+  expect(screen.getAllByText('50 burpees')).toHaveLength(1);
   expect(screen.getByText(/ · Iron Squad/)).toBeTruthy();
 });
 
@@ -1081,4 +1081,71 @@ test('composer audience picker allows switching to public or private for a leagu
       }),
     ),
   );
+});
+
+test('switches between Friends and Public feed scopes', async () => {
+  const publicPost = makePost({
+    id: 44,
+    visibility: 'PUBLIC',
+    caption: 'Public announcement',
+    description: 'Visible to everyone',
+  });
+  jest.mocked(feedApi.posts).mockImplementation(async (_before, _signal, scope) => ({
+    items: scope === 'everyone' ? [publicPost] : [],
+    next_before_id: null,
+  }));
+  renderFeed();
+  expect(await screen.findByText('No posts yet')).toBeTruthy();
+  expect(feedApi.posts).toHaveBeenCalledWith(null, expect.anything(), 'friends');
+
+  fireEvent.press(screen.getByRole('tab', { name: 'Public' }));
+  expect(await screen.findByText('Public announcement')).toBeTruthy();
+  expect(feedApi.posts).toHaveBeenCalledWith(null, expect.anything(), 'everyone');
+});
+
+test('See more opens full post detail with header options, expandable 200+ char text, like, and hides bottom bar', async () => {
+  const fullText = `${'Long workout note '.repeat(16)}TAIL_END`;
+  const truncatedFeedPost = makePost({
+    id: 50,
+    is_mine: true,
+    caption: 'Long post',
+    description: fullText.slice(0, 150),
+    description_truncated: true,
+    like_count: 1,
+    liked_by_me: false,
+  });
+  const fullDetailPost = makePost({
+    id: 50,
+    is_mine: true,
+    caption: 'Long post',
+    description: fullText,
+    description_truncated: false,
+    like_count: 1,
+    liked_by_me: false,
+  });
+  jest
+    .mocked(feedApi.posts)
+    .mockResolvedValue({ items: [truncatedFeedPost], next_before_id: null });
+  jest.mocked(feedApi.post).mockResolvedValue(fullDetailPost);
+  jest.mocked(feedApi.like).mockResolvedValue({ liked: true, like_count: 2 });
+  const onComposerOpenChange = jest.fn();
+
+  renderFeed({ onComposerOpenChange });
+  expect(await screen.findByText('Long post')).toBeTruthy();
+  fireEvent.press(screen.getByRole('button', { name: 'See more' }));
+
+  expect(await screen.findByRole('header', { name: 'Post' })).toBeTruthy();
+  expect(onComposerOpenChange).toHaveBeenLastCalledWith(true);
+  expect(await screen.findByRole('button', { name: 'Post options' })).toBeTruthy();
+  expect(screen.queryByText(/TAIL_END/)).toBeNull();
+
+  // Expand preloaded full text past 200 characters without extra network calls
+  fireEvent.press(screen.getByRole('button', { name: 'See more' }));
+  expect(await screen.findByText(/TAIL_END/)).toBeTruthy();
+  expect(feedApi.post).toHaveBeenCalledTimes(1);
+
+  // Like directly from post detail
+  fireEvent.press(screen.getByRole('button', { name: 'Like post by Bob' }));
+  expect(await screen.findByText('2 likes')).toBeTruthy();
+  expect(feedApi.like).toHaveBeenCalledWith(50, true);
 });

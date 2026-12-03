@@ -38,6 +38,7 @@ export function makePost(overrides: Partial<Post> = {}): Post {
     id: 10,
     caption: '',
     description: 'Leg day done',
+    description_truncated: false,
     visibility: 'PUBLIC',
     type: 'SESSION',
     created_at: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),

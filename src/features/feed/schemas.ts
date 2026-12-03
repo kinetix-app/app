@@ -11,6 +11,8 @@ const count = z.number().int().nonnegative();
 
 export const MAX_POST_CAPTION = 160;
 export const MAX_POST_DESCRIPTION = 2200;
+export const FEED_DESCRIPTION_LIMIT = 150;
+export const DETAIL_DESCRIPTION_LIMIT = 200;
 export const MAX_COMMENT_TEXT = 1000;
 export const MAX_POST_IMAGES = 5;
 export const MAX_POST_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -115,6 +117,7 @@ export const postSchema = z
     id: entityId,
     caption: z.string().default(''),
     description: z.string().optional(),
+    description_truncated: z.boolean().default(false),
     text: z.string().optional(),
     visibility: z.enum(['PUBLIC', 'FRIENDS', 'PRIVATE', 'LEAGUE']),
     type: z.enum(['SESSION', 'LEAGUE_PENALTY', 'LEAGUE_RESULT', 'GENERAL']),
