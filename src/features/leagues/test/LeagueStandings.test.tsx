@@ -366,7 +366,33 @@ test('lets a member share a previously closed round result from standings or sho
   expect(screen.queryByRole('button', { name: 'Share result' })).toBeNull();
 
   selectRound('Current round', 'Nov 9, 2026 – Nov 15, 2026');
-  expect(await screen.findByText('Assigned penalty: 50 burpees')).toBeTruthy();
+  expect(await screen.findByRole('button', { name: 'Share result' })).toBeTruthy();
+  expect(screen.queryByText('Assigned penalty: 50 burpees')).toBeNull();
   fireEvent.press(screen.getByRole('button', { name: 'Share result' }));
   expect(onShareResult).toHaveBeenCalledWith({ leagueId: 9, resultId: 41, mode: 'result' });
+});
+
+test('shows consecutive losing streak badge for the previous round loser on the current round', async () => {
+  jest.mocked(leaguesApi.rounds).mockResolvedValue({
+    timezone: 'Europe/Madrid',
+    current_round_id: currentRound.id,
+    rounds: [currentRound, pastRound],
+    last_round_loser_user_ids: [bob.user_id],
+    last_round_loser_streaks: { [String(bob.user_id)]: 3 },
+  });
+  jest.mocked(leaguesApi.standingsPage).mockResolvedValue({
+    items: [alice, bob],
+    next_offset: null,
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <LeagueStandings leagueId={9} accountId={1} />
+    </QueryClientProvider>,
+  );
+  expect(
+    await screen.findByRole('button', {
+      name: '#2 Bob: 0 points, penalized from last round, 3-round losing streak',
+    }),
+  ).toBeTruthy();
+  expect(screen.getByText('Penalized · 3x')).toBeTruthy();
 });

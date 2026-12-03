@@ -195,6 +195,7 @@ export const roundsSchema = z.object({
     }),
   ),
   last_round_loser_user_ids: z.array(id).optional(),
+  last_round_loser_streaks: z.record(z.string(), z.number().int().positive()).optional(),
 });
 export type LeagueRound = z.infer<typeof roundsSchema>['rounds'][number];
 export const standingsPageSchema = z.object({

@@ -230,3 +230,22 @@ test('offers Share result directly when a closed round has no penalty options', 
   expect(onShareResult).toHaveBeenCalledWith({ leagueId: 9, resultId: 1, mode: 'result' });
   await waitFor(() => expect(acknowledge).toHaveBeenCalledWith(9, 1));
 });
+
+test('does not show penalty roulette to non-losers and offers Share result directly', async () => {
+  const penaltyOptions = ['Choose the playlist', 'Pick the warm-up'];
+  pending.mockResolvedValue([
+    { ...results[0], loser_user_ids: [2], penalty_options: penaltyOptions },
+  ]);
+  acknowledge.mockResolvedValue(undefined);
+  const onShareResult = jest.fn();
+  const client = makeClient();
+  render(
+    <QueryClientProvider client={client}>
+      <LeagueResults accountId={1} leagueId={9} onShareResult={onShareResult} />
+    </QueryClientProvider>,
+  );
+  fireEvent.press(await screen.findByRole('button', { name: 'Share result' }));
+  expect(screen.queryByRole('button', { name: 'Spin' })).toBeNull();
+  expect(onShareResult).toHaveBeenCalledWith({ leagueId: 9, resultId: 1, mode: 'result' });
+  await waitFor(() => expect(acknowledge).toHaveBeenCalledWith(9, 1));
+});

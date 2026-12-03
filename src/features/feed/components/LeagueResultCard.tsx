@@ -145,7 +145,7 @@ export function LeagueResultCard({
         </Text>
       </View>
 
-      {summary.selected_penalty ? (
+      {summary.selected_penalty && (isPenalty || summary.author_is_loser) ? (
         <LeaguePenaltyBanner summary={summary} isPenalty={isPenalty} loserNames={loserNames} />
       ) : null}
     </View>

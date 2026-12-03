@@ -7,15 +7,19 @@ import {
   dailyWorkoutLimits,
   minimumWorkoutMinutes,
   scoringFormulaSchema,
+  type ScoringFormula,
   type ScoringRules,
 } from '../schemas';
 import {
   dailyWorkoutLimitLabel,
   minimumWorkoutLabel,
-  scoringFormulaExplanation,
   scoringFormulaLabel,
+  scoringFormulaShortDescription,
 } from '../scoringRules';
+import { LeagueDialog } from './LeagueDialog';
 import { LeagueFormulaDialog } from './LeagueFormulaInfo';
+
+type RuleHelpDialog = 'minimumWorkoutDuration' | 'dailyWorkoutLimit';
 
 export function LeagueScoringSettings({
   value,
@@ -25,7 +29,8 @@ export function LeagueScoringSettings({
   const language = useLanguage();
   const t = useTranslation();
   const p = usePalette();
-  const [formulaOpen, setFormulaOpen] = useState(false);
+  const [infoFormula, setInfoFormula] = useState<ScoringFormula | null>(null);
+  const [ruleHelp, setRuleHelp] = useState<RuleHelpDialog | null>(null);
   const labelStyle = [textStyles.label, { color: p.ink }];
   const settings = { disabled, closeLabel: t('leagues.closeScoringMenu') };
   return (
@@ -37,7 +42,14 @@ export function LeagueScoringSettings({
         options={scoringFormulaSchema.options.map((formula) => ({
           value: formula,
           label: scoringFormulaLabel(formula, language),
-          detail: scoringFormulaExplanation(formula, language),
+          detail: scoringFormulaShortDescription(formula, language),
+          action: {
+            label: t('leagues.aboutScoringFormula', {
+              formula: scoringFormulaLabel(formula, language),
+            }),
+            icon: 'information-circle-outline',
+            onPress: () => setInfoFormula(formula),
+          },
         }))}
         onSelect={(formula) => onChange({ ...value, formula })}
         labelPrefix={t('leagues.scoringFormula')}
@@ -48,7 +60,7 @@ export function LeagueScoringSettings({
             formula: scoringFormulaLabel(value.formula, language),
           }),
           icon: 'information-circle-outline',
-          onPress: () => setFormulaOpen(true),
+          onPress: () => setInfoFormula(value.formula),
         }}
         showTriggerDetail={false}
       />
@@ -64,6 +76,12 @@ export function LeagueScoringSettings({
         labelPrefix={t('leagues.minimumWorkoutDuration')}
         fallbackLabel={t('leagues.minimumWorkoutDuration')}
         icon="time-outline"
+        triggerAction={{
+          label: t('leagues.aboutMinimumWorkoutDuration'),
+          icon: 'information-circle-outline',
+          onPress: () => setRuleHelp('minimumWorkoutDuration'),
+        }}
+        showTriggerDetail={false}
       />
       <Text style={labelStyle}>{t('leagues.dailyWorkoutLimit')}</Text>
       <AnchoredPicker
@@ -77,13 +95,37 @@ export function LeagueScoringSettings({
         labelPrefix={t('leagues.dailyWorkoutLimit')}
         fallbackLabel={t('leagues.dailyWorkoutLimit')}
         icon="flash-outline"
+        triggerAction={{
+          label: t('leagues.aboutDailyWorkoutLimit'),
+          icon: 'information-circle-outline',
+          onPress: () => setRuleHelp('dailyWorkoutLimit'),
+        }}
+        showTriggerDetail={false}
       />
-      {formulaOpen ? (
+      {infoFormula ? (
         <LeagueFormulaDialog
-          formula={value.formula}
+          formula={infoFormula}
           rules={value}
-          onClose={() => setFormulaOpen(false)}
+          onClose={() => setInfoFormula(null)}
         />
+      ) : null}
+      {ruleHelp ? (
+        <LeagueDialog
+          title={t(
+            ruleHelp === 'minimumWorkoutDuration'
+              ? 'leagues.minimumWorkoutDuration'
+              : 'leagues.dailyWorkoutLimit',
+          )}
+          onClose={() => setRuleHelp(null)}
+        >
+          <Text style={[textStyles.body, { color: p.ink }]}>
+            {t(
+              ruleHelp === 'minimumWorkoutDuration'
+                ? 'leagues.minimumWorkoutDurationHelp'
+                : 'leagues.dailyWorkoutLimitHelp',
+            )}
+          </Text>
+        </LeagueDialog>
       ) : null}
     </View>
   );

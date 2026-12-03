@@ -6,6 +6,10 @@ export function scoringFormulaLabel(formula: ScoringFormula, language: Language)
   return getTranslation(language)(`leagues.formula_${formula}`);
 }
 
+export function scoringFormulaShortDescription(formula: ScoringFormula, language: Language) {
+  return getTranslation(language)(`leagues.formulaSummary_${formula}`);
+}
+
 export function scoringFormulaExplanation(formula: ScoringFormula, language: Language) {
   return getTranslation(language)(`leagues.formulaHelp_${formula}`);
 }

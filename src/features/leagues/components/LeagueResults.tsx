@@ -53,7 +53,9 @@ export function LeagueResults({
   const result = query.data?.[0];
   const losers =
     result?.standings.filter((row) => result.loser_user_ids.includes(row.user_id)) ?? [];
+  const viewerIsLoser = Boolean(result?.loser_user_ids.includes(accountId));
   const hasPenaltyOptions = Boolean(result?.penalty_options?.length);
+  const showPenaltyRoulette = viewerIsLoser && hasPenaltyOptions;
   const penaltyRevealed = result !== undefined && revealedResultId === result.id;
 
   function shareAndAcknowledge(mode: 'result' | 'penalty') {
@@ -129,7 +131,7 @@ export function LeagueResults({
                 ? `${t('socialAdditional.lowestScore_833e0b')}: ${losers.map((row) => row.display_name ?? t('socialAdditional.member_10100e')).join(', ')}`
                 : t('socialAdditional.noLosingOutcomeForThisRound_2d02c6')}
             </Text>
-            {hasPenaltyOptions ? (
+            {showPenaltyRoulette ? (
               <LeaguePenaltyRoulette
                 key={`${accountId}:${leagueId}:${result.id}`}
                 leagueId={leagueId}
@@ -138,7 +140,7 @@ export function LeagueResults({
                 onRevealed={() => setRevealedResultId(result.id)}
               />
             ) : null}
-            {hasPenaltyOptions && penaltyRevealed && onShareResult ? (
+            {showPenaltyRoulette && penaltyRevealed && onShareResult ? (
               <View
                 style={{
                   gap: spacing['space-2'],
@@ -177,7 +179,7 @@ export function LeagueResults({
                 {t('socialAdditional.couldNotAcknowledgeThisResultPlease_e9b116')}
               </Text>
             ) : null}
-            {!hasPenaltyOptions && onShareResult ? (
+            {!showPenaltyRoulette && onShareResult ? (
               <LeagueAction
                 label={t('leaguePosts.shareResult')}
                 icon="share-social-outline"

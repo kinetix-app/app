@@ -103,6 +103,7 @@ export function LeagueRankingRow({
   row,
   current = false,
   lastRoundLoser = false,
+  losingStreak = 0,
   accountId,
   onPress,
 }: Readonly<{
@@ -115,17 +116,28 @@ export function LeagueRankingRow({
   accountId: number;
   current?: boolean;
   lastRoundLoser?: boolean;
+  losingStreak?: number;
   onPress?: () => void;
 }>) {
   const language = useLanguage();
+  const t = getTranslation(language);
   const p = usePalette();
-  const memberName = row.display_name ?? getTranslation(language)('leagues.member');
+  const memberName = row.display_name ?? t('leagues.member');
   let accessibilityHint: string | undefined;
-  if (onPress) accessibilityHint = getTranslation(language)('leagues.opensMemberScoreHistory');
+  if (onPress) accessibilityHint = t('leagues.opensMemberScoreHistory');
   const selfLabel = rankingSelfLabel(current, language);
-  const loserLabel = lastRoundLoser
-    ? getTranslation(language)('leaguePenaltyDraw.lastRoundLoserA11y')
-    : '';
+  const effectiveStreak = losingStreak > 0 ? losingStreak : lastRoundLoser ? 1 : 0;
+  const showPenalizedBadge = effectiveStreak > 0;
+  let loserLabel = '';
+  if (effectiveStreak > 1) {
+    loserLabel = t('leaguePenaltyDraw.lastRoundLoserStreakA11y', { count: effectiveStreak });
+  } else if (showPenalizedBadge) {
+    loserLabel = t('leaguePenaltyDraw.lastRoundLoserA11y');
+  }
+  const loserBadgeText =
+    effectiveStreak > 1
+      ? t('leaguePenaltyDraw.lastRoundLoserStreakBadge', { count: effectiveStreak })
+      : t('leaguePenaltyDraw.lastRoundLoserBadge');
   const Row = onPress ? Pressable : View;
   return (
     <Row
@@ -161,7 +173,7 @@ export function LeagueRankingRow({
           }}
         >
           <Text style={[textStyles.label, { color: p.ink }]}>{memberName}</Text>
-          {lastRoundLoser ? (
+          {showPenalizedBadge ? (
             <View
               style={{
                 flexDirection: 'row',
@@ -176,9 +188,7 @@ export function LeagueRankingRow({
               }}
             >
               <Ionicons name="flame" size={12} color={p.warning} />
-              <Text style={[textStyles.caption, { color: p.warning }]}>
-                {getTranslation(language)('leaguePenaltyDraw.lastRoundLoserBadge')}
-              </Text>
+              <Text style={[textStyles.caption, { color: p.warning }]}>{loserBadgeText}</Text>
             </View>
           ) : null}
         </View>

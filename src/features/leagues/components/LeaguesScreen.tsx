@@ -462,7 +462,7 @@ export function LeaguesScreen({
     }
     const informationSubtitle = information
       ? getTranslation(language)('socialAdditional.leagueInformation_368170')
-      : undefined;
+      : getTranslation(language)('socialAdditional.standings_1527d5');
     const informationBackLabel = information
       ? getTranslation(language)('socialAdditional.backToLeague_945a6d')
       : getTranslation(language)('socialAdditional.backToLeagues_6a66d5');
@@ -799,9 +799,17 @@ export function LeaguesScreen({
     if (mode === 'create') return renderCreate();
     return (
       <>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing['space-3'] }}>
-          <View style={{ flexGrow: 1, flexBasis: 148 }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            alignItems: 'stretch',
+            gap: spacing['space-3'],
+          }}
+        >
+          <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 140 }}>
             <LeagueAction
+              fill
               label={getTranslation(language)('socialAdditional.createLeague_213b52')}
               icon="add"
               variant="primary"
@@ -817,8 +825,9 @@ export function LeaguesScreen({
               }}
             />
           </View>
-          <View style={{ flexGrow: 1, flexBasis: 148 }}>
+          <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 140 }}>
             <LeagueAction
+              fill
               label={getTranslation(language)('socialAdditional.joinALeague_e38a3c')}
               icon="link-outline"
               onPress={() => {

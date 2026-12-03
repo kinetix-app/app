@@ -145,6 +145,7 @@ export function LeagueStandings({
   }
   const options = roundOptions(rounds.data, language);
   const lastRoundLosers = new Set(rounds.data?.last_round_loser_user_ids ?? []);
+  const lastRoundLoserStreaks = rounds.data?.last_round_loser_streaks ?? {};
   const showingRankings = view === 'rankings';
   const page = showingRankings ? rankings : contributions;
   const next = () => {
@@ -246,9 +247,6 @@ export function LeagueStandings({
       ListHeaderComponent={
         <View style={leagueStyles.section}>
           {header}
-          <Text accessibilityRole="header" style={[textStyles['title-lg'], { color: p.ink }]}>
-            {getTranslation(language)('socialAdditional.standings_1527d5')}
-          </Text>
           {rounds.data ? (
             <>
               <LeagueRoundPicker
@@ -286,7 +284,7 @@ export function LeagueStandings({
                     padding: spacing['space-3'],
                   }}
                 >
-                  {closedRoundResult.selected_penalty ? (
+                  {closedRoundResult.author_is_loser && closedRoundResult.selected_penalty ? (
                     <Text style={[textStyles['body-sm'], { color: p.ink }]}>
                       {t('leaguePosts.assignedPenalty')}: {closedRoundResult.selected_penalty}
                     </Text>
@@ -364,6 +362,12 @@ export function LeagueStandings({
             accountId={accountId}
             current={item.user_id === accountId}
             lastRoundLoser={roundSelection === 'current' && lastRoundLosers.has(item.user_id)}
+            losingStreak={
+              roundSelection === 'current'
+                ? (lastRoundLoserStreaks[String(item.user_id)] ??
+                  (lastRoundLosers.has(item.user_id) ? 1 : 0))
+                : 0
+            }
             onPress={() => setMember(item)}
           />
         ) : (
