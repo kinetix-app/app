@@ -38,11 +38,30 @@ test('leaves the picture unchanged on cancel and reports picker failures', async
 });
 
 test.each([
-  [{ ...asset, fileSize: 5 * 1024 * 1024 + 1 }, 'Choose a picture smaller than 5 MB.'],
-  [{ ...asset, mimeType: 'image/gif' }, 'Choose a JPEG, PNG or WebP picture.'],
+  [{ ...asset, fileSize: 5 * 1024 * 1024 + 1 }, 'Choose an image smaller than 5 MB.'],
+  [{ ...asset, mimeType: 'image/svg+xml' }, 'Choose a supported image.'],
+  [{ ...asset, mimeType: 'application/pdf' }, 'Choose a supported image.'],
 ])('rejects unsuitable league photos before staging the upload', async (candidate, error) => {
   picker.mockResolvedValue({ canceled: false, assets: [candidate] });
   await expect(pickLeaguePicture()).resolves.toEqual({ error });
+});
+
+test('accepts raster formats such as HEIC and GIF and localizes Spanish errors', async () => {
+  const heic = { ...asset, uri: 'file:///league.heic', mimeType: 'image/heic' };
+  picker.mockResolvedValueOnce({ canceled: false, assets: [heic] });
+  await expect(pickLeaguePicture()).resolves.toEqual({ asset: heic });
+
+  const gif = { ...asset, uri: 'file:///league.gif', mimeType: 'image/gif' };
+  picker.mockResolvedValueOnce({ canceled: false, assets: [gif] });
+  await expect(pickLeaguePicture()).resolves.toEqual({ asset: gif });
+
+  picker.mockResolvedValueOnce({
+    canceled: false,
+    assets: [{ ...asset, fileSize: 5 * 1024 * 1024 + 1 }],
+  });
+  await expect(pickLeaguePicture('es')).resolves.toEqual({
+    error: 'Elige una imagen de menos de 5 MB.',
+  });
 });
 
 test('stages the chosen photo with the configuration in one multipart request', async () => {

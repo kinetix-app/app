@@ -1,0 +1,204 @@
+import { Platform } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import { getMaxImageUploadBytes } from '@/config/environment';
+
+export type ImagePickerErrorReason =
+  'permission_denied' | 'too_large' | 'unsupported_type' | 'picker_failed';
+
+export type PickSingleImageOptions = Readonly<{
+  allowsEditing?: boolean;
+  aspect?: [number, number];
+  quality?: number;
+  maxBytes?: number;
+}>;
+
+export type SingleImagePickResult =
+  | { kind: 'selected'; asset: ImagePicker.ImagePickerAsset }
+  | { kind: 'canceled' }
+  | { kind: 'error'; reason: ImagePickerErrorReason };
+
+export type PickedImageUpload = Readonly<{
+  uri: string;
+  name: string;
+  type: string;
+  file?: File;
+}>;
+
+export type PickMultipleImagesOptions = Readonly<{
+  selectionLimit: number;
+  quality?: number;
+  maxBytes?: number;
+}>;
+
+export type MultipleImagePickResult =
+  | { kind: 'selected'; accepted: PickedImageUpload[]; rejected: number }
+  | { kind: 'canceled' }
+  | { kind: 'error'; reason: 'permission_denied' | 'picker_failed' };
+
+const EXTENSION_MIME_TYPES: Readonly<Record<string, string>> = {
+  '.heic': 'image/heic',
+  '.heif': 'image/heif',
+  '.avif': 'image/avif',
+  '.webp': 'image/webp',
+  '.png': 'image/png',
+  '.gif': 'image/gif',
+  '.bmp': 'image/bmp',
+  '.tif': 'image/tiff',
+  '.tiff': 'image/tiff',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+};
+
+function normalizeMimeType(raw: string | null | undefined): string | undefined {
+  const normalized = raw?.split(';', 1)[0]?.trim().toLowerCase();
+  return normalized || undefined;
+}
+
+function mimeTypeFromPath(source: string | null | undefined): string | undefined {
+  if (!source) return undefined;
+  const clean = source.split(/[?#]/, 1)[0]?.toLowerCase() ?? '';
+  const dot = clean.lastIndexOf('.');
+  if (dot === -1) return undefined;
+  return EXTENSION_MIME_TYPES[clean.slice(dot)];
+}
+
+function getAssetSize(asset: Pick<ImagePicker.ImagePickerAsset, 'fileSize' | 'file'>): number {
+  return asset.fileSize ?? asset.file?.size ?? 0;
+}
+
+export function isSupportedImageAsset(
+  asset: Pick<ImagePicker.ImagePickerAsset, 'mimeType' | 'file'>,
+): boolean {
+  const type = normalizeMimeType(asset.mimeType) ?? normalizeMimeType(asset.file?.type);
+  if (!type) return true;
+  return type.startsWith('image/') && type !== 'image/svg+xml';
+}
+
+export function inferImageMimeType(
+  asset: Pick<ImagePicker.ImagePickerAsset, 'mimeType' | 'file' | 'fileName' | 'uri'>,
+): string {
+  return (
+    normalizeMimeType(asset.mimeType) ??
+    normalizeMimeType(asset.file?.type) ??
+    mimeTypeFromPath(asset.fileName) ??
+    mimeTypeFromPath(asset.uri) ??
+    'image/jpeg'
+  );
+}
+
+export function mapSingleImageResult(
+  result: SingleImagePickResult,
+  messages: Readonly<Record<ImagePickerErrorReason, string>>,
+): { asset: ImagePicker.ImagePickerAsset } | { error: string } | null {
+  if (result.kind === 'canceled') return null;
+  if (result.kind === 'error') return { error: messages[result.reason] };
+  return { asset: result.asset };
+}
+
+export async function pickSingleImage(
+  options: PickSingleImageOptions = {},
+): Promise<SingleImagePickResult> {
+  const {
+    allowsEditing = false,
+    aspect,
+    quality = 0.9,
+    maxBytes = getMaxImageUploadBytes(),
+  } = options;
+  try {
+    if (Platform.OS !== 'web') {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) return { kind: 'error', reason: 'permission_denied' };
+    }
+    const pickerOptions: ImagePicker.ImagePickerOptions = {
+      mediaTypes: ['images'],
+      allowsMultipleSelection: false,
+      allowsEditing,
+      quality,
+      ...(aspect ? { aspect } : {}),
+    };
+    const result = await ImagePicker.launchImageLibraryAsync(pickerOptions);
+    if (result.canceled) return { kind: 'canceled' };
+    const asset = result.assets?.[0];
+    if (!asset) return { kind: 'canceled' };
+    if (getAssetSize(asset) > maxBytes) return { kind: 'error', reason: 'too_large' };
+    if (!isSupportedImageAsset(asset)) return { kind: 'error', reason: 'unsupported_type' };
+    return { kind: 'selected', asset };
+  } catch {
+    return { kind: 'error', reason: 'picker_failed' };
+  }
+}
+
+export function filterPickedImages(
+  assets: readonly ImagePicker.ImagePickerAsset[],
+  maxBytes = getMaxImageUploadBytes(),
+): { accepted: PickedImageUpload[]; rejected: number } {
+  const accepted: PickedImageUpload[] = [];
+  let rejected = 0;
+  for (const asset of assets) {
+    if (getAssetSize(asset) > maxBytes || !isSupportedImageAsset(asset)) {
+      rejected += 1;
+      continue;
+    }
+    accepted.push({
+      uri: asset.uri,
+      name: asset.fileName ?? `photo-${Date.now()}-${accepted.length + 1}.jpg`,
+      type: inferImageMimeType(asset),
+      file: Platform.OS === 'web' ? asset.file : undefined,
+    });
+  }
+  return { accepted, rejected };
+}
+
+export async function pickMultipleImages(
+  options: PickMultipleImagesOptions,
+): Promise<MultipleImagePickResult> {
+  const { selectionLimit, quality = 0.85, maxBytes = getMaxImageUploadBytes() } = options;
+  if (selectionLimit <= 0) return { kind: 'canceled' };
+  try {
+    if (Platform.OS !== 'web') {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) return { kind: 'error', reason: 'permission_denied' };
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsMultipleSelection: true,
+      selectionLimit,
+      quality,
+    });
+    if (result.canceled) return { kind: 'canceled' };
+    const { accepted, rejected } = filterPickedImages(
+      (result.assets ?? []).slice(0, selectionLimit),
+      maxBytes,
+    );
+    return { kind: 'selected', accepted, rejected };
+  } catch {
+    return { kind: 'error', reason: 'picker_failed' };
+  }
+}
+
+export function appendImageToFormData(
+  form: FormData,
+  fieldName: string,
+  asset: ImagePicker.ImagePickerAsset,
+  fallbackName: string,
+): FormData {
+  const name = asset.fileName ?? fallbackName;
+  if (Platform.OS === 'web' && asset.file) {
+    form.append(fieldName, asset.file, name);
+  } else {
+    form.append(fieldName, {
+      uri: asset.uri,
+      name,
+      type: inferImageMimeType(asset),
+    } as unknown as Blob);
+  }
+  return form;
+}
+
+export function createImageFormData(
+  asset: ImagePicker.ImagePickerAsset,
+  fallbackName: string,
+  fieldName = 'file',
+): FormData {
+  return appendImageToFormData(new FormData(), fieldName, asset, fallbackName);
+}

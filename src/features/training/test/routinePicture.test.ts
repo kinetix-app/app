@@ -65,7 +65,9 @@ test.each([
 test.each([
   [{ ...asset, fileSize: 5 * 1024 * 1024 + 1 }, 'Choose a cover smaller than 5 MB.'],
   [{ ...asset, file: new File(['123'], 'cover.png'), fileSize: undefined }, null],
-  [{ ...asset, mimeType: 'image/gif' }, 'Choose a JPEG, PNG or WebP cover.'],
+  [{ ...asset, mimeType: 'image/gif' }, null],
+  [{ ...asset, mimeType: 'image/heic' }, null],
+  [{ ...asset, mimeType: 'image/svg+xml' }, 'Choose a supported image for the cover.'],
 ] as const)('validates picture metadata before accepting a draft', async (picture, error) => {
   jest
     .mocked(ImagePicker.launchImageLibraryAsync)
