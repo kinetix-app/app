@@ -49,6 +49,9 @@ export function buildPostForm(input: PostInput) {
   return form;
 }
 
+/** New text for a published post; the workout and photos stay as posted. */
+export type PostEdit = Readonly<{ caption: string; description: string }>;
+
 /** Optional cursor query parameter, e.g. "&before_id=42"; empty when there is none. */
 function cursor(name: string, value: number | null) {
   return value ? `&${name}=${value}` : '';
@@ -78,6 +81,12 @@ export const feedApi = {
     ),
   workoutTemplate: (postId: number) =>
     apiClient.get(`/api/v1/posts/${postId}/workout-template`, { schema: workoutTemplateSchema }),
+  update: (postId: number, edit: PostEdit) =>
+    apiClient.patch(
+      `/api/v1/posts/${postId}`,
+      { caption: edit.caption.trim(), description: edit.description.trim() },
+      { schema: postSchema },
+    ),
   remove: (postId: number) => apiClient.delete(`/api/v1/posts/${postId}`),
   like: (postId: number, liked: boolean) =>
     liked

@@ -30,11 +30,13 @@ function startError(language: 'en' | 'es') {
 export function PostOptions({
   post,
   onClose,
+  onEdit,
   onDelete,
   workoutActions,
 }: Readonly<{
   post: Post;
   onClose: () => void;
+  onEdit: (post: Post) => void;
   onDelete: (post: Post) => void;
   workoutActions?: WorkoutActions;
 }>) {
@@ -86,10 +88,10 @@ export function PostOptions({
             </Text>
             {post.is_mine ? (
               <Button
-                title={getTranslation(language)('feed.editPostComingSoon')}
+                title={getTranslation(language)('feed.editPost')}
                 secondary
-                disabled
-                onPress={() => {}}
+                disabled={pending}
+                onPress={() => onEdit(post)}
               />
             ) : null}
             {post.workout && workoutActions ? (

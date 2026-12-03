@@ -47,6 +47,7 @@ jest.mock('../api', () => ({
     posts: jest.fn(),
     post: jest.fn(),
     create: jest.fn(),
+    update: jest.fn(),
     remove: jest.fn(),
     like: jest.fn(),
     comments: jest.fn(),
@@ -619,7 +620,7 @@ test('deleting your post asks first and removes it after confirmation', async ()
   jest.mocked(feedApi.remove).mockRejectedValueOnce(new Error('offline')).mockResolvedValue();
   renderFeed();
   fireEvent.press(await screen.findByLabelText('Post options'));
-  expect(screen.getByRole('button', { name: 'Edit post · Coming soon' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Edit post' })).toBeEnabled();
   fireEvent.press(screen.getByRole('button', { name: 'Delete post' }));
   expect(screen.getByText('Delete this post?')).toBeTruthy();
   fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
@@ -631,6 +632,77 @@ test('deleting your post asks first and removes it after confirmation', async ()
   fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
   await waitFor(() => expect(screen.queryByText('Leg day done')).toBeNull());
   expect(feedApi.remove).toHaveBeenCalledWith(10);
+  expect(await screen.findByText('No posts yet')).toBeTruthy();
+});
+
+test('editing your post saves trimmed text and updates the card', async () => {
+  const mine = makePost({ is_mine: true, caption: 'Old caption' });
+  jest.mocked(feedApi.posts).mockResolvedValue({ items: [mine], next_before_id: null });
+  jest
+    .mocked(feedApi.update)
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValue({ ...mine, caption: 'New caption', description: 'Better story' });
+  renderFeed();
+  fireEvent.press(await screen.findByLabelText('Post options'));
+  fireEvent.press(screen.getByRole('button', { name: 'Edit post' }));
+  expect(screen.getByRole('header', { name: 'Edit post' })).toBeTruthy();
+  expect(screen.getByLabelText('Caption').props.value).toBe('Old caption');
+  expect(screen.getByLabelText('Description').props.value).toBe('Leg day done');
+  expect(screen.getByText('Photos and the shared workout stay as they were posted.')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  fireEvent.changeText(screen.getByLabelText('Caption'), '  New caption  ');
+  fireEvent.changeText(screen.getByLabelText('Description'), 'Better story');
+  fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Could not save your changes. Try again.')).toBeTruthy();
+  expect(screen.getByLabelText('Caption').props.value).toBe('  New caption  ');
+  fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByRole('header', { name: 'New caption' })).toBeTruthy();
+  expect(screen.getByText('Better story')).toBeTruthy();
+  expect(screen.queryByText('Leg day done')).toBeNull();
+  expect(feedApi.update).toHaveBeenLastCalledWith(10, {
+    caption: '  New caption  ',
+    description: 'Better story',
+  });
+});
+
+test('a free post cannot be emptied and unsaved edits ask before closing', async () => {
+  const free = makePost({
+    is_mine: true,
+    workout: null,
+    type: 'GENERAL',
+    caption: 'Rest day',
+    description: '',
+  });
+  jest.mocked(feedApi.posts).mockResolvedValue({ items: [free], next_before_id: null });
+  renderFeed();
+  fireEvent.press(await screen.findByLabelText('Post options'));
+  fireEvent.press(screen.getByRole('button', { name: 'Edit post' }));
+  expect(screen.queryByText('Photos and the shared workout stay as they were posted.')).toBeNull();
+  fireEvent.changeText(screen.getByLabelText('Caption'), '   ');
+  expect(
+    screen.getByText('A post without a workout or photos needs a caption or description.'),
+  ).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  fireEvent.press(screen.getByLabelText('Back to feed'));
+  expect(screen.getByText('Discard your changes?')).toBeTruthy();
+  fireEvent.press(screen.getByRole('button', { name: 'Keep editing' }));
+  expect(screen.getByLabelText('Caption').props.value).toBe('   ');
+  fireEvent.press(screen.getByLabelText('Back to feed'));
+  fireEvent.press(screen.getByRole('button', { name: 'Discard' }));
+  expect(await screen.findByRole('header', { name: 'Rest day' })).toBeTruthy();
+  expect(feedApi.update).not.toHaveBeenCalled();
+});
+
+test('a post deleted while editing is removed from the feed', async () => {
+  jest
+    .mocked(feedApi.posts)
+    .mockResolvedValue({ items: [makePost({ is_mine: true })], next_before_id: null });
+  jest.mocked(feedApi.update).mockRejectedValue(new ApiError(404));
+  renderFeed();
+  fireEvent.press(await screen.findByLabelText('Post options'));
+  fireEvent.press(screen.getByRole('button', { name: 'Edit post' }));
+  fireEvent.changeText(screen.getByLabelText('Description'), 'Changed');
+  fireEvent.press(screen.getByRole('button', { name: 'Save' }));
   expect(await screen.findByText('No posts yet')).toBeTruthy();
 });
 

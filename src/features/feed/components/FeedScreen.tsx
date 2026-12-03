@@ -16,6 +16,7 @@ import { prependPost, removePost, scopedFeedKey, updatePost, workoutOptionsKey }
 import type { Post } from '../schemas';
 import { PostOptions, type WorkoutActions } from './PostOptions';
 import { CommentsScreen } from './CommentsScreen';
+import { EditPostScreen } from './EditPostScreen';
 import { PostCard } from './PostCard';
 import { ShareWorkoutScreen } from './ShareWorkoutScreen';
 import { SharedWorkoutDetail } from './SharedWorkoutDetail';
@@ -25,6 +26,7 @@ type Panel =
   | { kind: 'comments'; post: Post }
   | { kind: 'workout'; post: Post }
   | { kind: 'share'; sessionId?: number | null }
+  | { kind: 'edit'; post: Post }
   | { kind: 'person'; id: number; name: string | null };
 
 type FeedScreenProps = Readonly<{
@@ -80,7 +82,8 @@ export function FeedScreen({
     closePanel();
     return true;
   }, [closePanel]);
-  useHardwareBack(onBack, active && view.kind !== 'feed' && view.kind !== 'share' && !deleting);
+  // The composer and the editor handle back themselves to protect unsaved text.
+  useHardwareBack(onBack, active && !['feed', 'share', 'edit'].includes(view.kind) && !deleting);
 
   async function toggleLike(post: Post) {
     if (liking.has(post.id)) return;
@@ -163,12 +166,32 @@ export function FeedScreen({
           }}
         />
       ) : null}
+      {view.kind === 'edit' ? (
+        <EditPostScreen
+          key={`edit-${view.post.id}`}
+          post={view.post}
+          active={active}
+          onClose={closePanel}
+          onSaved={(post) => {
+            updatePost(cache, accountId, post.id, () => post);
+            closePanel();
+          }}
+          onGone={(post) => {
+            removePost(cache, accountId, post.id);
+            closePanel();
+          }}
+        />
+      ) : null}
       {options ? (
         <PostOptions
           key={options.id}
           post={options}
           workoutActions={workoutActions}
           onClose={() => setOptions(null)}
+          onEdit={(post) => {
+            setOptions(null);
+            setPanel({ kind: 'edit', post });
+          }}
           onDelete={(post) => {
             setOptions(null);
             setDeleting(post);
