@@ -1844,3 +1844,22 @@ test('filters saved exercises via filter popup in both routine and workout picke
   );
   expect(screen.queryByLabelText('Remove saved exercises filter')).toBeNull();
 });
+
+test('selects exercise by tapping its row body and opens details by tapping its image', async () => {
+  render(<TrainingWorkspace accountId={1} onSignOut={jest.fn()} />);
+  fireEvent.press(await screen.findByLabelText('New routine'));
+  fireEvent.press(screen.getByText('Add exercise'));
+
+  const exerciseTitle = await screen.findByText('Bench press');
+  fireEvent.press(exerciseTitle);
+  expect(screen.getByLabelText('Deselect Bench press')).toBeTruthy();
+  expect(screen.getByText('Add exercises (1)')).toBeTruthy();
+
+  fireEvent.press(exerciseTitle);
+  expect(screen.getByLabelText('Select Bench press')).toBeTruthy();
+  expect(screen.queryByText('Add exercises (1)')).toBeNull();
+
+  fireEvent.press(screen.getByLabelText('Details for Bench press'));
+  expect(await screen.findByText('Press with control.')).toBeTruthy();
+  expect(screen.queryByText('Add exercises (1)')).toBeNull();
+});

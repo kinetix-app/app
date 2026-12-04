@@ -318,14 +318,19 @@ function ExercisePickerRow({
     item.bookmarked ? 'training.unsaveExercise' : 'training.saveExercise',
     { name: item.name },
   );
+  let bookmarkBackground = p['surface-300'];
+  if (item.bookmarked) {
+    bookmarkBackground = selected ? p['surface-200'] : p['brand-soft'];
+  }
   return (
     <View
       style={[
         ui.row,
         {
+          alignItems: 'stretch',
           padding: spacing['space-2'],
           borderRadius: radii['radius-lg'],
-          backgroundColor: p['surface-200'],
+          backgroundColor: selected ? p['brand-soft'] : p['surface-200'],
           borderWidth: 1,
           borderColor: selected ? p.brand : p['surface-200'],
         },
@@ -338,90 +343,86 @@ function ExercisePickerRow({
         })}
         disabled={adding}
         onPress={onDetails}
-        style={[ui.row, { flex: 1 }]}
+        style={({ pressed }) => ({
+          width: 96,
+          height: 96,
+          borderRadius: radii['radius-md'],
+          overflow: 'hidden',
+          backgroundColor: p['surface-300'],
+          alignItems: 'center',
+          justifyContent: 'center',
+          opacity: adding || pressed ? 0.75 : 1,
+        })}
       >
-        <View
-          style={{
-            width: 96,
-            height: 96,
-            borderRadius: radii['radius-md'],
-            overflow: 'hidden',
-            backgroundColor: p['surface-300'],
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          {item.image_url ? (
-            <Image
-              source={{ uri: item.image_url }}
-              resizeMode="contain"
-              style={{ width: '100%', height: '100%' }}
-              accessibilityLabel={item.name}
-            />
-          ) : (
-            <Feather name="activity" size={32} color={p['ink-muted']} />
-          )}
-        </View>
-        <View style={{ flex: 1, gap: spacing['space-1'] }}>
-          <Text style={[textStyles.label, { color: p.ink }]}>{item.name}</Text>
-          <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
-            {(
-              item.body_parts?.map((part) => catalogueLabel(part, language)).join(' · ') ||
-              getTranslation(language)('training.gymExercise_3b38a2')
-            ).toLowerCase()}
-          </Text>
-        </View>
+        {item.image_url ? (
+          <Image
+            source={{ uri: item.image_url }}
+            resizeMode="contain"
+            style={{ width: '100%', height: '100%' }}
+            accessibilityLabel={item.name}
+          />
+        ) : (
+          <Feather name="activity" size={32} color={p['ink-muted']} />
+        )}
       </Pressable>
-      <View style={{ gap: spacing['space-2'], alignItems: 'center' }}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={bookmarkLabel}
-          accessibilityState={{
-            selected: item.bookmarked,
-            disabled: bookmarkDisabled,
-            busy: bookmarkPending,
-          }}
-          disabled={bookmarkDisabled}
-          onPress={onToggleBookmark}
-          style={({ pressed }) => ({
-            width: sizes['tap-min'],
-            height: sizes['tap-min'],
-            borderRadius: radii['radius-pill'],
-            backgroundColor: item.bookmarked ? p['brand-soft'] : p['surface-300'],
-            alignItems: 'center',
-            justifyContent: 'center',
-            opacity: bookmarkDisabled || pressed ? 0.55 : 1,
-          })}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${selectionVerb[language]} ${item.name}`}
+        accessibilityState={{ selected, disabled }}
+        disabled={disabled}
+        onPress={onToggle}
+        style={({ pressed }) => ({
+          flex: 1,
+          justifyContent: 'center',
+          gap: spacing['space-1'],
+          paddingVertical: spacing['space-1'],
+          opacity: disabled || pressed ? 0.65 : 1,
+        })}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing['space-1'] }}>
+          <Text
+            style={[textStyles.label, { color: selected ? p['brand-ink'] : p.ink, flexShrink: 1 }]}
+          >
+            {item.name}
+          </Text>
+          {selected ? <Feather name="check" size={16} color={p['brand-ink']} /> : null}
+        </View>
+        <Text
+          style={[textStyles['body-sm'], { color: selected ? p['brand-ink'] : p['ink-muted'] }]}
         >
-          <Ionicons
-            name={item.bookmarked ? 'bookmark' : 'bookmark-outline'}
-            size={22}
-            color={item.bookmarked ? p['brand-ink'] : p['ink-muted']}
-          />
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${selectionVerb[language]} ${item.name}`}
-          accessibilityState={{ selected, disabled }}
-          disabled={disabled}
-          onPress={onToggle}
-          style={{
-            width: sizes['tap-min'],
-            height: sizes['tap-min'],
-            borderRadius: radii['radius-pill'],
-            backgroundColor: selected ? p.brand : p['brand-soft'],
-            alignItems: 'center',
-            justifyContent: 'center',
-            opacity: disabled ? 0.55 : 1,
-          }}
-        >
-          <Feather
-            name={selected ? 'check' : 'plus'}
-            size={24}
-            color={selected ? p['on-brand'] : p['brand-ink']}
-          />
-        </Pressable>
-      </View>
+          {(
+            item.body_parts?.map((part) => catalogueLabel(part, language)).join(' · ') ||
+            getTranslation(language)('training.gymExercise_3b38a2')
+          ).toLowerCase()}
+        </Text>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={bookmarkLabel}
+        accessibilityState={{
+          selected: item.bookmarked,
+          disabled: bookmarkDisabled,
+          busy: bookmarkPending,
+        }}
+        disabled={bookmarkDisabled}
+        onPress={onToggleBookmark}
+        style={({ pressed }) => ({
+          alignSelf: 'flex-start',
+          width: sizes['tap-min'],
+          height: sizes['tap-min'],
+          borderRadius: radii['radius-pill'],
+          backgroundColor: bookmarkBackground,
+          alignItems: 'center',
+          justifyContent: 'center',
+          opacity: bookmarkDisabled || pressed ? 0.55 : 1,
+        })}
+      >
+        <Ionicons
+          name={item.bookmarked ? 'bookmark' : 'bookmark-outline'}
+          size={22}
+          color={item.bookmarked ? p['brand-ink'] : p['ink-muted']}
+        />
+      </Pressable>
     </View>
   );
 }
