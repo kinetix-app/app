@@ -1,6 +1,6 @@
 import { getTranslation } from '@/i18n/catalog';
 import React, { useState } from 'react';
-import { Feather } from '@expo/vector-icons';
+import { Feather, Ionicons } from '@expo/vector-icons';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
 import { useLanguage } from '@/i18n/Language';
@@ -16,6 +16,7 @@ const ACTIVITY_LABELS = {
 export function BodyPartFilter({
   selected,
   activityType,
+  bookmarkedOnly = false,
   options,
   pending,
   error,
@@ -25,16 +26,18 @@ export function BodyPartFilter({
 }: Readonly<{
   selected: string[];
   activityType: ActivityFilter;
+  bookmarkedOnly?: boolean;
   options: string[];
   pending: boolean;
   error: Error | null;
   retry: () => void;
-  onApply: (parts: string[], activity: ActivityFilter) => void;
+  onApply: (parts: string[], activity: ActivityFilter, bookmarkedOnly: boolean) => void;
   onClose: () => void;
 }>) {
   const p = usePalette();
   const language = useLanguage();
   const [activity, setActivity] = useState(activityType);
+  const [savedOnly, setSavedOnly] = useState(bookmarkedOnly);
   const [draft, setDraft] = useState(selected);
   const selectionSummary = draft.length
     ? getTranslation(language)('dynamicMessages.selected_ab1f2e', { value1: draft.length })
@@ -118,6 +121,39 @@ export function BodyPartFilter({
               ))}
             </View>
           </View>
+          <Pressable
+            accessibilityRole="checkbox"
+            accessibilityLabel={getTranslation(language)('training.savedExercisesOnly')}
+            accessibilityState={{ checked: savedOnly }}
+            aria-checked={savedOnly}
+            onPress={() => setSavedOnly((previous) => !previous)}
+            style={({ pressed }) => [
+              ui.row,
+              {
+                minHeight: sizes['control-height'],
+                padding: spacing['space-3'],
+                borderRadius: radii['radius-md'],
+                backgroundColor: savedOnly ? p['brand-soft'] : p['surface-300'],
+                borderWidth: 1,
+                borderColor: savedOnly ? p.brand : 'transparent',
+                opacity: pressed ? 0.55 : 1,
+              },
+            ]}
+          >
+            <Ionicons
+              name={savedOnly ? 'bookmark' : 'bookmark-outline'}
+              size={20}
+              color={savedOnly ? p['brand-ink'] : p['ink-muted']}
+            />
+            <Text style={[textStyles.body, { color: savedOnly ? p['brand-ink'] : p.ink, flex: 1 }]}>
+              {getTranslation(language)('training.savedExercisesOnly')}
+            </Text>
+            <Feather
+              name={savedOnly ? 'check-square' : 'square'}
+              size={24}
+              color={savedOnly ? p['brand-ink'] : p['ink-muted']}
+            />
+          </Pressable>
           {activity !== 'cardio' ? (
             <>
               <Text style={[textStyles.label, { color: p.ink }]}>
@@ -225,6 +261,7 @@ export function BodyPartFilter({
                   onApply(
                     activity === 'cardio' ? [] : [...draft].sort((a, b) => a.localeCompare(b)),
                     activity,
+                    savedOnly,
                   )
                 }
               />
