@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import {
   appendImageToFormData,
@@ -11,9 +12,31 @@ import {
   pickSingleImage,
 } from './imagePicker';
 
+const mockFileBytes = jest.fn();
+
+jest.mock('expo-file-system', () => ({
+  File: jest.fn().mockImplementation((uri: string) => ({
+    uri,
+    bytes: mockFileBytes,
+  })),
+}));
+
 jest.mock('expo-image-picker', () => ({
   requestMediaLibraryPermissionsAsync: jest.fn(),
   launchImageLibraryAsync: jest.fn(),
+}));
+
+const mockSaveAsync = jest.fn();
+const mockRenderRelease = jest.fn();
+const mockRenderAsync = jest.fn();
+const mockResize = jest.fn();
+const mockContextRelease = jest.fn();
+
+jest.mock('expo-image-manipulator', () => ({
+  SaveFormat: { JPEG: 'jpeg', PNG: 'png', WEBP: 'webp' },
+  ImageManipulator: {
+    manipulate: jest.fn(),
+  },
 }));
 
 const nativePlatform = Platform.OS;
@@ -38,6 +61,22 @@ beforeEach(() => {
     canceled: false,
     assets: [baseAsset],
   });
+  mockSaveAsync.mockResolvedValue({
+    uri: 'file:///resized.jpg',
+    width: 1024,
+    height: 768,
+  });
+  mockRenderAsync.mockResolvedValue({
+    saveAsync: mockSaveAsync,
+    release: mockRenderRelease,
+  });
+  mockResize.mockReturnValue({
+    renderAsync: mockRenderAsync,
+  });
+  jest.mocked(ImageManipulator.manipulate).mockReturnValue({
+    resize: mockResize,
+    release: mockContextRelease,
+  } as unknown as ReturnType<typeof ImageManipulator.manipulate>);
 });
 
 afterEach(() => {
@@ -176,6 +215,92 @@ describe('pickSingleImage', () => {
     Platform.OS = 'web';
     await expect(pickSingleImage()).resolves.toEqual({ kind: 'selected', asset: baseAsset });
     expect(ImagePicker.requestMediaLibraryPermissionsAsync).not.toHaveBeenCalled();
+    expect(ImageManipulator.manipulate).not.toHaveBeenCalled();
+  });
+
+  test('resizes high-resolution native HEIC images before upload', async () => {
+    Platform.OS = 'ios';
+    const highResHeic: ImagePicker.ImagePickerAsset = {
+      uri: 'file:///IMG_0001.HEIC',
+      fileName: 'IMG_0001.HEIC',
+      width: 8064,
+      height: 6048,
+      mimeType: 'image/heic',
+      fileSize: 6 * 1024 * 1024,
+    };
+    jest.mocked(ImagePicker.launchImageLibraryAsync).mockResolvedValueOnce({
+      canceled: false,
+      assets: [highResHeic],
+    });
+
+    await expect(pickSingleImage({ quality: 0.9 })).resolves.toEqual({
+      kind: 'selected',
+      asset: {
+        ...highResHeic,
+        uri: 'file:///resized.jpg',
+        width: 1024,
+        height: 768,
+        mimeType: 'image/jpeg',
+        fileName: 'IMG_0001.jpg',
+        fileSize: undefined,
+      },
+    });
+    expect(ImageManipulator.manipulate).toHaveBeenCalledWith('file:///IMG_0001.HEIC', {
+      maxWidth: 1024,
+      maxHeight: 1024,
+    });
+    expect(mockResize).toHaveBeenCalledWith({ width: 1024 });
+    expect(mockSaveAsync).toHaveBeenCalledWith({ compress: 0.9, format: SaveFormat.JPEG });
+    expect(mockRenderRelease).toHaveBeenCalledTimes(1);
+    expect(mockContextRelease).toHaveBeenCalledTimes(1);
+  });
+
+  test('falls back to original asset if native resize fails', async () => {
+    Platform.OS = 'ios';
+    const portraitPhoto: ImagePicker.ImagePickerAsset = {
+      uri: 'file:///portrait.avif',
+      fileName: 'portrait.avif',
+      width: 1500,
+      height: 2500,
+      mimeType: 'image/avif',
+      fileSize: 1024 * 1024,
+    };
+    mockRenderAsync.mockRejectedValueOnce(new Error('unsupported native decode'));
+    jest.mocked(ImagePicker.launchImageLibraryAsync).mockResolvedValueOnce({
+      canceled: false,
+      assets: [portraitPhoto],
+    });
+
+    await expect(pickSingleImage()).resolves.toEqual({
+      kind: 'selected',
+      asset: portraitPhoto,
+    });
+    expect(mockResize).toHaveBeenCalledWith({ height: 1024 });
+    expect(mockContextRelease).toHaveBeenCalledTimes(1);
+  });
+
+  test('falls back to original asset if ImageManipulator.manipulate throws synchronously', async () => {
+    Platform.OS = 'ios';
+    const largePhoto: ImagePicker.ImagePickerAsset = {
+      uri: 'file:///photo.heic',
+      fileName: 'photo.heic',
+      width: 4000,
+      height: 3000,
+      mimeType: 'image/heic',
+      fileSize: 1024 * 1024,
+    };
+    jest.mocked(ImageManipulator.manipulate).mockImplementation(() => {
+      throw new Error('native manipulator unavailable');
+    });
+    jest.mocked(ImagePicker.launchImageLibraryAsync).mockResolvedValueOnce({
+      canceled: false,
+      assets: [largePhoto],
+    });
+
+    await expect(pickSingleImage()).resolves.toEqual({
+      kind: 'selected',
+      asset: largePhoto,
+    });
   });
 });
 
@@ -264,6 +389,40 @@ describe('filterPickedImages and pickMultipleImages', () => {
       kind: 'error',
       reason: 'picker_failed',
     });
+
+    const largeNativeHeic: ImagePicker.ImagePickerAsset = {
+      uri: 'file:///post.heic',
+      fileName: 'post.heic',
+      width: 5712,
+      height: 4284,
+      mimeType: 'image/heic',
+      fileSize: 4 * 1024 * 1024,
+    };
+    mockSaveAsync.mockResolvedValueOnce({
+      uri: 'file:///post-resized.jpg',
+      width: 1440,
+      height: 1080,
+    });
+    jest.mocked(ImagePicker.launchImageLibraryAsync).mockResolvedValueOnce({
+      canceled: false,
+      assets: [largeNativeHeic],
+    });
+    await expect(pickMultipleImages({ selectionLimit: 3 })).resolves.toEqual({
+      kind: 'selected',
+      accepted: [
+        {
+          uri: 'file:///post-resized.jpg',
+          name: 'post.jpg',
+          type: 'image/jpeg',
+          file: undefined,
+        },
+      ],
+      rejected: 0,
+    });
+    expect(ImageManipulator.manipulate).toHaveBeenCalledWith('file:///post.heic', {
+      maxWidth: 1440,
+      maxHeight: 1440,
+    });
   });
 });
 
@@ -291,6 +450,7 @@ describe('FormData helpers and result mapping', () => {
       uri: 'file:///img.heic',
       name: 'cover.jpg',
       type: 'image/heic',
+      bytes: expect.any(Function),
     });
   });
 

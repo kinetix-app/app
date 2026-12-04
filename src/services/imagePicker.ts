@@ -1,6 +1,16 @@
 import { Platform } from 'react-native';
+import { File as ExpoFile } from 'expo-file-system';
+import {
+  ImageManipulator,
+  SaveFormat,
+  type ImageManipulatorContext,
+  type ImageRef,
+} from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { getMaxImageUploadBytes } from '@/config/environment';
+
+export const DEFAULT_SINGLE_IMAGE_MAX_SIDE = 1024;
+export const DEFAULT_MULTIPLE_IMAGE_MAX_SIDE = 1440;
 
 export type ImagePickerErrorReason =
   'permission_denied' | 'too_large' | 'unsupported_type' | 'picker_failed';
@@ -10,6 +20,7 @@ export type PickSingleImageOptions = Readonly<{
   aspect?: [number, number];
   quality?: number;
   maxBytes?: number;
+  maxSide?: number;
 }>;
 
 export type SingleImagePickResult =
@@ -28,6 +39,7 @@ export type PickMultipleImagesOptions = Readonly<{
   selectionLimit: number;
   quality?: number;
   maxBytes?: number;
+  maxSide?: number;
 }>;
 
 export type MultipleImagePickResult =
@@ -95,6 +107,56 @@ export function mapSingleImageResult(
   return { asset: result.asset };
 }
 
+function replaceExtensionWithJpg(fileName: string | null | undefined): string | undefined {
+  if (!fileName) return undefined;
+  const dot = fileName.lastIndexOf('.');
+  return dot > 0 ? `${fileName.slice(0, dot)}.jpg` : `${fileName}.jpg`;
+}
+
+async function resizeNativeAssetIfNeeded(
+  asset: ImagePicker.ImagePickerAsset,
+  maxSide: number,
+  quality: number,
+): Promise<ImagePicker.ImagePickerAsset> {
+  if (Platform.OS === 'web') return asset;
+  const width = asset.width ?? 0;
+  const height = asset.height ?? 0;
+  if (Math.max(width, height) <= maxSide) return asset;
+
+  let context: ImageManipulatorContext | undefined;
+  let rendered: ImageRef | undefined;
+  try {
+    try {
+      context = ImageManipulator.manipulate(asset.uri, {
+        maxWidth: maxSide,
+        maxHeight: maxSide,
+      });
+    } catch {
+      context = ImageManipulator.manipulate(asset.uri);
+    }
+    const resize = width >= height ? { width: maxSide } : { height: maxSide };
+    rendered = await context.resize(resize).renderAsync();
+    const saved = await rendered.saveAsync({
+      compress: quality,
+      format: SaveFormat.JPEG,
+    });
+    return {
+      ...asset,
+      uri: saved.uri,
+      width: saved.width,
+      height: saved.height,
+      mimeType: 'image/jpeg',
+      fileName: replaceExtensionWithJpg(asset.fileName),
+      fileSize: undefined,
+    };
+  } catch {
+    return asset;
+  } finally {
+    rendered?.release?.();
+    context?.release?.();
+  }
+}
+
 export async function pickSingleImage(
   options: PickSingleImageOptions = {},
 ): Promise<SingleImagePickResult> {
@@ -103,6 +165,7 @@ export async function pickSingleImage(
     aspect,
     quality = 0.9,
     maxBytes = getMaxImageUploadBytes(),
+    maxSide = DEFAULT_SINGLE_IMAGE_MAX_SIDE,
   } = options;
   try {
     if (Platform.OS !== 'web') {
@@ -120,9 +183,10 @@ export async function pickSingleImage(
     if (result.canceled) return { kind: 'canceled' };
     const asset = result.assets?.[0];
     if (!asset) return { kind: 'canceled' };
-    if (getAssetSize(asset) > maxBytes) return { kind: 'error', reason: 'too_large' };
     if (!isSupportedImageAsset(asset)) return { kind: 'error', reason: 'unsupported_type' };
-    return { kind: 'selected', asset };
+    const prepared = await resizeNativeAssetIfNeeded(asset, maxSide, quality);
+    if (getAssetSize(prepared) > maxBytes) return { kind: 'error', reason: 'too_large' };
+    return { kind: 'selected', asset: prepared };
   } catch {
     return { kind: 'error', reason: 'picker_failed' };
   }
@@ -152,7 +216,12 @@ export function filterPickedImages(
 export async function pickMultipleImages(
   options: PickMultipleImagesOptions,
 ): Promise<MultipleImagePickResult> {
-  const { selectionLimit, quality = 0.85, maxBytes = getMaxImageUploadBytes() } = options;
+  const {
+    selectionLimit,
+    quality = 0.85,
+    maxBytes = getMaxImageUploadBytes(),
+    maxSide = DEFAULT_MULTIPLE_IMAGE_MAX_SIDE,
+  } = options;
   if (selectionLimit <= 0) return { kind: 'canceled' };
   try {
     if (Platform.OS !== 'web') {
@@ -166,14 +235,29 @@ export async function pickMultipleImages(
       quality,
     });
     if (result.canceled) return { kind: 'canceled' };
-    const { accepted, rejected } = filterPickedImages(
-      (result.assets ?? []).slice(0, selectionLimit),
-      maxBytes,
-    );
+    const selected = (result.assets ?? []).slice(0, selectionLimit);
+    const prepared: ImagePicker.ImagePickerAsset[] = [];
+    for (const asset of selected) {
+      prepared.push(
+        isSupportedImageAsset(asset)
+          ? await resizeNativeAssetIfNeeded(asset, maxSide, quality)
+          : asset,
+      );
+    }
+    const { accepted, rejected } = filterPickedImages(prepared, maxBytes);
     return { kind: 'selected', accepted, rejected };
   } catch {
     return { kind: 'error', reason: 'picker_failed' };
   }
+}
+
+export function createNativeFormDataFile(uri: string, name: string, type: string) {
+  return {
+    uri,
+    name,
+    type,
+    bytes: () => new ExpoFile(uri).bytes(),
+  };
 }
 
 export function appendImageToFormData(
@@ -186,11 +270,10 @@ export function appendImageToFormData(
   if (Platform.OS === 'web' && asset.file) {
     form.append(fieldName, asset.file, name);
   } else {
-    form.append(fieldName, {
-      uri: asset.uri,
-      name,
-      type: inferImageMimeType(asset),
-    } as unknown as Blob);
+    form.append(
+      fieldName,
+      createNativeFormDataFile(asset.uri, name, inferImageMimeType(asset)) as unknown as Blob,
+    );
   }
   return form;
 }
