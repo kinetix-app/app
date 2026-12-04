@@ -1,4 +1,5 @@
 import { apiClient } from '@/services/apiClient';
+import { createNativeFormDataFile } from '@/services/imagePicker';
 import {
   commentInputSchema,
   commentPageSchema,
@@ -48,11 +49,10 @@ export function buildPostForm(input: PostInput) {
   for (const photo of input.photos) {
     if (photo.file) form.append('files', photo.file, photo.name);
     else
-      form.append('files', {
-        uri: photo.uri,
-        name: photo.name,
-        type: photo.type,
-      } as unknown as Blob);
+      form.append(
+        'files',
+        createNativeFormDataFile(photo.uri, photo.name, photo.type) as unknown as Blob,
+      );
   }
   return form;
 }

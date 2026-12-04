@@ -15,8 +15,6 @@ export const FEED_DESCRIPTION_LIMIT = 150;
 export const DETAIL_DESCRIPTION_LIMIT = 200;
 export const MAX_COMMENT_TEXT = 1000;
 export const MAX_POST_IMAGES = 5;
-export const MAX_POST_IMAGE_BYTES = 5 * 1024 * 1024;
-export const POST_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 /** Only the authenticated media route is ever requested; never an arbitrary server URL. */
 export const mediaPathSchema = z.string().regex(/^\/api\/v1\/posts\/\d+\/media\/\d+$/);

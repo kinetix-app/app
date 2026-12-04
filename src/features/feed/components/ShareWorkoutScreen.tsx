@@ -2,19 +2,11 @@ import { getTranslation } from '@/i18n/catalog';
 import { useLanguage } from '@/i18n/Language';
 import { Feather } from '@expo/vector-icons';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
-import * as ImagePicker from 'expo-image-picker';
+import type * as ImagePicker from 'expo-image-picker';
 import React, { useRef, useState } from 'react';
-import {
-  Image,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { getMaxImageUploadMb } from '@/config/environment';
 import { useHardwareBack } from '@/hooks/useHardwareBack';
 import { AnchoredPicker } from '@/components/AnchoredPicker';
 import { TextField } from '@/components/TextField';
@@ -23,15 +15,14 @@ import type { ComposeLeagueResult } from '@/features/leagues/schemas';
 import { Button, IconButton, Loading, ui } from '@/features/training/components/ui';
 import { SessionWorkoutDetailModal } from '@/features/training/components/SessionWorkoutDetail';
 import { ApiError } from '@/services/apiClient';
+import { filterPickedImages, pickMultipleImages } from '@/services/imagePicker';
 import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
 import { feedApi, type PostInput, type PostPhoto } from '../api';
 import { leagueResultOptionsKey, workoutOptionsKey } from '../cache';
 import {
   MAX_POST_CAPTION,
   MAX_POST_DESCRIPTION,
-  MAX_POST_IMAGE_BYTES,
   MAX_POST_IMAGES,
-  POST_IMAGE_TYPES,
   type LeaguePostType,
   type LeagueResultSummary,
   type Post,
@@ -147,26 +138,26 @@ export function ShareWorkoutScreen({
     setPhotoError('');
     const room = MAX_POST_IMAGES - photos.length;
     if (room <= 0) return;
-    try {
-      if (Platform.OS !== 'web') {
-        const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-        if (!permission.granted) {
-          setPhotoError(t('socialAdditional.photoAccessIsNeededAllowAccess_ad01e6'));
-          return;
-        }
-      }
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
-        allowsMultipleSelection: true,
-        selectionLimit: room,
-        quality: 0.85,
-      });
-      if (result.canceled) return;
-      const { accepted, rejected } = acceptPhotos(result.assets.slice(0, room));
-      setPhotos((current) => [...current, ...accepted].slice(0, MAX_POST_IMAGES));
-      if (rejected) setPhotoError(t('socialAdditional.rejectedPhotos', { count: rejected }));
-    } catch {
-      setPhotoError(t('socialAdditional.couldNotOpenYourPhotosTry_1be001'));
+    const result = await pickMultipleImages({ selectionLimit: room, quality: 0.85 });
+    if (result.kind === 'canceled') return;
+    if (result.kind === 'error') {
+      setPhotoError(
+        t(
+          result.reason === 'permission_denied'
+            ? 'socialAdditional.photoAccessIsNeededAllowAccess_ad01e6'
+            : 'socialAdditional.couldNotOpenYourPhotosTry_1be001',
+        ),
+      );
+      return;
+    }
+    setPhotos((current) => [...current, ...result.accepted].slice(0, MAX_POST_IMAGES));
+    if (result.rejected) {
+      setPhotoError(
+        t('socialAdditional.rejectedPhotos', {
+          count: result.rejected,
+          maxMb: getMaxImageUploadMb(),
+        }),
+      );
     }
   }
 
@@ -375,25 +366,12 @@ export function ShareWorkoutScreen({
 
 type PickedAsset = ImagePicker.ImagePickerAsset;
 
-/** Keeps JPEG, PNG and WebP photos up to the size limit and counts the rest. */
-export function acceptPhotos(assets: readonly PickedAsset[]) {
-  const accepted: PostPhoto[] = [];
-  let rejected = 0;
-  for (const asset of assets) {
-    const type = asset.mimeType ?? asset.file?.type ?? 'image/jpeg';
-    const size = asset.fileSize ?? asset.file?.size ?? 0;
-    if (size > MAX_POST_IMAGE_BYTES || !POST_IMAGE_TYPES.includes(type)) {
-      rejected += 1;
-      continue;
-    }
-    accepted.push({
-      uri: asset.uri,
-      name: asset.fileName ?? `photo-${Date.now()}-${accepted.length + 1}.jpg`,
-      type,
-      file: Platform.OS === 'web' ? asset.file : undefined,
-    });
-  }
-  return { accepted, rejected };
+/** Keeps supported images up to the configured size limit and counts the rest. */
+export function acceptPhotos(assets: readonly PickedAsset[]): {
+  accepted: PostPhoto[];
+  rejected: number;
+} {
+  return filterPickedImages(assets);
 }
 
 function WorkoutPicker({
@@ -524,7 +502,9 @@ function PostPhotos({
           accessibilityLiveRegion="polite"
           style={[textStyles['body-sm'], { color: p['ink-muted'] }]}
         >
-          {getTranslation(language)('socialAdditional.useJpegPngOrWebpUp_41952e')}
+          {getTranslation(language)('socialAdditional.photoRequirementsNote', {
+            maxMb: getMaxImageUploadMb(),
+          })}
         </Text>
       ) : null}
       <View style={styles.photos}>
@@ -810,8 +790,7 @@ function audienceIcon(visibility: PostVisibility) {
 }
 
 const SHARE_STATUS_KEYS: Record<number, Parameters<ReturnType<typeof getTranslation>>[0]> = {
-  413: 'socialAdditional.photosAreTooLargeUseUp_10a1cb',
-  415: 'socialAdditional.useJpegPngOrWebpPhotos_92cbfa',
+  415: 'socialAdditional.useSupportedImagePhotos',
   422: 'socialAdditional.addACaptionDescriptionPhotoOr_4f9c6c',
   503: 'socialAdditional.photoUploadIsUnavailableRightNow_285c89',
   401: 'socialAdditional.yourAccountCannotShareRightNow_6b9e4c',
@@ -831,6 +810,12 @@ export function shareErrorMessage(
           ? 'leaguePosts.alreadySharedError'
           : 'socialAdditional.youAlreadySharedThisWorkoutChoose_f81769',
       );
+    }
+    if (error.status === 413) {
+      return t('socialAdditional.photosAreTooLarge', {
+        maxCount: MAX_POST_IMAGES,
+        maxMb: getMaxImageUploadMb(),
+      });
     }
     const key = SHARE_STATUS_KEYS[error.status];
     if (key) return t(key);
