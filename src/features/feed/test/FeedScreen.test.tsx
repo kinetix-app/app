@@ -817,18 +817,16 @@ test('photos can be picked, filtered by type and size, removed and shared', asyn
     canceled: false,
     assets: [
       { uri: 'file:///a.jpg', fileName: 'a.jpg', mimeType: 'image/jpeg', fileSize: 1000 },
-      { uri: 'file:///b.gif', fileName: 'b.gif', mimeType: 'image/gif', fileSize: 1000 },
+      { uri: 'file:///b.svg', fileName: 'b.svg', mimeType: 'image/svg+xml', fileSize: 1000 },
       { uri: 'file:///c.png', mimeType: 'image/png', fileSize: 6 * 1024 * 1024 },
-      { uri: 'file:///d.png', mimeType: 'image/png', fileSize: 2000 },
+      { uri: 'file:///d.heic', fileName: 'd.heic', mimeType: 'image/heic', fileSize: 2000 },
     ],
   } as never);
   jest.mocked(feedApi.create).mockResolvedValue(makePost({ id: 12, is_mine: true }));
   renderFeed();
   fireEvent.press(await screen.findByRole('button', { name: 'New post' }));
   fireEvent.press(await screen.findByRole('button', { name: 'Add photos' }));
-  expect(
-    await screen.findByText('2 photos skipped. Use JPEG, PNG or WebP up to 5 MB each.'),
-  ).toBeTruthy();
+  expect(await screen.findByText('2 photos skipped. Choose images up to 5 MB each.')).toBeTruthy();
   expect(screen.getByText('Photos · 2/5')).toBeTruthy();
   fireEvent.press(screen.getByRole('button', { name: 'Remove photo 2' }));
   expect(screen.getByText('Photos · 1/5')).toBeTruthy();
@@ -848,6 +846,7 @@ test('photo requirements are available on demand', async () => {
   fireEvent.press(info);
   expect(info.props.accessibilityState.expanded).toBe(true);
   expect(screen.getByText(/Location and other photo details/)).toBeTruthy();
+  expect(screen.queryByText(/JPEG, PNG or WebP/i)).toBeNull();
   fireEvent.press(info);
   expect(screen.queryByText(/Location and other photo details/)).toBeNull();
 });

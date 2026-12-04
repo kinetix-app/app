@@ -33,7 +33,7 @@ async function createRequestHeaders<T>(
   mode: ResponseMode,
 ) {
   const headers = new Headers(options.headers);
-  headers.set('Accept', mode === 'blob' ? 'image/jpeg' : 'application/json');
+  headers.set('Accept', mode === 'blob' ? 'image/webp, image/jpeg, image/*' : 'application/json');
   const authorization = await auth.getAuthorizationHeader();
   if (authorization) headers.set('Authorization', authorization);
   else headers.delete('Authorization');
