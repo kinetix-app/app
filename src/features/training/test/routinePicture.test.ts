@@ -86,6 +86,7 @@ test('picker failure is recoverable and a later native selection can be uploaded
     uri: asset.uri,
     name: 'routine.jpg',
     type: 'image/jpeg',
+    bytes: expect.any(Function),
   });
   append.mockRestore();
 });

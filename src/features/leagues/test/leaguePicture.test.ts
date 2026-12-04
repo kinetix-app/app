@@ -73,6 +73,7 @@ test('stages the chosen photo with the configuration in one multipart request', 
     uri: asset.uri,
     name: 'league.jpg',
     type: 'image/png',
+    bytes: expect.any(Function),
   });
   expect(append).toHaveBeenNthCalledWith(2, 'data', '{"name":"Early birds"}');
 });
