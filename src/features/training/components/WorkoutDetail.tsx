@@ -1,10 +1,11 @@
 import { getTranslation } from '@/i18n/catalog';
-import React from 'react';
+import { Feather } from '@expo/vector-icons';
+import React, { useState } from 'react';
 import { useLanguage } from '@/i18n/Language';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError } from '@/services/apiClient';
-import { spacing, textStyles, usePalette } from '@/theme/tokens';
+import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
 import { formatElapsedDuration, formatWorkoutVolume } from '../workoutFormat';
 import { Button, Failure, IconButton, Loading, ui } from './ui';
 import { WorkoutExerciseResults, type WorkoutExercise } from './WorkoutExerciseResults';
@@ -29,6 +30,8 @@ type WorkoutDetailProps = Readonly<{
   backLabel: string;
   showShare?: boolean;
   onShare?: () => void;
+  onEdit?: () => void;
+  closedRoundNotice?: boolean;
 }>;
 
 export function WorkoutDetail({
@@ -40,10 +43,13 @@ export function WorkoutDetail({
   backLabel,
   showShare = false,
   onShare,
+  onEdit,
+  closedRoundNotice = false,
 }: WorkoutDetailProps) {
   const p = usePalette();
   const language = useLanguage();
-  const unavailable = error instanceof ApiError && error.status === 404;
+  const canEdit = Boolean(workout && onEdit);
+  const canShare = Boolean(workout && showShare && onShare);
 
   return (
     <SafeAreaView style={[ui.screen, { backgroundColor: p['surface-100'] }]}>
@@ -53,6 +59,18 @@ export function WorkoutDetail({
           <Text accessibilityRole="header" style={[ui.heading, styles.fill, { color: p.ink }]}>
             {getTranslation(language)('training.workoutDetail_716d83')}
           </Text>
+          {canEdit ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={getTranslation(language)('training.editWorkout')}
+              onPress={onEdit}
+              style={({ pressed }) => [styles.editAction, { opacity: pressed ? 0.6 : 1 }]}
+            >
+              <Text style={[textStyles.label, { color: p['brand-ink'] }]}>
+                {getTranslation(language)('training.edit')}
+              </Text>
+            </Pressable>
+          ) : null}
         </View>
       </View>
       <FlatList
@@ -61,37 +79,24 @@ export function WorkoutDetail({
         contentContainerStyle={styles.list}
         ItemSeparatorComponent={ExerciseSeparator}
         ListHeaderComponent={
-          (workout ? (
+          workout ? (
             <View style={styles.summarySection}>
               <WorkoutSummary workout={workout} author={author} />
+              {closedRoundNotice && canEdit ? <ClosedRoundTooltipBanner /> : null}
               <Text accessibilityRole="header" style={[ui.heading, { color: p.ink }]}>
                 {getTranslation(language)('training.exerciseResults_5824c0')}
               </Text>
             </View>
-          ) : null) ?? undefined
+          ) : undefined
         }
         ListEmptyComponent={
-          workout ? (
-            <Text style={[textStyles.body, { color: p['ink-muted'] }]}>
-              {getTranslation(language)('training.noExercisesWereRecorded_539dc3')}
-            </Text>
-          ) : (
-            <View style={ui.gap}>
-              {!error ? <Loading /> : null}
-              {unavailable ? (
-                <Text accessibilityRole="alert" style={[textStyles.body, { color: p.danger }]}>
-                  {getTranslation(language)('training.thisWorkoutIsNoLongerAvailable_ac92e6')}
-                </Text>
-              ) : null}
-              {error && !unavailable ? <Failure error={error} retry={onRetry} /> : null}
-            </View>
-          )
+          <WorkoutDetailEmpty hasWorkout={Boolean(workout)} error={error} onRetry={onRetry} />
         }
         renderItem={({ item, index }) => (
           <WorkoutExerciseResults position={index} exercise={item} />
         )}
       />
-      {workout && showShare && onShare ? (
+      {canShare ? (
         <View
           style={[styles.footer, { backgroundColor: p['surface-100'], borderTopColor: p.line }]}
         >
@@ -99,12 +104,40 @@ export function WorkoutDetail({
             <Button
               title={getTranslation(language)('training.shareToFeed_97c2f4')}
               icon="share"
-              onPress={onShare}
+              onPress={onShare!}
             />
           </View>
         </View>
       ) : null}
     </SafeAreaView>
+  );
+}
+
+function WorkoutDetailEmpty({
+  hasWorkout,
+  error,
+  onRetry,
+}: Readonly<{ hasWorkout: boolean; error: Error | null; onRetry: () => void }>) {
+  const p = usePalette();
+  const language = useLanguage();
+  if (hasWorkout) {
+    return (
+      <Text style={[textStyles.body, { color: p['ink-muted'] }]}>
+        {getTranslation(language)('training.noExercisesWereRecorded_539dc3')}
+      </Text>
+    );
+  }
+  const unavailable = error instanceof ApiError && error.status === 404;
+  return (
+    <View style={ui.gap}>
+      {!error ? <Loading /> : null}
+      {unavailable ? (
+        <Text accessibilityRole="alert" style={[textStyles.body, { color: p.danger }]}>
+          {getTranslation(language)('training.thisWorkoutIsNoLongerAvailable_ac92e6')}
+        </Text>
+      ) : null}
+      {error && !unavailable ? <Failure error={error} retry={onRetry} /> : null}
+    </View>
   );
 }
 
@@ -218,6 +251,47 @@ function MetricRow({
   );
 }
 
+export function ClosedRoundTooltipBanner() {
+  const p = usePalette();
+  const language = useLanguage();
+  const t = getTranslation(language);
+  const [open, setOpen] = useState(false);
+
+  return (
+    <View
+      testID="closed-league-round-notice"
+      style={[
+        styles.noticeCard,
+        { backgroundColor: p['surface-200'], borderColor: p['line-strong'] },
+      ]}
+    >
+      <View style={[ui.row, styles.noticeHeader]}>
+        <Feather name="info" size={16} color={p.info} accessible={false} />
+        <Text style={[textStyles['body-sm'], styles.fill, { color: p.ink }]}>
+          {t('training.closedLeagueRoundNotice')}
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('training.closedLeagueRoundInfo')}
+          accessibilityState={{ expanded: open }}
+          onPress={() => setOpen((current) => !current)}
+          style={styles.infoButton}
+        >
+          <Feather name={open ? 'chevron-up' : 'help-circle'} size={18} color={p['ink-muted']} />
+        </Pressable>
+      </View>
+      {open ? (
+        <Text
+          testID="closed-league-round-tooltip"
+          style={[textStyles['body-sm'], { color: p['ink-muted'] }]}
+        >
+          {t('training.closedLeagueRoundTooltip')}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
 function ExerciseSeparator() {
   return <View style={styles.separator} />;
 }
@@ -229,6 +303,13 @@ const styles = StyleSheet.create({
   headerContent: {
     paddingHorizontal: spacing['space-4'],
     paddingVertical: spacing['space-3'],
+  },
+  editAction: {
+    minHeight: sizes['tap-min'],
+    minWidth: sizes['tap-min'],
+    paddingHorizontal: spacing['space-2'],
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   list: {
     width: '100%',
@@ -258,5 +339,18 @@ const styles = StyleSheet.create({
   footerContent: {
     paddingHorizontal: spacing['space-4'],
     paddingVertical: spacing['space-3'],
+  },
+  noticeCard: {
+    padding: spacing['space-3'],
+    borderRadius: radii['radius-md'],
+    borderWidth: 1,
+    gap: spacing['space-2'],
+  },
+  noticeHeader: { gap: spacing['space-2'] },
+  infoButton: {
+    minWidth: sizes['tap-min'],
+    minHeight: sizes['tap-min'],
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

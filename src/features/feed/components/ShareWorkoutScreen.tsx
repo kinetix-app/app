@@ -358,6 +358,7 @@ export function ShareWorkoutScreen({
           backLabel={t('socialAdditional.backToNewPost_36b7ab')}
           onBack={() => setDetailSessionId(null)}
           showShare={false}
+          editable={false}
         />
       ) : null}
     </SafeAreaView>

@@ -2,11 +2,13 @@ import { apiClient } from '@/services/apiClient';
 import { trainingApi } from '../api';
 import { exampleExercise, exampleRoutine } from './fixtures';
 import {
-  routineInputSchema,
-  routineSchema,
+  completedSessionSchema,
   exerciseBookmarkSchema,
   exercisePageSchema,
   exerciseSchema,
+  routineInputSchema,
+  routineSchema,
+  sessionUpdateSchema,
 } from '../schemas';
 
 jest.mock('@/config/environment', () => ({
@@ -192,4 +194,39 @@ test('encodes bookmarked exercise filter and toggles bookmarks with confirmed co
   get.mockRestore();
   put.mockRestore();
   del.mockRestore();
+});
+
+test('updates completed sessions through PATCH and enforces at least one recorded set', async () => {
+  const completed = {
+    id: 42,
+    client_session_id: null,
+    routine_id: null,
+    title: 'Upper Body',
+    activity_type: 'gym',
+    state: 'completed' as const,
+    started_at: '2026-11-18T10:00:00Z',
+    ended_at: '2026-11-18T11:00:00Z',
+    total_reps: 8,
+    total_volume_kg: '640.00',
+    has_closed_league_round: true,
+    exercises: [],
+  };
+  const patch = jest.spyOn(apiClient, 'patch').mockResolvedValue(completed);
+  const input = {
+    title: ' Upper Body ',
+    exercises: [{ exercise_id: 1, sets: [{ reps: 8, weight_kg: '80.00' }] }],
+  };
+  const result = await trainingApi.updateSession(42, input, 'kg');
+  expect(patch).toHaveBeenCalledWith(
+    '/api/v1/sessions/42?weight_unit=kg',
+    { title: 'Upper Body', exercises: input.exercises },
+    { schema: completedSessionSchema },
+  );
+  expect(result.has_closed_league_round).toBe(true);
+  expect(
+    sessionUpdateSchema.safeParse({ title: 'Empty', exercises: [{ exercise_id: 1, sets: [] }] })
+      .success,
+  ).toBe(false);
+  expect(sessionUpdateSchema.safeParse({ title: 'Empty', exercises: [] }).success).toBe(false);
+  patch.mockRestore();
 });
