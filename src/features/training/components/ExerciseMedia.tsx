@@ -3,21 +3,36 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '@/i18n/Language';
 import { useEvent } from 'expo';
 import { useVideoPlayer, VideoView, type VideoPlayer } from 'expo-video';
-import { Image, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { radii, spacing, textStyles, usePalette } from '@/theme/tokens';
+import { ExerciseImage } from './ExerciseImage';
 import { IconButton, Loading } from './ui';
 
 const mediaStyle = { height: 240, width: '100%' as const, borderRadius: 20 };
 
-type Props = Readonly<{ name: string; videoUrl: string | null; imageUrl: string | null }>;
+type Props = Readonly<{
+  name: string;
+  videoUrl: string | null;
+  imageUrl: string | null;
+  accountId?: number;
+}>;
 
-export function ExerciseMedia({ name, videoUrl, imageUrl }: Props) {
+export function ExerciseMedia({ name, videoUrl, imageUrl, accountId }: Props) {
   if (videoUrl)
-    return <ExerciseVideo key={videoUrl} name={name} url={videoUrl} imageUrl={imageUrl} />;
+    return (
+      <ExerciseVideo
+        key={videoUrl}
+        name={name}
+        url={videoUrl}
+        imageUrl={imageUrl}
+        accountId={accountId}
+      />
+    );
   if (imageUrl)
     return (
-      <Image
-        source={{ uri: imageUrl }}
+      <ExerciseImage
+        imageUrl={imageUrl}
+        accountId={accountId}
         style={mediaStyle}
         resizeMode="contain"
         accessibilityLabel={name}
@@ -35,10 +50,12 @@ function ExerciseVideo({
   name,
   url,
   imageUrl,
+  accountId,
 }: Readonly<{
   name: string;
   url: string;
   imageUrl: string | null;
+  accountId?: number;
 }>) {
   const p = usePalette();
   const language = useLanguage();
@@ -71,7 +88,7 @@ function ExerciseVideo({
         <Text accessibilityRole="alert" style={{ color: p['ink-muted'] }}>
           {getTranslation(language)('training.videoUnavailable_af9b60')}
         </Text>
-        <ExerciseMedia name={name} videoUrl={null} imageUrl={imageUrl} />
+        <ExerciseMedia name={name} videoUrl={null} imageUrl={imageUrl} accountId={accountId} />
       </View>
     );
   return (

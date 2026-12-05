@@ -1,10 +1,11 @@
 import { getTranslation } from '@/i18n/catalog';
 import { Feather } from '@expo/vector-icons';
 import { useLanguage } from '@/i18n/Language';
-import React, { useState } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import React from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import { radii, spacing, textStyles, usePalette } from '@/theme/tokens';
 import { formatCardioDuration } from '../cardio';
+import { ExerciseImage } from './ExerciseImage';
 import { ui } from './ui';
 
 type RecordedSet = Readonly<{
@@ -29,8 +30,6 @@ export function WorkoutExerciseResults({
 }: Readonly<{ exercise: WorkoutExercise; position: number }>) {
   const p = usePalette();
   const language = useLanguage();
-  const [failedImage, setFailedImage] = useState<string | null>(null);
-  const image = exercise.imageUrl !== failedImage ? exercise.imageUrl : null;
   const { sets } = exercise;
   const liftingRecorded = sets.some(hasStrength);
   const cardioRecorded = sets.some(hasCardio);
@@ -49,19 +48,15 @@ export function WorkoutExerciseResults({
       </Text>
       <View style={styles.columns}>
         <View style={[styles.thumbnail, { borderColor: p.line }]}>
-          {image ? (
-            <Image
-              source={{ uri: image }}
-              accessibilityLabel={getTranslation(language)('dynamicMessages.imageOf_9bfc5d', {
-                value1: exercise.name,
-              })}
-              resizeMode="contain"
-              style={styles.image}
-              onError={() => setFailedImage(image)}
-            />
-          ) : (
-            <Feather name="image" size={22} color={p['ink-muted']} accessible={false} />
-          )}
+          <ExerciseImage
+            imageUrl={exercise.imageUrl}
+            accessibilityLabel={getTranslation(language)('dynamicMessages.imageOf_9bfc5d', {
+              value1: exercise.name,
+            })}
+            resizeMode="contain"
+            style={styles.image}
+            fallback={<Feather name="image" size={22} color={p['ink-muted']} accessible={false} />}
+          />
         </View>
         <View style={styles.tables}>
           {lifting.length > 0 ? <SetTable sets={lifting} /> : null}

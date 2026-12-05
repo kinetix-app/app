@@ -1,6 +1,4 @@
-import { getTranslation } from '@/i18n/catalog';
-import { Feather, Ionicons } from '@expo/vector-icons';
-import React, { useEffect, useId, useRef, useState } from 'react';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   useInfiniteQuery,
   useQuery,
@@ -8,9 +6,9 @@ import {
   type InfiniteData,
   type QueryClient,
 } from '@tanstack/react-query';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import {
   FlatList,
-  Image,
   Keyboard,
   KeyboardAvoidingView,
   Modal,
@@ -20,15 +18,23 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppAction } from '@/components/AppAction';
+import { Badge } from '@/components/Badge';
+import { IconButton } from '@/components/IconButton';
+import { SegmentedControl } from '@/components/SegmentedControl';
+import { SurfaceCard } from '@/components/SurfaceCard';
 import { TextField } from '@/components/TextField';
-import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
-import { BodyPartFilter, type ActivityFilter } from './BodyPartFilter';
-import { trainingApi } from '../api';
-import { ExerciseDetails } from './ExerciseDetails';
-import type { Exercise, ExerciseSummary } from '../schemas';
+import { getTranslation } from '@/i18n/catalog';
 import { selectCopy, useLanguage } from '@/i18n/Language';
+import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
+import { trainingApi } from '../api';
 import { catalogueLabel } from '../catalogueLabels';
-import { Button, Failure, IconButton, Loading, ui } from './ui';
+import type { Exercise, ExerciseOriginFilter, ExerciseSummary } from '../schemas';
+import { BodyPartFilter, type ActivityFilter } from './BodyPartFilter';
+import { CustomExerciseForm } from './CustomExerciseForm';
+import { ExerciseDetails } from './ExerciseDetails';
+import { ExerciseImage } from './ExerciseImage';
+import { Failure, Loading, ui } from './ui';
 
 export function ExercisePicker({
   accountId,
@@ -43,6 +49,7 @@ export function ExercisePicker({
 }>) {
   const p = usePalette();
   const language = useLanguage();
+  const t = getTranslation(language);
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const submitting = useRef(false);
@@ -52,6 +59,9 @@ export function ExercisePicker({
   const [addError, setAddError] = useState(false);
   const [bookmarkPending, setBookmarkPending] = useState<number[]>([]);
   const [bookmarkError, setBookmarkError] = useState(false);
+  const [mode, setMode] = useState<'list' | 'create'>('list');
+  const [createInitialName, setCreateInitialName] = useState('');
+
   function toggle(exercise: ExerciseSummary) {
     if (adding) return;
     setSelection((items) => {
@@ -61,6 +71,7 @@ export function ExercisePicker({
       return items.length < maxSelection ? [...items, exercise] : items;
     });
   }
+
   async function submit() {
     if (submitting.current || !selection.length) return;
     submitting.current = true;
@@ -79,18 +90,22 @@ export function ExercisePicker({
       setAdding(false);
     }
   }
+
   const [search, setSearch] = useState('');
   const [name, setName] = useState('');
   const [bodyParts, setBodyParts] = useState<string[]>([]);
   const [activityType, setActivityType] = useState<ActivityFilter>('all');
   const [bookmarkedOnly, setBookmarkedOnly] = useState(false);
+  const [origin, setOrigin] = useState<ExerciseOriginFilter>('all');
   const [activityRevision, setActivityRevision] = useState(0);
   const pickerInstance = useId();
+
   function selectActivityType(next: ActivityFilter) {
     if (next === activityType) return;
     setActivityType(next);
     setActivityRevision((revision) => revision + 1);
   }
+
   async function toggleBookmark(exercise: ExerciseSummary) {
     if (adding || bookmarkPending.includes(exercise.id)) return;
     setBookmarkError(false);
@@ -110,19 +125,24 @@ export function ExercisePicker({
       setBookmarkPending((ids) => ids.filter((id) => id !== exercise.id));
     }
   }
+
   const [filterOpen, setFilterOpen] = useState(false);
   const [detailId, setDetailId] = useState<number | null>(null);
+
   useEffect(() => {
     list.current?.scrollToOffset({ offset: 0, animated: false });
-  }, [bodyParts, name, activityType, bookmarkedOnly]);
+  }, [bodyParts, name, activityType, bookmarkedOnly, origin]);
+
   useEffect(() => {
     const timer = setTimeout(() => setName(search.trim()), 300);
     return () => clearTimeout(timer);
   }, [search]);
+
   const groups = useQuery({
     queryKey: ['training', accountId, 'body-parts'],
     queryFn: ({ signal }) => trainingApi.bodyParts(signal),
   });
+
   const query = useInfiniteQuery({
     queryKey: exerciseListQueryKey(
       accountId,
@@ -130,28 +150,44 @@ export function ExercisePicker({
       name,
       activityType,
       bookmarkedOnly,
+      origin,
       pickerInstance,
       activityRevision,
     ),
     initialPageParam: 0,
-    queryFn: ({ pageParam, signal }) => {
-      if (bookmarkedOnly) {
-        return trainingApi.exercises(
-          bodyParts,
-          pageParam,
-          signal,
-          name,
-          activityType === 'all' ? '' : activityType,
-          true,
-        );
-      }
-      return activityType === 'all'
-        ? trainingApi.exercises(bodyParts, pageParam, signal, name)
-        : trainingApi.exercises(bodyParts, pageParam, signal, name, activityType);
-    },
+    queryFn: ({ pageParam, signal }) =>
+      fetchExercisesPage(bodyParts, pageParam, signal, name, activityType, bookmarkedOnly, origin),
     getNextPageParam: (page) =>
       page.items.length === page.limit ? page.offset + page.limit : undefined,
   });
+
+  function openCreate(initialName = '') {
+    Keyboard.dismiss();
+    setCreateInitialName(initialName);
+    setMode('create');
+  }
+
+  function handleCreated(created: Exercise) {
+    void queryClient.invalidateQueries({ queryKey: ['training', accountId, 'exercises'] });
+    void queryClient.invalidateQueries({ queryKey: ['training', accountId, 'body-parts'] });
+    setSelection((items) => {
+      if (items.some((item) => item.id === created.id) || items.length >= maxSelection) {
+        return items;
+      }
+      return [...items, created];
+    });
+    setMode('list');
+  }
+
+  function handleModalClose() {
+    if (adding) return;
+    if (mode === 'create') {
+      setMode('list');
+      return;
+    }
+    onClose();
+  }
+
   let listFooter = null;
   if (query.isFetchingNextPage) listFooter = <Loading />;
   else if (query.isFetchNextPageError)
@@ -161,92 +197,105 @@ export function ExercisePicker({
         retry={() => void query.fetchNextPage({ cancelRefetch: false })}
       />
     );
+
   return (
-    <Modal
-      onRequestClose={() => {
-        if (!adding) onClose();
-      }}
-      animationType="slide"
-    >
+    <Modal onRequestClose={handleModalClose} animationType="slide">
       <SafeAreaView style={[ui.screen, { backgroundColor: p['surface-100'] }]}>
         <KeyboardAvoidingView
           style={ui.screen}
-          behavior={Platform.OS === 'ios' ? 'height' : undefined}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <FlatList
-            aria-hidden={filterOpen || detailId !== null}
-            accessibilityElementsHidden={filterOpen || detailId !== null}
-            importantForAccessibility={
-              filterOpen || detailId !== null ? 'no-hide-descendants' : 'auto'
-            }
-            ref={list}
-            testID="exercise-catalogue"
-            style={{ flex: 1, minHeight: 0 }}
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
-            data={query.data?.pages.flatMap((page) => page.items) ?? []}
-            keyExtractor={(item) => String(item.id)}
-            contentContainerStyle={[ui.content, selection.length > 0 && { paddingBottom: 120 }]}
-            ListHeaderComponent={
-              <ExerciseCatalogueHeader
-                activityType={activityType}
-                onClearActivity={() => selectActivityType('all')}
-                bookmarkedOnly={bookmarkedOnly}
-                onClearBookmarked={() => setBookmarkedOnly(false)}
-                bookmarkError={bookmarkError}
-                search={search}
-                setSearch={setSearch}
-                setName={setName}
-                bodyParts={bodyParts}
-                setBodyParts={setBodyParts}
-                setFilterOpen={setFilterOpen}
-                onClose={onClose}
-                adding={adding}
-                pending={query.isPending}
-                error={query.isError && !query.isFetchNextPageError ? query.error : null}
-                onRetry={() => void query.refetch()}
+          {mode === 'create' ? (
+            <CustomExerciseForm
+              accountId={accountId}
+              initialName={createInitialName}
+              bodyPartOptions={groups.data?.items ?? []}
+              backLabel={t('training.backToCatalogue')}
+              onCancel={() => setMode('list')}
+              onSaved={handleCreated}
+            />
+          ) : (
+            <>
+              <FlatList
+                aria-hidden={filterOpen || detailId !== null}
+                accessibilityElementsHidden={filterOpen || detailId !== null}
+                importantForAccessibility={
+                  filterOpen || detailId !== null ? 'no-hide-descendants' : 'auto'
+                }
+                ref={list}
+                testID="exercise-catalogue"
+                style={{ flex: 1, minHeight: 0 }}
+                keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="on-drag"
+                data={query.data?.pages.flatMap((page) => page.items) ?? []}
+                keyExtractor={(item) => String(item.id)}
+                contentContainerStyle={[ui.content, selection.length > 0 && { paddingBottom: 120 }]}
+                ListHeaderComponent={
+                  <ExerciseCatalogueHeader
+                    activityType={activityType}
+                    onClearActivity={() => selectActivityType('all')}
+                    bookmarkedOnly={bookmarkedOnly}
+                    onClearBookmarked={() => setBookmarkedOnly(false)}
+                    origin={origin}
+                    onChangeOrigin={setOrigin}
+                    bookmarkError={bookmarkError}
+                    search={search}
+                    setSearch={setSearch}
+                    setName={setName}
+                    bodyParts={bodyParts}
+                    setBodyParts={setBodyParts}
+                    setFilterOpen={setFilterOpen}
+                    onCreate={() => openCreate(search.trim())}
+                    onClose={onClose}
+                    adding={adding}
+                    pending={query.isPending}
+                    error={query.isError && !query.isFetchNextPageError ? query.error : null}
+                    onRetry={() => void query.refetch()}
+                  />
+                }
+                ListEmptyComponent={
+                  !query.isPending && !query.isError ? (
+                    <ExerciseCatalogueEmpty
+                      searchName={name}
+                      bookmarkedOnly={bookmarkedOnly}
+                      origin={origin}
+                      disabled={adding}
+                      onCreate={() => openCreate(name)}
+                    />
+                  ) : undefined
+                }
+                renderItem={({ item }) => (
+                  <ExercisePickerRow
+                    accountId={accountId}
+                    item={item}
+                    adding={adding}
+                    bookmarkPending={bookmarkPending.includes(item.id)}
+                    selected={selection.some((exercise) => exercise.id === item.id)}
+                    atCapacity={selection.length >= maxSelection}
+                    onDetails={() => setDetailId(item.id)}
+                    onToggle={() => toggle(item)}
+                    onToggleBookmark={() => void toggleBookmark(item)}
+                  />
+                )}
+                onEndReachedThreshold={0.5}
+                onEndReached={() => {
+                  if (query.hasNextPage && !query.isFetching && !query.isFetchNextPageError)
+                    void query.fetchNextPage({ cancelRefetch: false });
+                }}
+                ListFooterComponent={listFooter ?? undefined}
               />
-            }
-            ListEmptyComponent={
-              (!query.isPending && !query.isError ? (
-                <Text style={{ color: p['ink-muted'] }}>
-                  {getTranslation(language)(
-                    bookmarkedOnly
-                      ? 'training.noSavedExercisesFound'
-                      : 'training.noExercisesFoundTryAnotherNameOr_4ddf82',
-                  )}
-                </Text>
-              ) : null) ?? undefined
-            }
-            renderItem={({ item }) => (
-              <ExercisePickerRow
-                item={item}
+              <ExerciseSelectionAction
+                count={selection.length}
+                hidden={filterOpen || detailId !== null}
+                bottom={insets.bottom}
                 adding={adding}
-                bookmarkPending={bookmarkPending.includes(item.id)}
-                selected={selection.some((exercise) => exercise.id === item.id)}
-                atCapacity={selection.length >= maxSelection}
-                onDetails={() => setDetailId(item.id)}
-                onToggle={() => toggle(item)}
-                onToggleBookmark={() => void toggleBookmark(item)}
+                addError={addError}
+                onSubmit={() => void submit()}
               />
-            )}
-            onEndReachedThreshold={0.5}
-            onEndReached={() => {
-              if (query.hasNextPage && !query.isFetching && !query.isFetchNextPageError)
-                void query.fetchNextPage({ cancelRefetch: false });
-            }}
-            ListFooterComponent={listFooter ?? undefined}
-          />
-          <ExerciseSelectionAction
-            count={selection.length}
-            hidden={filterOpen || detailId !== null}
-            bottom={insets.bottom}
-            adding={adding}
-            addError={addError}
-            onSubmit={() => void submit()}
-          />
+            </>
+          )}
         </KeyboardAvoidingView>
-        {filterOpen ? (
+        {mode === 'list' && filterOpen ? (
           <BodyPartFilter
             selected={bodyParts}
             activityType={activityType}
@@ -266,11 +315,19 @@ export function ExercisePicker({
             }}
           />
         ) : null}
-        {detailId !== null ? (
+        {mode === 'list' && detailId !== null ? (
           <ExerciseDetails
             accountId={accountId}
             exerciseId={detailId}
             onClose={() => setDetailId(null)}
+            onUpdated={(updated) => {
+              setSelection((items) =>
+                items.map((item) => (item.id === updated.id ? updated : item)),
+              );
+            }}
+            onDeleted={(deletedId) => {
+              setSelection((items) => items.filter((item) => item.id !== deletedId));
+            }}
             onAdd={
               adding ||
               selection.length >= maxSelection ||
@@ -288,7 +345,118 @@ export function ExercisePicker({
   );
 }
 
+function fetchExercisesPage(
+  bodyParts: string[],
+  pageParam: number,
+  signal: AbortSignal,
+  name: string,
+  activityType: ActivityFilter,
+  bookmarkedOnly: boolean,
+  origin: ExerciseOriginFilter,
+) {
+  if (origin !== 'all') {
+    return trainingApi.exercises(
+      bodyParts,
+      pageParam,
+      signal,
+      name,
+      activityType === 'all' ? '' : activityType,
+      bookmarkedOnly ? true : undefined,
+      origin,
+    );
+  }
+  if (bookmarkedOnly) {
+    return trainingApi.exercises(
+      bodyParts,
+      pageParam,
+      signal,
+      name,
+      activityType === 'all' ? '' : activityType,
+      true,
+    );
+  }
+  return activityType === 'all'
+    ? trainingApi.exercises(bodyParts, pageParam, signal, name)
+    : trainingApi.exercises(bodyParts, pageParam, signal, name, activityType);
+}
+
+function ExerciseCatalogueEmpty({
+  searchName,
+  bookmarkedOnly,
+  origin,
+  disabled,
+  onCreate,
+}: Readonly<{
+  searchName: string;
+  bookmarkedOnly: boolean;
+  origin: ExerciseOriginFilter;
+  disabled: boolean;
+  onCreate: () => void;
+}>) {
+  const p = usePalette();
+  const language = useLanguage();
+  const t = getTranslation(language);
+
+  if (searchName) {
+    return (
+      <SurfaceCard>
+        <Text style={[textStyles.body, { color: p['ink-muted'] }]}>
+          {t(
+            bookmarkedOnly
+              ? 'training.noSavedExercisesFound'
+              : 'training.noExercisesFoundTryAnotherNameOr_4ddf82',
+          )}
+        </Text>
+        <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+          {t('training.noSearchMatchHint', { name: searchName })}
+        </Text>
+        <AppAction
+          compact
+          variant="positive"
+          icon="add"
+          label={t('training.createMatchingExercise', { name: searchName })}
+          disabled={disabled}
+          onPress={onCreate}
+        />
+      </SurfaceCard>
+    );
+  }
+
+  if (origin === 'custom' && !bookmarkedOnly) {
+    return (
+      <SurfaceCard>
+        <Ionicons name="barbell-outline" size={32} color={p['brand-ink']} />
+        <Text accessibilityRole="header" style={[textStyles['title-md'], { color: p.ink }]}>
+          {t('training.noCustomExercisesYet')}
+        </Text>
+        <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+          {t('training.noCustomExercisesHint')}
+        </Text>
+        <AppAction
+          compact
+          variant="positive"
+          icon="add"
+          label={t('training.createCustomExercise')}
+          disabled={disabled}
+          onPress={onCreate}
+        />
+      </SurfaceCard>
+    );
+  }
+
+  return (
+    <Text style={{ color: p['ink-muted'] }}>
+      {t(
+        bookmarkedOnly
+          ? 'training.noSavedExercisesFound'
+          : 'training.noExercisesFoundTryAnotherNameOr_4ddf82',
+      )}
+    </Text>
+  );
+}
+
 function ExercisePickerRow({
+  accountId,
   item,
   adding,
   bookmarkPending,
@@ -298,6 +466,7 @@ function ExercisePickerRow({
   onToggle,
   onToggleBookmark,
 }: Readonly<{
+  accountId: number;
   item: ExerciseSummary;
   adding: boolean;
   bookmarkPending: boolean;
@@ -309,43 +478,48 @@ function ExercisePickerRow({
 }>) {
   const p = usePalette();
   const language = useLanguage();
+  const t = getTranslation(language);
   const selectionVerb = selected
     ? { en: 'Deselect', es: 'Deseleccionar' }
     : { en: 'Select', es: 'Seleccionar' };
   const disabled = adding || (!selected && atCapacity);
   const bookmarkDisabled = adding || bookmarkPending;
-  const bookmarkLabel = getTranslation(language)(
-    item.bookmarked ? 'training.unsaveExercise' : 'training.saveExercise',
-    { name: item.name },
-  );
+  const bookmarkLabel = t(item.bookmarked ? 'training.unsaveExercise' : 'training.saveExercise', {
+    name: item.name,
+  });
   let bookmarkBackground = p['surface-300'];
   if (item.bookmarked) {
     bookmarkBackground = selected ? p['surface-200'] : p['brand-soft'];
   }
+  const subtitle = (
+    item.body_parts?.map((part) => catalogueLabel(part, language)).join(' · ') ||
+    (item.activity_type === 'cardio'
+      ? t('training.exerciseTypeCardio')
+      : t('training.gymExercise_3b38a2'))
+  ).toLowerCase();
+
   return (
     <View
       style={[
         ui.row,
         {
           alignItems: 'stretch',
-          padding: spacing['space-2'],
+          padding: spacing['space-3'],
           borderRadius: radii['radius-lg'],
           backgroundColor: selected ? p['brand-soft'] : p['surface-200'],
           borderWidth: 1,
-          borderColor: selected ? p.brand : p['surface-200'],
+          borderColor: selected ? p.brand : p.line,
         },
       ]}
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={getTranslation(language)('dynamicMessages.detailsFor_43fa13', {
-          value1: item.name,
-        })}
+        accessibilityLabel={t('dynamicMessages.detailsFor_43fa13', { value1: item.name })}
         disabled={adding}
         onPress={onDetails}
         style={({ pressed }) => ({
-          width: 96,
-          height: 96,
+          width: 88,
+          height: 88,
           borderRadius: radii['radius-md'],
           overflow: 'hidden',
           backgroundColor: p['surface-300'],
@@ -354,16 +528,20 @@ function ExercisePickerRow({
           opacity: adding || pressed ? 0.75 : 1,
         })}
       >
-        {item.image_url ? (
-          <Image
-            source={{ uri: item.image_url }}
-            resizeMode="contain"
-            style={{ width: '100%', height: '100%' }}
-            accessibilityLabel={item.name}
-          />
-        ) : (
-          <Feather name="activity" size={32} color={p['ink-muted']} />
-        )}
+        <ExerciseImage
+          accountId={accountId}
+          imageUrl={item.image_url}
+          accessibilityLabel={item.name}
+          resizeMode="contain"
+          style={{ width: '100%', height: '100%' }}
+          fallback={
+            <Ionicons
+              name={item.activity_type === 'cardio' ? 'walk-outline' : 'barbell-outline'}
+              size={28}
+              color={p['ink-muted']}
+            />
+          }
+        />
       </Pressable>
       <Pressable
         accessibilityRole="button"
@@ -385,16 +563,20 @@ function ExercisePickerRow({
           >
             {item.name}
           </Text>
-          {selected ? <Feather name="check" size={16} color={p['brand-ink']} /> : null}
+          {selected ? <Ionicons name="checkmark-circle" size={18} color={p['brand-ink']} /> : null}
         </View>
         <Text
           style={[textStyles['body-sm'], { color: selected ? p['brand-ink'] : p['ink-muted'] }]}
         >
-          {(
-            item.body_parts?.map((part) => catalogueLabel(part, language)).join(' · ') ||
-            getTranslation(language)('training.gymExercise_3b38a2')
-          ).toLowerCase()}
+          {subtitle}
         </Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing['space-1'] }}>
+          <Badge
+            label={item.is_custom ? t('training.originCustom') : t('training.originCatalogue')}
+            icon={item.is_custom ? 'person-outline' : 'library-outline'}
+            tone={item.is_custom ? 'brand' : 'neutral'}
+          />
+        </View>
       </Pressable>
       <Pressable
         accessibilityRole="button"
@@ -432,6 +614,8 @@ function ExerciseCatalogueHeader({
   onClearActivity,
   bookmarkedOnly,
   onClearBookmarked,
+  origin,
+  onChangeOrigin,
   bookmarkError,
   search,
   setSearch,
@@ -439,6 +623,7 @@ function ExerciseCatalogueHeader({
   bodyParts,
   setBodyParts,
   setFilterOpen,
+  onCreate,
   onClose,
   adding,
   pending,
@@ -449,6 +634,8 @@ function ExerciseCatalogueHeader({
   onClearActivity: () => void;
   bookmarkedOnly: boolean;
   onClearBookmarked: () => void;
+  origin: ExerciseOriginFilter;
+  onChangeOrigin: (origin: ExerciseOriginFilter) => void;
   bookmarkError: boolean;
   search: string;
   setSearch: (value: string) => void;
@@ -456,6 +643,7 @@ function ExerciseCatalogueHeader({
   bodyParts: string[];
   setBodyParts: React.Dispatch<React.SetStateAction<string[]>>;
   setFilterOpen: (open: boolean) => void;
+  onCreate: () => void;
   onClose: () => void;
   adding: boolean;
   pending: boolean;
@@ -464,6 +652,7 @@ function ExerciseCatalogueHeader({
 }>) {
   const p = usePalette();
   const language = useLanguage();
+  const t = getTranslation(language);
   const es = language === 'es';
   const activeFilterCount =
     bodyParts.length + (activityType === 'all' ? 0 : 1) + (bookmarkedOnly ? 1 : 0);
@@ -477,32 +666,42 @@ function ExerciseCatalogueHeader({
     activityType === 'cardio' ? { en: 'Cardio', es: 'cardio' } : { en: 'Gym', es: 'gimnasio' };
   const activityLabels = { en: 'Gym', es: 'Gimnasio' };
   const activeActivityLabel = activityType === 'cardio' ? 'Cardio' : activityLabels[language];
+
   return (
     <View style={ui.gap}>
       <View style={ui.gap}>
         <View style={ui.row}>
           <Text
             accessibilityRole="header"
-            style={[textStyles['title-md'], { color: p.ink, flex: 1 }]}
+            style={[textStyles['title-lg'], { color: p.ink, flex: 1 }]}
           >
-            {getTranslation(language)('training.addExercise_89dbcf')}
+            {t('training.addExercise_89dbcf')}
           </Text>
           <IconButton
-            icon="x"
-            label={getTranslation(language)('training.closeExercisePicker_b009b6')}
+            icon="close"
+            label={t('training.closeExercisePicker_b009b6')}
             onPress={onClose}
             disabled={adding}
           />
         </View>
+        <AppAction
+          compact
+          variant="positive"
+          icon="add"
+          label={t('training.createCustomExercise')}
+          disabled={adding}
+          onPress={onCreate}
+        />
         <View style={ui.row}>
           <TextField
             containerStyle={{ flex: 1 }}
-            leading={<Feather name="search" size={20} color={p['ink-muted']} />}
+            leading={<Ionicons name="search" size={20} color={p['ink-muted']} />}
             trailing={
               search ? (
                 <IconButton
-                  icon="x"
-                  label={getTranslation(language)('training.clearExerciseSearch_6e8166')}
+                  icon="close"
+                  variant="ghost"
+                  label={t('training.clearExerciseSearch_6e8166')}
                   onPress={() => {
                     setSearch('');
                     setName('');
@@ -510,8 +709,8 @@ function ExerciseCatalogueHeader({
                 />
               ) : null
             }
-            accessibilityLabel={getTranslation(language)('training.searchExercises_17d7ef')}
-            placeholder={getTranslation(language)('training.searchByName_27f10c')}
+            accessibilityLabel={t('training.searchExercises_17d7ef')}
+            placeholder={t('training.searchByName_27f10c')}
             maxLength={200}
             value={search}
             onChangeText={setSearch}
@@ -519,7 +718,8 @@ function ExerciseCatalogueHeader({
             onSubmitEditing={() => setName(search.trim())}
           />
           <IconButton
-            icon="sliders"
+            icon="options-outline"
+            variant={activeFilterCount > 0 ? 'positive' : 'neutral'}
             label={filterLabel[language]}
             onPress={() => {
               Keyboard.dismiss();
@@ -527,6 +727,17 @@ function ExerciseCatalogueHeader({
             }}
           />
         </View>
+        <SegmentedControl
+          accessibilityLabel={t('training.originFilterLabel')}
+          value={origin}
+          disabled={adding}
+          onChange={onChangeOrigin}
+          options={[
+            { value: 'all', label: t('training.originAll') },
+            { value: 'catalogue', label: t('training.originCatalogue') },
+            { value: 'custom', label: t('training.originCustom') },
+          ]}
+        />
         <View style={[ui.row, { flexWrap: 'wrap' }]}>
           {activityType !== 'all' ? (
             <Pressable
@@ -541,7 +752,8 @@ function ExerciseCatalogueHeader({
                 ui.row,
                 {
                   minHeight: sizes['tap-min'],
-                  padding: spacing['space-3'],
+                  paddingHorizontal: spacing['space-3'],
+                  paddingVertical: spacing['space-2'],
                   borderRadius: radii['radius-pill'],
                   backgroundColor: p['brand-soft'],
                 },
@@ -550,19 +762,20 @@ function ExerciseCatalogueHeader({
               <Text style={[textStyles['body-sm'], { color: p['brand-ink'] }]}>
                 {activeActivityLabel}
               </Text>
-              <Feather name="x" size={16} color={p['brand-ink']} />
+              <Ionicons name="close" size={16} color={p['brand-ink']} />
             </Pressable>
           ) : null}
           {bookmarkedOnly ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={getTranslation(language)('training.removeSavedFilter')}
+              accessibilityLabel={t('training.removeSavedFilter')}
               onPress={onClearBookmarked}
               style={[
                 ui.row,
                 {
                   minHeight: sizes['tap-min'],
-                  padding: spacing['space-3'],
+                  paddingHorizontal: spacing['space-3'],
+                  paddingVertical: spacing['space-2'],
                   borderRadius: radii['radius-pill'],
                   backgroundColor: p['brand-soft'],
                 },
@@ -570,9 +783,9 @@ function ExerciseCatalogueHeader({
             >
               <Ionicons name="bookmark" size={16} color={p['brand-ink']} />
               <Text style={[textStyles['body-sm'], { color: p['brand-ink'] }]}>
-                {getTranslation(language)('training.saved')}
+                {t('training.saved')}
               </Text>
-              <Feather name="x" size={16} color={p['brand-ink']} />
+              <Ionicons name="close" size={16} color={p['brand-ink']} />
             </Pressable>
           ) : null}
           {activityType !== 'cardio' ? (
@@ -581,9 +794,7 @@ function ExerciseCatalogueHeader({
           {bodyParts.length > 1 ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={getTranslation(language)(
-                'training.clearAllBodyPartFilters_87ef3e',
-              )}
+              accessibilityLabel={t('training.clearAllBodyPartFilters_87ef3e')}
               onPress={() => setBodyParts([])}
               style={({ pressed }) => ({
                 alignSelf: 'center',
@@ -594,7 +805,7 @@ function ExerciseCatalogueHeader({
               })}
             >
               <Text style={[textStyles.label, { color: p['brand-ink'] }]}>
-                {getTranslation(language)('training.clearAll_715244')}
+                {t('training.clearAll_715244')}
               </Text>
             </Pressable>
           ) : null}
@@ -602,7 +813,7 @@ function ExerciseCatalogueHeader({
       </View>
       {bookmarkError ? (
         <Text accessibilityRole="alert" style={[textStyles['body-sm'], { color: p.danger }]}>
-          {getTranslation(language)('training.couldNotUpdateBookmark')}
+          {t('training.couldNotUpdateBookmark')}
         </Text>
       ) : null}
       {pending ? <Loading /> : null}
@@ -621,6 +832,7 @@ function exerciseListQueryKey(
   name: string,
   activityType: ActivityFilter,
   bookmarkedOnly: boolean,
+  origin: ExerciseOriginFilter,
   pickerInstance: string,
   activityRevision: number,
 ) {
@@ -632,6 +844,7 @@ function exerciseListQueryKey(
     name,
     activityType,
     bookmarkedOnly,
+    origin,
     pickerInstance,
     activityRevision,
   ] as const;
@@ -707,7 +920,7 @@ function ExerciseSelectionAction({
           {getTranslation(language)('training.couldNotAddAllExercisesYourRemaining_f6542d')}
         </Text>
       ) : null}
-      <Button title={title} onPress={onSubmit} disabled={adding} icon="plus" />
+      <AppAction variant="primary" icon="add" label={title} onPress={onSubmit} disabled={adding} />
     </View>
   );
 }
@@ -741,7 +954,8 @@ function CatalogueBodyPartBadges({
               ui.row,
               {
                 minHeight: sizes['tap-min'],
-                padding: spacing['space-3'],
+                paddingHorizontal: spacing['space-3'],
+                paddingVertical: spacing['space-2'],
                 borderRadius: radii['radius-pill'],
                 backgroundColor: p['brand-soft'],
               },
@@ -750,7 +964,7 @@ function CatalogueBodyPartBadges({
             <Text style={[textStyles['body-sm'], { color: p['brand-ink'] }]}>
               {catalogueLabel(part, language).toLowerCase()}
             </Text>
-            <Feather name="x" size={16} color={p['brand-ink']} />
+            <Ionicons name="close" size={16} color={p['brand-ink']} />
           </Pressable>
         ))
       )}

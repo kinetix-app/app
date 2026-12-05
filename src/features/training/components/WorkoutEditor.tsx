@@ -1,11 +1,12 @@
 import { getTranslation } from '@/i18n/catalog';
 import React, { useEffect, useState } from 'react';
 import { useLanguage } from '@/i18n/Language';
-import { Image, Platform, Pressable, Text, View, type PressableProps } from 'react-native';
+import { Platform, Pressable, Text, View, type PressableProps } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { radii, spacing, textStyles, usePalette } from '@/theme/tokens';
 import { formatCardioTime, type CardioValues } from '../cardio';
 import type { ExerciseSummary } from '../schemas';
+import { ExerciseImage } from './ExerciseImage';
 import { Button, IconButton, ui } from './ui';
 import { ActionMenu } from './ActionMenu';
 import { SetColumnHeaders } from './SetFields';
@@ -223,22 +224,21 @@ export function WorkoutExerciseCard({
               overflow: 'hidden',
             }}
           >
-            {exercise.image_url ? (
-              <Image
-                source={{ uri: exercise.image_url }}
-                accessibilityLabel={exercise.name}
-                resizeMode="contain"
-                style={{ width: '100%', height: 100 }}
-              />
-            ) : (
-              <View
-                style={{ minHeight: 100, justifyContent: 'center', padding: spacing['space-3'] }}
-              >
-                <Text style={{ color: p['ink-muted'] }}>
-                  {getTranslation(language)('training.noImage_127894')}
-                </Text>
-              </View>
-            )}
+            <ExerciseImage
+              imageUrl={exercise.image_url}
+              accessibilityLabel={exercise.name}
+              resizeMode="contain"
+              style={{ width: '100%', height: 100 }}
+              fallback={
+                <View
+                  style={{ minHeight: 100, justifyContent: 'center', padding: spacing['space-3'] }}
+                >
+                  <Text style={{ color: p['ink-muted'] }}>
+                    {getTranslation(language)('training.noImage_127894')}
+                  </Text>
+                </View>
+              }
+            />
           </Pressable>
           <View style={{ flex: 1, gap: spacing['space-2'] }}>
             <View style={[ui.row, { alignItems: 'flex-start', gap: spacing['space-1'] }]}>
