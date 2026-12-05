@@ -106,6 +106,8 @@ export function createApiClient(
   return {
     postMultipart: <T = unknown>(path: string, body: FormData, options?: RequestOptions<T>) =>
       request<T>(path, 'POST', body, options, 'multipart'),
+    patchMultipart: <T = unknown>(path: string, body: FormData, options?: RequestOptions<T>) =>
+      request<T>(path, 'PATCH', body, options, 'multipart'),
     getBlob: (path: string, options?: Omit<RequestOptions<Blob>, 'schema'>) =>
       request<Blob>(path, 'GET', undefined, options, 'blob'),
     get: <T = unknown>(path: string, options?: RequestOptions<T>) =>

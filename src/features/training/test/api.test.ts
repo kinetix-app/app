@@ -78,6 +78,7 @@ test('accepts compact catalogue summaries while requiring instructions in the de
     equipments: ['BARBELL'],
     image_url: null,
     bookmarked: false,
+    is_custom: false,
   };
   expect(exercisePageSchema.parse({ items: [summary], limit: 20, offset: 0 }).items).toEqual([
     summary,
@@ -191,5 +192,38 @@ test('encodes bookmarked exercise filter and toggles bookmarks with confirmed co
 
   get.mockRestore();
   put.mockRestore();
+  del.mockRestore();
+});
+
+test('encodes origin filter and calls custom exercise CRUD endpoints', async () => {
+  const get = jest.spyOn(apiClient, 'get').mockResolvedValue({ items: [], limit: 20, offset: 0 });
+  const post = jest
+    .spyOn(apiClient, 'postMultipart')
+    .mockResolvedValue({ ...exampleExercise, id: 99, is_custom: true });
+  const patch = jest
+    .spyOn(apiClient, 'patchMultipart')
+    .mockResolvedValue({ ...exampleExercise, id: 99, name: 'Updated', is_custom: true });
+  const del = jest.spyOn(apiClient, 'delete').mockResolvedValue(undefined);
+
+  await trainingApi.exercises([], 0, undefined, '', '', undefined, 'custom');
+  expect(get).toHaveBeenCalledWith('/api/v1/exercises?limit=20&offset=0&origin=custom', {
+    schema: exercisePageSchema,
+    signal: undefined,
+  });
+
+  const form = new FormData();
+  form.append('content', JSON.stringify({ name: 'Split Squat', activity_type: 'gym' }));
+  await trainingApi.createExercise(form);
+  expect(post).toHaveBeenCalledWith('/api/v1/exercises', form, { schema: exerciseSchema });
+
+  await trainingApi.updateExercise(99, form);
+  expect(patch).toHaveBeenCalledWith('/api/v1/exercises/99', form, { schema: exerciseSchema });
+
+  await trainingApi.deleteExercise(99);
+  expect(del).toHaveBeenCalledWith('/api/v1/exercises/99');
+
+  get.mockRestore();
+  post.mockRestore();
+  patch.mockRestore();
   del.mockRestore();
 });

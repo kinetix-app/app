@@ -16,6 +16,7 @@ export const exerciseSummarySchema = z.object({
   equipments: nullableStrings,
   image_url: z.string().nullable(),
   bookmarked: z.boolean().default(false),
+  is_custom: z.boolean().default(false),
 });
 export const exerciseBookmarkSchema = z.object({
   exercise_id: entityId,
@@ -35,7 +36,19 @@ export const exerciseSchema = z.object({
   image_url: z.string().nullable(),
   video_url: z.string().nullable(),
   bookmarked: z.boolean().default(false),
+  is_custom: z.boolean().default(false),
 });
+export const customExerciseActivitySchema = z.enum(['gym', 'cardio']);
+export const exerciseOriginFilterSchema = z.enum(['all', 'catalogue', 'custom']);
+export const customExerciseInputSchema = z.object({
+  name: z.string().trim().min(1, 'Enter an exercise name.').max(150),
+  overview: z.string().trim().max(1000).nullable().optional(),
+  activity_type: customExerciseActivitySchema,
+  body_parts: z.array(z.string().trim().min(1).max(100)).max(30).default([]),
+});
+export type CustomExerciseActivity = z.infer<typeof customExerciseActivitySchema>;
+export type ExerciseOriginFilter = z.infer<typeof exerciseOriginFilterSchema>;
+export type CustomExerciseInput = z.infer<typeof customExerciseInputSchema>;
 export const setSchema = z.object({
   set_number: z.number().int().positive(),
   reps: z.number().int().nullable(),
