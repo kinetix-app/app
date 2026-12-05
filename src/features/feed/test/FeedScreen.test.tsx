@@ -315,9 +315,11 @@ test('tapping a shared workout shows every exercise and set', async () => {
       },
     ],
   });
-  renderFeed();
+  const onComposerOpenChange = jest.fn();
+  renderFeed({ onComposerOpenChange });
   fireEvent.press(await screen.findByRole('button', { name: 'See Bob’s workout' }));
   const bench = await screen.findByTestId('workout-exercise-0');
+  expect(onComposerOpenChange).toHaveBeenLastCalledWith(true);
   expect(screen.getByRole('header', { name: 'Workout detail' })).toBeTruthy();
   expect(screen.getByRole('header', { name: 'Exercise results' })).toBeTruthy();
   expect(screen.getByRole('header', { name: 'Strength A' })).toBeTruthy();
@@ -351,6 +353,7 @@ test('tapping a shared workout shows every exercise and set', async () => {
   expect(feedApi.workout).toHaveBeenCalledWith(10, expect.any(AbortSignal));
   fireEvent.press(screen.getByRole('button', { name: 'Back to feed' }));
   expect(await screen.findByText('Leg day done')).toBeTruthy();
+  expect(onComposerOpenChange).toHaveBeenLastCalledWith(false);
 });
 
 test('a workout that is no longer available says so', async () => {

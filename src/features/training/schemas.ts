@@ -190,6 +190,24 @@ export const completionInputSchema = z
 // The default also supports responses from servers that predate workout titles.
 export const workoutTitleSchema = z.string().trim().min(1).default('Training session');
 
+export const sessionUpdateSchema = z.object({
+  title: z.string().trim().min(1, 'Enter a workout title.').max(150),
+  exercises: z
+    .array(
+      z.object({
+        exercise_id: entityId,
+        sets: z.array(plannedSetSchema).max(100),
+      }),
+    )
+    .min(1, 'Add at least one exercise with at least one set.')
+    .max(500)
+    .refine(
+      (items) => items.some((item) => item.sets.length > 0),
+      'Add at least one exercise with at least one set.',
+    ),
+});
+export type SessionUpdateInput = z.infer<typeof sessionUpdateSchema>;
+
 export const completedSessionSchema = z.object({
   id: entityId,
   client_session_id: z.uuid().nullable(),
@@ -204,6 +222,7 @@ export const completedSessionSchema = z.object({
     .string()
     .regex(/^\d+(\.\d+)?$/)
     .optional(),
+  has_closed_league_round: z.boolean().optional(),
   exercises: z.array(
     z.object({
       id: entityId,

@@ -618,6 +618,18 @@
     "onlyALeagueAdminCanDoThat": "Solo un administrador de la liga puede hacer eso."
   },
   "training": {
+    "editWorkout": "Editar entrenamiento",
+    "edit": "Editar",
+    "saveWorkout": "Guardar entrenamiento",
+    "workoutTitle": "Título del entrenamiento",
+    "enterAWorkoutTitle": "Introduce un título para el entrenamiento.",
+    "recordAtLeastOneSet": "Añade al menos un ejercicio con al menos una serie.",
+    "checkTheWorkoutFields": "Revisa los campos del entrenamiento.",
+    "durationIsPreserved": "La duración registrada no cambia al editar.",
+    "closedLeagueRoundNotice": "Las rondas de liga ya cerradas no se recalcularán.",
+    "closedLeagueRoundInfo": "Información de ronda cerrada",
+    "closedLeagueRoundTooltip": "Este entrenamiento pertenece a una ronda de liga ya cerrada. Al editarlo se actualizan tu historial y publicaciones, pero las puntuaciones de rondas cerradas no cambian.",
+    "backToWorkoutDetail": "Volver al detalle del entrenamiento",
     "allBodyParts_46db89": "Todas las zonas musculares",
     "filters_31c8f6": "Filtros",
     "closeBodyPartFilters_65c708": "Cerrar filtros de zonas musculares",
