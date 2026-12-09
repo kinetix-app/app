@@ -634,6 +634,53 @@ test('deleting your post asks first and removes it after confirmation', async ()
   expect(await screen.findByText('No posts yet')).toBeTruthy();
 });
 
+test('a Jam workout can be shared as done together, and the post says so', async () => {
+  const jam = {
+    id: 5,
+    title: 'Leg day',
+    partners: [{ id: 3, display_name: 'Ana', has_picture: false }],
+  };
+  jest.mocked(feedApi.workoutOptions).mockResolvedValue({
+    items: [{ ...workout, jam }],
+    selected: null,
+  });
+  const together = makePost({ id: 12, is_mine: true, workout: { ...workout, jam } });
+  jest.mocked(feedApi.create).mockResolvedValue(together);
+  renderFeed();
+  await screen.findByText('Leg day done');
+  fireEvent.press(screen.getByRole('button', { name: 'New post' }));
+  await selectWorkout();
+  const option = await screen.findByRole('checkbox', { name: 'Show that you trained with Ana' });
+  expect(option.props.accessibilityState.checked).toBe(true);
+  fireEvent.press(option);
+  expect(option.props.accessibilityState.checked).toBe(false);
+  fireEvent.press(option);
+  fireEvent.press(screen.getByRole('button', { name: 'Share' }));
+  await waitFor(() =>
+    expect(feedApi.create).toHaveBeenCalledWith(expect.objectContaining({ jamId: 5 })),
+  );
+  expect(await screen.findByText('Done together with Ana in a Jam')).toBeTruthy();
+});
+
+test('unchecking the Jam option shares the workout without partners', async () => {
+  const jam = { id: 5, title: 'Leg day', partners: [{ id: 3, display_name: 'Ana' }] };
+  jest.mocked(feedApi.workoutOptions).mockResolvedValue({
+    items: [
+      { ...workout, jam: { ...jam, partners: [{ ...jam.partners[0], has_picture: false }] } },
+    ],
+    selected: null,
+  });
+  jest.mocked(feedApi.create).mockResolvedValue(makePost({ id: 13, is_mine: true }));
+  renderFeed();
+  await screen.findByText('Leg day done');
+  fireEvent.press(screen.getByRole('button', { name: 'New post' }));
+  await selectWorkout();
+  fireEvent.press(await screen.findByRole('checkbox', { name: 'Show that you trained with Ana' }));
+  fireEvent.press(screen.getByRole('button', { name: 'Share' }));
+  await waitFor(() => expect(feedApi.create).toHaveBeenCalled());
+  expect(jest.mocked(feedApi.create).mock.calls[0][0]).not.toHaveProperty('jamId');
+});
+
 test('without finished workouts a caption alone can be posted', async () => {
   jest.mocked(feedApi.workoutOptions).mockResolvedValue({ items: [], selected: null });
   const free = makePost({

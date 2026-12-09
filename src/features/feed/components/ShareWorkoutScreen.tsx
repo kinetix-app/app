@@ -24,6 +24,7 @@ import { ApiError } from '@/services/apiClient';
 import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
 import { feedApi, type PostPhoto } from '../api';
 import { workoutOptionsKey } from '../cache';
+import { partnerNames } from './PostCard';
 import {
   MAX_POST_CAPTION,
   MAX_POST_DESCRIPTION,
@@ -62,6 +63,7 @@ export function ShareWorkoutScreen({
   const [caption, setCaption] = useState('');
   const [description, setDescription] = useState('');
   const [photos, setPhotos] = useState<PostPhoto[]>([]);
+  const [together, setTogether] = useState(true);
   const [error, setError] = useState('');
   const [photoError, setPhotoError] = useState('');
   const [discardOpen, setDiscardOpen] = useState(false);
@@ -140,6 +142,7 @@ export function ShareWorkoutScreen({
         description,
         visibility: 'FRIENDS',
         photos,
+        ...(together && selected?.jam?.partners.length ? { jamId: selected.jam.id } : {}),
       });
     } catch (error_) {
       // Keep every entered value so the person can correct and retry.
@@ -224,6 +227,26 @@ export function ShareWorkoutScreen({
           onPreview={setDetailSessionId}
           onSelect={setChosen}
         />
+        {selected?.jam?.partners.length ? (
+          <Pressable
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: together, disabled: pending }}
+            disabled={pending}
+            onPress={() => setTogether(!together)}
+            style={[styles.together, { backgroundColor: p['surface-200'] }]}
+          >
+            <Feather
+              name={together ? 'check-square' : 'square'}
+              size={22}
+              color={together ? p['brand-ink'] : p['ink-muted']}
+            />
+            <Text style={[textStyles.body, { color: p.ink, flex: 1 }]}>
+              {getTranslation(language)('feed.showThatYouTrainedWith', {
+                names: partnerNames(selected.jam.partners),
+              })}
+            </Text>
+          </Pressable>
+        ) : null}
         <PostPhotos
           photos={photos}
           pending={pending}
@@ -536,6 +559,13 @@ const styles = StyleSheet.create({
   scrim: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing['space-6'] },
   dialog: { width: '100%', maxWidth: 420 },
   photos: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing['space-3'] },
+  together: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing['space-3'],
+    padding: spacing['space-3'],
+    borderRadius: radii['radius-md'],
+  },
   thumbnail: { width: 88, height: 88, borderRadius: radii['radius-md'] },
   remove: {
     position: 'absolute',

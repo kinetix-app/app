@@ -33,6 +33,11 @@ export const workoutSummarySchema = z.object({
   // Decimal text in kilograms, rounded by the backend to 0.01 kg.
   total_volume_kg: z.string().regex(/^\d+(\.\d+)?$/),
   exercises: z.array(z.string()),
+  // The Jam the workout was done in; on posts only when the author chose to show it.
+  jam: z
+    .object({ id: entityId, title: z.string(), partners: z.array(postAuthorSchema) })
+    .nullable()
+    .optional(),
 });
 
 export const workoutOptionsSchema = z.object({
@@ -42,7 +47,7 @@ export const workoutOptionsSchema = z.object({
 
 const decimalText = z.string().regex(/^\d+(\.\d+)?$/);
 
-const workoutSetSchema = z.object({
+export const workoutSetSchema = z.object({
   set_number: z.number().int(),
   reps: count.nullable(),
   weight_kg: decimalText.nullable(),

@@ -1,7 +1,14 @@
 import { getTranslation } from '@/i18n/catalog';
 import { LanguageProvider, useLanguage, type Language } from '@/i18n/Language';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { ActivityIndicator, Modal, Pressable, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { PrivateQueryProvider } from '@/providers/PrivateQueryProvider';
@@ -29,6 +36,7 @@ import { FeedScreen } from '@/features/feed';
 import { countLabel } from '@/features/feed/format';
 import { FriendsScreen, friendsApi, requestsKey } from '@/features/friends';
 import { LeaguesScreen } from '@/features/leagues';
+import { clearJamLink, pendingJamLink, subscribeJamLink } from '@/features/jams';
 import { FormCheckProvider } from '@/features/formcheck';
 import { Button, ui } from '@/features/training/components/ui';
 import { SessionWorkoutDetail } from '@/features/training/components/SessionWorkoutDetail';
@@ -99,6 +107,9 @@ function HomeNavigation({
   const session = useSession();
   const [tab, setTab] = useState<HomeTab>(initialTab);
   const [routineEditing, setRoutineEditing] = useState(false);
+  // A Jam link opens on the Workout tab, which shows the invitation.
+  const jamLink = useSyncExternalStore(subscribeJamLink, pendingJamLink, pendingJamLink);
+  const handleJamLink = useCallback(() => clearJamLink(), []);
   // Pending requests drive the Profile badge; refreshed periodically while signed in.
   const requests = useQuery({
     queryKey: requestsKey(accountId),
@@ -116,6 +127,12 @@ function HomeNavigation({
     setAddingFood(false);
     setVisited((current) => (current.includes(next) ? current : [...current, next]));
     setTab(next);
+  }
+  // Switch to the Workout tab once for each newly opened Jam link.
+  const [openedJamLink, setOpenedJamLink] = useState<string | null>(null);
+  if (jamLink && jamLink !== openedJamLink) {
+    setOpenedJamLink(jamLink);
+    select('workout');
   }
   const [composerOpen, setComposerOpen] = useState(false);
   const [composeSessionId, setComposeSessionId] = useState<number | null>(null);
@@ -330,7 +347,15 @@ function HomeNavigation({
         />
       );
     if (item === 'workout')
-      return <TrainingWorkspace accountId={accountId} onEditingChange={setRoutineEditing} />;
+      return (
+        <TrainingWorkspace
+          accountId={accountId}
+          active={tab === 'workout'}
+          onEditingChange={setRoutineEditing}
+          jamLink={jamLink}
+          onJamLinkHandled={handleJamLink}
+        />
+      );
     return (
       <NutritionDiaryScreen
         accountId={accountId}
