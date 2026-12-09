@@ -10,6 +10,8 @@ import { SessionHost } from '../components/SessionHost';
 import { LanguageProvider, type Language } from '@/i18n/Language';
 
 import { trainingApi } from '../api';
+import { jamsApi } from '@/features/jams/api';
+import { ApiError } from '@/services/apiClient';
 import { exampleExercise, exampleRoutine } from './fixtures';
 
 async function selectActivityFilter(activity: 'All' | 'Gym' | 'Cardio') {
@@ -152,6 +154,21 @@ jest.mock('../api', () => ({
     uploadPicture: jest.fn(),
     removePicture: jest.fn(),
     picture: jest.fn(),
+  },
+}));
+
+jest.mock('@/features/jams/api', () => ({
+  ...jest.requireActual('@/features/jams/api'),
+  jamLinkUrl: (token: string) => `kinetix://jam/${token}`,
+  jamsApi: {
+    list: jest.fn(),
+    detail: jest.fn(),
+    create: jest.fn(),
+    link: jest.fn(),
+    end: jest.fn(),
+    workout: jest.fn(),
+    preview: jest.fn(),
+    join: jest.fn(),
   },
 }));
 
@@ -1763,6 +1780,72 @@ test('removing an activity badge preserves search, body parts and staged exercis
   expect(screen.queryByLabelText('Remove Cardio filter')).toBeNull();
   expect(screen.getByLabelText('Search exercises').props.value).toBe('Bench');
   expect(screen.getByText('Add exercises (1)')).toBeTruthy();
+});
+
+test('a routine starts a Jam, shows its link and starts the Jam workout tagged with it', async () => {
+  const jam = {
+    id: 7,
+    title: 'Push',
+    creator: { id: 1, display_name: 'Alice', has_picture: false },
+    created_at: '2026-12-03T10:00:00Z',
+    expires_at: '2026-12-04T10:00:00Z',
+    ended_at: null,
+    is_open: true,
+    is_creator: true,
+    participant_count: 1,
+    participants: [
+      {
+        person: { id: 1, display_name: 'Alice', has_picture: false },
+        joined_at: '2026-12-03T10:00:00Z',
+        finished: false,
+      },
+    ],
+    my_session_id: null,
+  };
+  jest
+    .mocked(jamsApi.create)
+    .mockRejectedValueOnce(new ApiError(422))
+    .mockResolvedValue({ jam, link: { token: 'abc', expires_at: jam.expires_at } });
+  jest.mocked(jamsApi.detail).mockResolvedValue(jam);
+  jest.mocked(jamsApi.workout).mockResolvedValue({
+    title: 'Push',
+    exercises: [
+      {
+        exercise: exampleExercise,
+        sets: [
+          { set_number: 1, reps: 8, weight_kg: '60.00', duration_seconds: null, distance_km: null },
+        ],
+      },
+    ],
+    skipped_exercises: [],
+  });
+  render(<TrainingWorkspace accountId={1} onSignOut={jest.fn()} />);
+  await openRoutineActions();
+  fireEvent.press(screen.getByLabelText('Start a Jam with Push'));
+  expect(
+    await screen.findByText('Add at least one exercise to the routine before starting a Jam.'),
+  ).toBeTruthy();
+  fireEvent.press(screen.getByLabelText('Start a Jam with Push'));
+  expect(await screen.findByText('kinetix://jam/abc')).toBeTruthy();
+  expect(jamsApi.create).toHaveBeenLastCalledWith(exampleRoutine.id);
+  // The harness renders its own blank-workout button after the workspace.
+  fireEvent.press(screen.getAllByRole('button', { name: 'Start workout' })[0]);
+  await waitFor(() =>
+    expect(trainingApi.saveDraft).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ jam_id: 7, routine_id: null, name: 'Push' }),
+      expect.anything(),
+    ),
+  );
+});
+
+test('the Jams button lists Jams and back returns to the routines', async () => {
+  jest.mocked(jamsApi.list).mockResolvedValue({ items: [] });
+  render(<TrainingWorkspace accountId={1} onSignOut={jest.fn()} />);
+  fireEvent.press(await screen.findByRole('button', { name: 'Jams' }));
+  expect(await screen.findByText(/No Jams yet/)).toBeTruthy();
+  fireEvent.press(screen.getByLabelText('Back to workouts'));
+  expect(await screen.findByLabelText('Routine actions for Push')).toBeTruthy();
 });
 
 test('toggles exercise bookmarks with confirmed state and handles failure in routine picker', async () => {

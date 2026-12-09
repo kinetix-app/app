@@ -224,6 +224,7 @@ export type CompletedSession = z.infer<typeof completedSessionSchema>;
 
 export const draftSnapshotSchema = z.object({
   routine_id: entityId.nullable(),
+  jam_id: entityId.nullable().optional(),
   name: z.string().min(1).max(150),
   started_at: z.iso.datetime({ offset: true }),
   exercises: z

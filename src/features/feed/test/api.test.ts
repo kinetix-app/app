@@ -96,6 +96,18 @@ test('friends calls use the people and friends routes', () => {
   expect(requestsKey(1)).toEqual(['friends', 1, 'requests']);
 });
 
+test('a post form names the Jam only when one is chosen', () => {
+  const base = {
+    trainingSessionId: 7,
+    caption: '',
+    description: '',
+    visibility: 'FRIENDS',
+    photos: [],
+  } as const;
+  expect(buildPostForm({ ...base, jamId: 5 }).get('jam_id')).toBe('5');
+  expect(buildPostForm(base).get('jam_id')).toBeNull();
+});
+
 test('league result post options and multipart form carry league fields and LEAGUE visibility', () => {
   void feedApi.leagueResultOptions(null, signal);
   void feedApi.leagueResultOptions(41, signal);

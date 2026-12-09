@@ -216,3 +216,29 @@ test('frozen retry survives an unavailable catalogue entry', async () => {
   expect(result.frozen).toEqual(frozen);
   expect(result.exercises[0].exercise).toEqual(draft.exercises[0].exercise);
 });
+
+test('a workout started from a Jam keeps its Jam in synced and restored snapshots', async () => {
+  const seed = {
+    title: 'Leg day',
+    jamId: 7,
+    exercises: [
+      {
+        exercise: exampleExercise,
+        sets: [{ reps: 8, weight_kg: '60.00', duration_seconds: null, distance_km: null }],
+      },
+    ],
+  };
+  const draft = createSessionDraft(11, seed);
+  expect(sessionDraftSchema.parse(draft).jamId).toBe(7);
+  expect(draft.routineId).toBeNull();
+  expect(draftSnapshot(draft).jam_id).toBe(7);
+  const solo = draftSnapshot(createSessionDraft(11, { ...seed, jamId: undefined }));
+  expect('jam_id' in solo).toBe(false);
+  const restored = await restoreServerDraft(
+    11,
+    { ...draftSnapshot(draft), client_session_id: draft.clientId, exercises: [], state: 'draft' },
+    null,
+    async () => exampleExercise,
+  );
+  expect(restored.jamId).toBe(7);
+});

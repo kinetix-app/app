@@ -162,6 +162,16 @@ function PostBody({
           ) : null}
         </View>
       ) : null}
+      {post.workout?.jam?.partners.length ? (
+        <View style={styles.together}>
+          <Ionicons name="people-outline" size={18} color={p['brand-ink']} />
+          <Text style={[textStyles['body-sm'], { color: p['brand-ink'], flex: 1 }]}>
+            {getTranslation(language)('feed.doneTogetherWith', {
+              names: partnerNames(post.workout.jam.partners),
+            })}
+          </Text>
+        </View>
+      ) : null}
       {post.workout ? (
         <PostWorkoutSummary
           workout={post.workout}
@@ -174,6 +184,13 @@ function PostBody({
       ) : null}
     </>
   );
+}
+
+/** "Bob", "Bob and Ana" or "Bob, Ana and Carl" in the person's language. */
+export function partnerNames(partners: readonly { display_name: string | null }[]) {
+  const names = partners.map((person) => person.display_name ?? '—');
+  if (names.length < 3) return names.join(' & ');
+  return `${names.slice(0, -1).join(', ')} & ${names.at(-1)}`;
 }
 
 function PostLikeError({
@@ -414,6 +431,7 @@ const styles = StyleSheet.create({
   },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing['space-3'] },
   copy: { gap: spacing['space-1'] },
+  together: { flexDirection: 'row', alignItems: 'center', gap: spacing['space-2'] },
   actions: { flexDirection: 'row', gap: spacing['space-4'] },
   action: {
     minHeight: sizes['tap-min'],
