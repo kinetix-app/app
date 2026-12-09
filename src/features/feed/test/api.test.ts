@@ -107,3 +107,27 @@ test('a post form names the Jam only when one is chosen', () => {
   expect(buildPostForm({ ...base, jamId: 5 }).get('jam_id')).toBe('5');
   expect(buildPostForm(base).get('jam_id')).toBeNull();
 });
+
+test('league result post options and multipart form carry league fields and LEAGUE visibility', () => {
+  void feedApi.leagueResultOptions(null, signal);
+  void feedApi.leagueResultOptions(41, signal);
+  expect(jest.mocked(apiClient.get).mock.calls.map(([path]) => path)).toEqual([
+    '/api/v1/posts/league-result-options',
+    '/api/v1/posts/league-result-options?selected_result_id=41',
+  ]);
+  const form = buildPostForm({
+    trainingSessionId: null,
+    leagueId: 9,
+    leagueResultId: 41,
+    postType: 'LEAGUE_PENALTY',
+    caption: '  Penalty time  ',
+    description: '  50 burpees  ',
+    visibility: 'LEAGUE',
+    photos: [],
+  });
+  expect(form.get('league_id')).toBe('9');
+  expect(form.get('league_result_id')).toBe('41');
+  expect(form.get('post_type')).toBe('LEAGUE_PENALTY');
+  expect(form.get('visibility')).toBe('LEAGUE');
+  expect(form.get('training_session_id')).toBeNull();
+});

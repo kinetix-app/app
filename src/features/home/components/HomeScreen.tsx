@@ -37,6 +37,7 @@ import { countLabel } from '@/features/feed/format';
 import { FriendsScreen, friendsApi, requestsKey } from '@/features/friends';
 import { LeaguesScreen } from '@/features/leagues';
 import { clearJamLink, pendingJamLink, subscribeJamLink } from '@/features/jams';
+import type { ComposeLeagueResult } from '@/features/leagues/schemas';
 import { FormCheckProvider } from '@/features/formcheck';
 import { Button, ui } from '@/features/training/components/ui';
 import { SessionWorkoutDetail } from '@/features/training/components/SessionWorkoutDetail';
@@ -117,7 +118,7 @@ function HomeNavigation({
     refetchInterval: 60000,
   });
   const incomingRequests = requests.data?.incoming.length ?? 0;
-  const [leagueDetailOpen, setLeagueDetailOpen] = useState(false);
+  const [leagueFullScreen, setLeagueFullScreen] = useState(false);
   const [visited, setVisited] = useState<HomeTab[]>([initialTab]);
   const [profileOrigin, setProfileOrigin] = useState<ProfileOrigin>(
     initialTab === 'profile' ? 'home' : initialTab,
@@ -136,10 +137,18 @@ function HomeNavigation({
   }
   const [composerOpen, setComposerOpen] = useState(false);
   const [composeSessionId, setComposeSessionId] = useState<number | null>(null);
+  const [composeLeagueResult, setComposeLeagueResult] = useState<ComposeLeagueResult | null>(null);
   const [viewingFinished, setViewingFinished] = useState(false);
   /** Opens the Feed's new-post screen with a completed workout selected. */
   function shareWorkout(sessionId: number) {
+    setComposeLeagueResult(null);
     setComposeSessionId(sessionId);
+    select('home');
+  }
+  /** Opens the Feed's new-post screen with a saved league round result or penalty preselected. */
+  function shareLeagueResult(draft: ComposeLeagueResult) {
+    setComposeSessionId(null);
+    setComposeLeagueResult(draft);
     select('home');
   }
   function shareFinishedWorkout(sessionId: number) {
@@ -303,7 +312,11 @@ function HomeNavigation({
             resume: () => session.change((value) => ({ ...value, minimized: false })),
           }}
           composeSessionId={composeSessionId}
-          onComposeClosed={() => setComposeSessionId(null)}
+          composeLeagueResult={composeLeagueResult}
+          onComposeClosed={() => {
+            setComposeSessionId(null);
+            setComposeLeagueResult(null);
+          }}
           onComposerOpenChange={setComposerOpen}
           onFindFriends={() => openProfile('friends')}
           profileButton={
@@ -343,7 +356,8 @@ function HomeNavigation({
           accountId={accountId}
           initialInvitation={initialInvitation}
           active={tab === 'league'}
-          onDetailOpenChange={setLeagueDetailOpen}
+          onFullScreenChange={setLeagueFullScreen}
+          onShareResult={shareLeagueResult}
         />
       );
     if (item === 'workout')
@@ -386,9 +400,10 @@ function HomeNavigation({
         ))}
       </SessionHost>
       {!addingFood &&
-      (tab !== 'home' || (!composerOpen && composeSessionId === null)) &&
+      (tab !== 'home' ||
+        (!composerOpen && composeSessionId === null && composeLeagueResult === null)) &&
       (tab !== 'workout' || !routineEditing) &&
-      (tab !== 'league' || !leagueDetailOpen) &&
+      (tab !== 'league' || !leagueFullScreen) &&
       (tab !== 'profile' || profilePanel !== 'progress') ? (
         <BottomBar
           tab={tab}

@@ -58,11 +58,11 @@ beforeEach(() => {
 test('Spanish compact editor rejects unsupported photos and stages a valid replacement', async () => {
   jest.mocked(ImagePicker.launchImageLibraryAsync).mockResolvedValueOnce({
     canceled: false,
-    assets: [{ ...asset, mimeType: 'image/gif' }],
+    assets: [{ ...asset, mimeType: 'image/svg+xml' }],
   });
   show('es', true);
   fireEvent.press(screen.getByLabelText('Elegir foto'));
-  expect(await screen.findByText('Elige una imagen JPEG, PNG o WebP.')).toBeTruthy();
+  expect(await screen.findByText('Elige una imagen compatible.')).toBeTruthy();
   expect(onDraftChange).not.toHaveBeenCalled();
   fireEvent.press(screen.getByLabelText('Elegir foto'));
   expect(await screen.findByText('Nueva foto · Guarda para aplicar')).toBeTruthy();
@@ -72,8 +72,9 @@ test('Spanish compact editor rejects unsupported photos and stages a valid repla
   expect(uploadProfilePicture).not.toHaveBeenCalled();
 });
 
-test('selection previews and removal stay local without any upload controls or writes', async () => {
+test('selection previews and removal stay local without format-list copy or upload controls', async () => {
   show();
+  expect(screen.queryByText(/JPEG, PNG or WebP/i)).toBeNull();
   fireEvent.press(screen.getByLabelText('Choose picture'));
   await screen.findByText('Picture ready · saved when you confirm');
   expect(screen.getByLabelText('Profile picture').props.source.uri).toBe(asset.uri);
@@ -104,7 +105,7 @@ test('permission denial, cancellation and oversized files never upload', async (
     .mocked(ImagePicker.launchImageLibraryAsync)
     .mockResolvedValueOnce({ canceled: false, assets: [{ ...asset, fileSize: 6000000 }] });
   fireEvent.press(screen.getByLabelText('Choose picture'));
-  await screen.findByText('Choose a picture smaller than 5 MB.');
+  await screen.findByText('Choose an image smaller than 5 MB.');
   expect(uploadProfilePicture).not.toHaveBeenCalled();
   expect(removeProfilePicture).not.toHaveBeenCalled();
 });

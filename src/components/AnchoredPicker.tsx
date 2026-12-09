@@ -358,9 +358,9 @@ function PickerOptionRow<Value>({
   onAction: (action: () => void) => void;
 }>) {
   const p = usePalette();
-  const action = checked ? undefined : option.action;
+  const action = option.action;
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, { gap: spacing['space-1'] }]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={option.label}
@@ -372,6 +372,7 @@ function PickerOptionRow<Value>({
           styles.row,
           {
             flex: 1,
+            minWidth: 0,
             minHeight: sizes['tap-min'],
             padding: spacing['space-2'],
             borderRadius: radii['radius-md'],
@@ -385,24 +386,20 @@ function PickerOptionRow<Value>({
             <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>{option.detail}</Text>
           ) : null}
         </View>
-        {inlinePreview || action || checked ? (
-          <View style={(inlinePreview || Boolean(action)) && styles.action}>
-            {checked ? (
-              <Ionicons
-                testID="picker-option-check"
-                name="checkmark"
-                size={checkSize}
-                color={p.ink}
-              />
-            ) : null}
+        {checked ? (
+          <View style={styles.action}>
+            <Ionicons
+              testID="picker-option-check"
+              name="checkmark"
+              size={checkSize}
+              color={p.ink}
+            />
           </View>
+        ) : inlinePreview && !action ? (
+          <View style={styles.action} />
         ) : null}
       </Pressable>
-      {action ? (
-        <View style={styles.trailingAction}>
-          <OptionActionButton action={action} onPress={onAction} />
-        </View>
-      ) : null}
+      {action ? <OptionActionButton action={action} onPress={onAction} /> : null}
     </View>
   );
 }

@@ -11,6 +11,8 @@ function auth(second = false) {
   if (!user || !pass) throw new Error('Isolated acceptance credentials required');
   return { Authorization: `Basic ${Buffer.from(`${user}:${pass}`).toString('base64')}` };
 }
+const sampleGif = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64');
+
 async function choose(page: Page, filename: string, replace = false) {
   const selection = page.waitForEvent('filechooser');
   await page
@@ -18,6 +20,18 @@ async function choose(page: Page, filename: string, replace = false) {
     .click();
   await (await selection).setFiles(resolve('assets/images', filename));
   await expect(page.getByRole('img', { name: 'Profile picture', exact: true })).toBeVisible();
+}
+
+async function choosePayload(
+  page: Page,
+  payload: { name: string; mimeType: string; buffer: Buffer },
+  replace = false,
+) {
+  const selection = page.waitForEvent('filechooser');
+  await page
+    .getByRole('button', { name: replace ? 'Replace picture' : 'Choose picture', exact: true })
+    .click();
+  await (await selection).setFiles(payload);
 }
 async function signIn(page: Page) {
   await page.goto('/');
@@ -40,6 +54,7 @@ test('profile photo writes happen only on Save and remain private across replace
     if (request.url().endsWith(path) && request.method() !== 'GET') photoWrites += 1;
   });
   await choose(page, 'icon.png');
+  await expect(page.getByText(/JPEG, PNG or WebP/i)).toHaveCount(0);
   expect(photoWrites).toBe(0);
   expect((await fetch(`${api}${path}`, { headers: auth() })).status).toBe(404);
   await page.emulateMedia({ colorScheme: 'light' });
@@ -60,7 +75,7 @@ test('profile photo writes happen only on Save and remain private across replace
   ).toBeVisible();
   const first = await fetch(`${api}${path}`, { headers: auth() });
   expect(first.status).toBe(200);
-  expect(first.headers.get('content-type')).toContain('image/jpeg');
+  expect(first.headers.get('content-type')).toContain('image/webp');
   expect(first.headers.get('cache-control')).toContain('no-store');
   const firstBytes = Buffer.from(await first.arrayBuffer());
   expect((await fetch(`${api}${path}`)).status).toBe(401);
@@ -69,7 +84,15 @@ test('profile photo writes happen only on Save and remain private across replace
   await page.getByRole('button', { name: 'Open profile', exact: true }).click();
   await page.getByRole('button', { name: 'Edit profile', exact: true }).click();
   const writesBefore = photoWrites;
-  await choose(page, 'android-icon-background.png', true);
+  await choosePayload(
+    page,
+    { name: 'oversized.png', mimeType: 'image/png', buffer: Buffer.alloc(5 * 1024 * 1024 + 1, 1) },
+    true,
+  );
+  await expect(page.getByRole('alert')).toContainText(/5 MB/i);
+  expect(photoWrites).toBe(writesBefore);
+  await choosePayload(page, { name: 'avatar.gif', mimeType: 'image/gif', buffer: sampleGif }, true);
+  await expect(page.getByRole('img', { name: 'Profile picture', exact: true })).toBeVisible();
   expect(photoWrites).toBe(writesBefore);
   await page.route(`**${path}`, async (route) => {
     if (route.request().method() === 'POST') await route.abort('failed');
@@ -89,6 +112,7 @@ test('profile photo writes happen only on Save and remain private across replace
     page.getByText('Acceptance Alice', { exact: true }).filter({ visible: true }),
   ).toBeVisible();
   const replaced = await fetch(`${api}${path}`, { headers: auth() });
+  expect(replaced.headers.get('content-type')).toContain('image/webp');
   expect(Buffer.from(await replaced.arrayBuffer())).not.toEqual(firstBytes);
   await page.reload();
   await signIn(page);

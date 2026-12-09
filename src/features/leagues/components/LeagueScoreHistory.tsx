@@ -6,7 +6,7 @@ import { ActivityIndicator, FlatList, Text, View } from 'react-native';
 import { screenContentStyle } from '@/components/ScreenHeader';
 import { SessionWorkoutDetailModal } from '@/features/training/components/SessionWorkoutDetail';
 import { spacing, textStyles, usePalette } from '@/theme/tokens';
-import { leaguesApi, leagueViewGcTime } from '../api';
+import { leaguesApi, leagueViewGcTime, type LeagueScoreCursor } from '../api';
 import type { ScoreHistoryMember } from '../schemas';
 import { LeagueContributionRow } from './LeagueContributionRow';
 import { LeaguePageHeader } from './LeaguePageHeader';
@@ -49,10 +49,13 @@ export function LeagueScoreHistory({
     gcTime: leagueViewGcTime,
     queryKey: ['leagues', accountId, leagueId, 'score-history', member.user_id],
     enabled: active,
-    initialPageParam: null as string | null,
+    initialPageParam: null as LeagueScoreCursor | null,
     queryFn: ({ pageParam, signal }) =>
       leaguesApi.scoreHistory(leagueId, member.user_id, pageParam, signal),
-    getNextPageParam: (page) => page.next_before ?? undefined,
+    getNextPageParam: (page) =>
+      page.next_before
+        ? { localDay: page.next_before, sessionId: page.next_before_session_id }
+        : undefined,
   });
   const following = () => {
     void history.fetchNextPage({ cancelRefetch: false });
@@ -87,7 +90,7 @@ export function LeagueScoreHistory({
           },
         ]}
         data={history.data?.pages.flatMap((page) => page.items) ?? []}
-        keyExtractor={(item) => item.local_day}
+        keyExtractor={(item) => String(item.session_id)}
         ListHeaderComponent={
           <View style={leagueStyles.section}>
             <LeaguePageHeader

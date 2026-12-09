@@ -2,35 +2,52 @@ import { getTranslation } from '@/i18n/catalog';
 import { useLanguage } from '@/i18n/Language';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import * as Linking from 'expo-linking';
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Keyboard,
+  Modal,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ScreenHeader, screenContentStyle } from '@/components/ScreenHeader';
 import { useHardwareBack } from '@/hooks/useHardwareBack';
 import { TextField } from '@/components/TextField';
 import { ApiError } from '@/services/apiClient';
-import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
+import { spacing, textStyles, usePalette } from '@/theme/tokens';
 import { leaguesApi } from '../api';
 import {
   createSchema,
   descriptionLimit,
   invitationToken,
+  legacyScoringRules,
   nameSchema,
+  type ComposeLeagueResult,
+  type RoundFrequency,
+  type ScoringRules,
   type ScoreHistoryMember,
 } from '../schemas';
+import { sameScoringRules } from '../scoringRules';
 import { LeagueAction, LeagueCard, LeagueIconButton, leagueStyles } from './LeagueUI';
 import { LeagueAvatar } from './LeagueAvatar';
 import { LeagueDialog } from './LeagueDialog';
 import { LeagueInvitationCard } from './LeagueInvitationCard';
 import { LeagueShareInvitation } from './LeagueShareInvitation';
 import { LeagueInformation } from './LeagueInformation';
+import { LeaguePenaltyEditor } from './LeaguePenaltyEditor';
+import { LeaguePicturePreview } from './LeaguePicturePreview';
 import { LeaguePageHeader } from './LeaguePageHeader';
+import { LeagueFrequencyPicker } from './LeagueFrequencyPicker';
 import { LeagueTimezonePicker } from './LeagueTimezonePicker';
 import { leagueConfigurationForm } from './leaguePicture';
 import { LeaguePictureEditor, type LeaguePictureDraft } from './LeaguePictureEditor';
 import { LeagueResults } from './LeagueResults';
 import { LeagueScoreHistory } from './LeagueScoreHistory';
+import { LeagueScoringSettings } from './LeagueScoringSettings';
 import { LeagueStandings } from './LeagueStandings';
 
 type LeagueListItemData = Awaited<ReturnType<typeof leaguesApi.list>>[number];
@@ -47,33 +64,39 @@ function LeagueListItem({
   const language = useLanguage();
 
   const p = usePalette();
+  const [previewUri, setPreviewUri] = useState<string>();
+  const closePreview = () => setPreviewUri(undefined);
   const position = league.current_week_position;
   let rankHint: string;
   let rankText: string;
   if (position === null) {
-    rankHint = getTranslation(language)('socialAdditional.weeklyRankUnavailable_5528ba');
+    rankHint = getTranslation(language)('leagues.roundRankUnavailable');
     rankText = rankHint;
   } else {
-    rankHint = getTranslation(language)('socialAdditional.weeklyRankHint', { position });
-    rankText = getTranslation(language)('socialAdditional.weeklyRankText', { position });
+    rankHint = getTranslation(language)('leagues.roundRankHint', { position });
+    rankText = getTranslation(language)('leagues.roundRankText', { position });
   }
   const hintVerb = getTranslation(language)('leagues.opensLeagueStandings');
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={league.name}
-      accessibilityHint={`${rankHint}, ${league.member_count} ${leagueMemberNoun(league.member_count, language)}. ${hintVerb}`}
-      onPress={onPress}
-      style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}
-    >
-      <LeagueCard>
-        <View style={leagueStyles.row}>
-          <LeagueAvatar
-            accountId={accountId}
-            path={league.picture_url}
-            name={league.name}
-            size={52}
-          />
+    <LeagueCard>
+      <View style={leagueStyles.row}>
+        <LeagueAvatar
+          accountId={accountId}
+          path={league.picture_url}
+          name={league.name}
+          size={52}
+          onOpenPicture={setPreviewUri}
+        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={league.name}
+          accessibilityHint={`${rankHint}, ${league.member_count} ${leagueMemberNoun(league.member_count, language)}. ${hintVerb}`}
+          onPress={onPress}
+          style={({ pressed }) => [
+            leagueStyles.row,
+            { flex: 1, minHeight: 52, opacity: pressed ? 0.75 : 1 },
+          ]}
+        >
           <View style={{ flex: 1, minWidth: 0, gap: spacing['space-1'] }}>
             <Text style={[textStyles['title-md'], { color: p.ink }]}>{league.name}</Text>
             <View
@@ -106,9 +129,14 @@ function LeagueListItem({
             </View>
           </View>
           <Ionicons name="chevron-forward" size={20} color={p['ink-muted']} />
-        </View>
-      </LeagueCard>
-    </Pressable>
+        </Pressable>
+      </View>
+      {previewUri ? (
+        <Modal animationType="fade" onRequestClose={closePreview}>
+          <LeaguePicturePreview name={league.name} uri={previewUri} onClose={closePreview} />
+        </Modal>
+      ) : null}
+    </LeagueCard>
   );
 }
 
@@ -138,12 +166,14 @@ export function LeaguesScreen({
   accountId,
   initialInvitation,
   active = true,
-  onDetailOpenChange,
+  onFullScreenChange,
+  onShareResult,
 }: Readonly<{
   accountId: number;
   initialInvitation?: string;
   active?: boolean;
-  onDetailOpenChange?: (open: boolean) => void;
+  onFullScreenChange?: (open: boolean) => void;
+  onShareResult?: (draft: ComposeLeagueResult) => void;
 }>) {
   const language = useLanguage();
 
@@ -152,25 +182,40 @@ export function LeaguesScreen({
   const key = ['leagues', accountId];
   const [selected, setSelected] = useState<number | null>(null);
   const [mode, setMode] = useState<'list' | 'create'>('list');
+  const [step, setStep] = useState(0);
+  const [penalties, setPenalties] = useState<string[]>([]);
+  const [penaltyInput, setPenaltyInput] = useState('');
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+
+  function goToStep(next: number) {
+    Keyboard.dismiss();
+    setError('');
+    setStep(next);
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  }
   const [joinOpen, setJoinOpen] = useState(false);
   const [information, setInformation] = useState(false);
   const [historyMember, setHistoryMember] = useState<ScoreHistoryMember | null>(null);
   const [editing, setEditing] = useState(false);
   const [picture, setPicture] = useState<LeaguePictureDraft>();
   const detailOpen = selected !== null;
+  const fullScreen = detailOpen || mode === 'create';
   useEffect(() => {
-    onDetailOpenChange?.(detailOpen);
-  }, [detailOpen, onDetailOpenChange]);
+    onFullScreenChange?.(fullScreen);
+  }, [fullScreen, onFullScreenChange]);
   const [pictureBusy, setPictureBusy] = useState(false);
   const [name, setName] = useState('');
   const [description, setDescription] = useState<string | null>(null);
   const [timezone, setTimezone] = useState(
     () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
   );
+  const [roundFrequency, setRoundFrequency] = useState<RoundFrequency>('weekly');
+  const [scoringRules, setScoringRules] = useState<ScoringRules>(legacyScoringRules);
   const [input, setInput] = useState('');
   const [token, setToken] = useState(initialInvitation ?? '');
   const [error, setError] = useState('');
   const [invite, setInvite] = useState('');
+  const [membershipAction, setMembershipAction] = useState<'leave' | 'delete' | null>(null);
   const list = useQuery({
     queryKey: key,
     queryFn: ({ signal }) => leaguesApi.list(signal),
@@ -192,6 +237,9 @@ export function LeaguesScreen({
             name,
             timezone,
             description: description?.trim() || null,
+            round_frequency: roundFrequency,
+            scoring_rules: scoringRules,
+            penalties,
           },
           picture ?? undefined,
         ),
@@ -217,6 +265,14 @@ export function LeaguesScreen({
             name,
             description: description?.trim() || null,
             remove_picture: picture === null,
+            ...(detail.data?.creator_id === accountId &&
+            roundFrequency !== detail.data.round_frequency
+              ? { round_frequency: roundFrequency }
+              : {}),
+            ...(detail.data?.creator_id === accountId &&
+            !sameScoringRules(scoringRules, detail.data.scoring_rules ?? legacyScoringRules)
+              ? { scoring_rules: scoringRules }
+              : {}),
           },
           picture ?? undefined,
         ),
@@ -259,8 +315,37 @@ export function LeaguesScreen({
     onSuccess: (league) => openInvitedLeague(league.id),
     onError: (e) => setError(message(e, language)),
   });
+  const changeMembership = useMutation({
+    mutationFn: async ({ leagueId, action }: { leagueId: number; action: 'leave' | 'delete' }) => {
+      try {
+        await (action === 'delete'
+          ? leaguesApi.deleteLeague(leagueId)
+          : leaguesApi.leaveLeague(leagueId));
+      } catch (error) {
+        // A retry can find the league already removed or inaccessible.
+        if (!(error instanceof ApiError && error.status === 404)) throw error;
+      }
+    },
+    onSuccess: async (_, { leagueId }) => {
+      await cache.cancelQueries({ queryKey: key, exact: true });
+      cache.setQueryData<LeagueListItemData[]>(key, (items) =>
+        items?.filter((item) => item.id !== leagueId),
+      );
+      setMembershipAction(null);
+      setInformation(false);
+      setSelected(null);
+      setInvite('');
+      setError('');
+      refresh();
+    },
+  });
   const pending =
-    create.isPending || save.isPending || generate.isPending || accept.isPending || pictureBusy;
+    create.isPending ||
+    save.isPending ||
+    generate.isPending ||
+    accept.isPending ||
+    changeMembership.isPending ||
+    pictureBusy;
   const button = (
     label: string,
     onPress: () => void,
@@ -298,11 +383,19 @@ export function LeaguesScreen({
     </View>
   );
   function back() {
+    if (membershipAction) {
+      if (!changeMembership.isPending) setMembershipAction(null);
+      return;
+    }
     if (historyMember) {
       setHistoryMember(null);
       return;
     }
     if (pending) return;
+    if (mode === 'create' && step > 0) {
+      goToStep(step - 1);
+      return;
+    }
     setPicture(undefined);
     setDescription(null);
     setError('');
@@ -330,7 +423,8 @@ export function LeaguesScreen({
       back();
       return true;
     },
-    handlesLeagueBack(active, detailOpen, information, Boolean(detail.data), detail.isError),
+    (active && mode === 'create') ||
+      handlesLeagueBack(active, detailOpen, information, Boolean(detail.data), detail.isError),
   );
   const leagueTitle =
     detail.data?.name ??
@@ -340,6 +434,8 @@ export function LeaguesScreen({
     if (detail.data?.role !== 'admin') return;
     setName(detail.data.name);
     setDescription(detail.data.description ?? '');
+    setRoundFrequency(detail.data.round_frequency);
+    setScoringRules(detail.data.scoring_rules ?? legacyScoringRules);
     setPicture(undefined);
     setError('');
     setEditing(true);
@@ -350,9 +446,23 @@ export function LeaguesScreen({
   }
 
   function renderHeader() {
+    if (mode === 'create') {
+      const t = getTranslation(language);
+      return (
+        <LeaguePageHeader
+          accountId={accountId}
+          title={t('socialAdditional.createLeague_213b52')}
+          picturePreview={picture?.uri}
+          backLabel={t(step > 0 ? 'leagues.previousStep' : 'socialAdditional.backToLeagues_6a66d5')}
+          navigationLabel={t(step > 0 ? 'leagues.previousStep' : 'socialAdditional.leagues_cb2765')}
+          onBack={back}
+          disabled={pending}
+        />
+      );
+    }
     const informationSubtitle = information
       ? getTranslation(language)('socialAdditional.leagueInformation_368170')
-      : undefined;
+      : getTranslation(language)('socialAdditional.standings_1527d5');
     const informationBackLabel = information
       ? getTranslation(language)('socialAdditional.backToLeague_945a6d')
       : getTranslation(language)('socialAdditional.backToLeagues_6a66d5');
@@ -363,6 +473,7 @@ export function LeaguesScreen({
     if (selected !== null)
       return (
         <LeaguePageHeader
+          key={selected}
           accountId={accountId}
           title={leagueTitle}
           picture={detail.data?.picture_url}
@@ -379,44 +490,12 @@ export function LeaguesScreen({
           onBack={back}
           disabled={pending}
           onOpen={!information && detail.data ? openInformation : undefined}
+          enlargePicture={!editing}
           navigationLabel={navigationLabel}
           onEdit={information && !editing && detail.data?.role === 'admin' ? beginEdit : undefined}
         />
       );
-    return renderListHeader();
-  }
-
-  function renderListHeader() {
-    return (
-      <ScreenHeader
-        title={
-          mode === 'create'
-            ? getTranslation(language)('socialAdditional.createLeague_213b52')
-            : 'FriendsLeague'
-        }
-        leading={
-          mode !== 'list' ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={getTranslation(language)('socialAdditional.backToLeagues_6a66d5')}
-              onPress={back}
-              disabled={pending}
-              accessibilityState={{ disabled: pending }}
-              style={{
-                minWidth: sizes['tap-min'],
-                minHeight: sizes['tap-min'],
-                borderRadius: radii['radius-pill'],
-                backgroundColor: p['surface-300'],
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Ionicons name="arrow-back" size={24} color={p.ink} />
-            </Pressable>
-          ) : undefined
-        }
-      />
-    );
+    return <ScreenHeader title="FriendsLeague" />;
   }
 
   function renderLeagueList() {
@@ -512,6 +591,23 @@ export function LeaguesScreen({
             />
             {field(getTranslation(language)('socialAdditional.leagueName_e3b560'), name, setName)}
             {descriptionField(description ?? '')}
+            {league.creator_id === accountId ? (
+              <>
+                <LeagueFrequencyPicker
+                  value={roundFrequency}
+                  onChange={setRoundFrequency}
+                  disabled={pending}
+                />
+                <LeagueScoringSettings
+                  value={scoringRules}
+                  onChange={setScoringRules}
+                  disabled={pending}
+                />
+                <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+                  {getTranslation(language)('leagues.roundFrequencyEditHelp')}
+                </Text>
+              </>
+            ) : null}
             {renderDetailError()}
             {button(
               save.isPending
@@ -558,6 +654,23 @@ export function LeaguesScreen({
               ) : undefined
             }
           >
+            <View style={[leagueStyles.row, { flexWrap: 'wrap' }]}>
+              <LeagueAction
+                compact
+                label={getTranslation(language)('leagues.leaveLeague')}
+                icon="exit-outline"
+                onPress={() => openMembershipDialog('leave')}
+              />
+              {isAdmin ? (
+                <LeagueAction
+                  compact
+                  variant="danger"
+                  label={getTranslation(language)('leagues.deleteLeague')}
+                  icon="trash-outline"
+                  onPress={() => openMembershipDialog('delete')}
+                />
+              ) : null}
+            </View>
             {renderDetailError()}
           </LeagueInformation>
         )}
@@ -565,71 +678,156 @@ export function LeaguesScreen({
     );
   }
 
+  function renderCreate() {
+    const t = getTranslation(language);
+    const stepTitles = [
+      'leagues.identification',
+      'leagues.scoresAndRules',
+      'leagues.penalties',
+    ] as const;
+
+    function next() {
+      if (step === 0) {
+        const result = createSchema.safeParse({
+          name,
+          timezone,
+          description: description?.trim() || null,
+        });
+        if (!result.success) {
+          const message = result.error.issues[0].message;
+          setError(
+            language === 'es' && message === 'Enter a league name.'
+              ? 'Introduce un nombre para la liga.'
+              : message,
+          );
+          return;
+        }
+      }
+      goToStep(step + 1);
+    }
+
+    return (
+      <LeagueCard>
+        <View style={{ gap: spacing['space-1'] }}>
+          <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+            {t('leagues.creationStep', { step: step + 1 })}
+          </Text>
+          <Text accessibilityRole="header" style={[textStyles['title-md'], { color: p.ink }]}>
+            {t(stepTitles[step])}
+          </Text>
+        </View>
+        {step === 0 ? (
+          <>
+            <LeaguePictureEditor
+              accountId={accountId}
+              name={name}
+              draft={picture}
+              onChange={setPicture}
+              onBusy={setPictureBusy}
+              disabled={pending}
+            />
+            {field(t('socialAdditional.leagueName_e3b560'), name, setName)}
+            {descriptionField(description ?? '')}
+            <LeagueTimezonePicker value={timezone} onChange={setTimezone} disabled={pending} />
+            <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+              {t('socialAdditional.theTimezoneCannotBeChangedAfter_9dcae3')}
+            </Text>
+          </>
+        ) : null}
+        {step === 1 ? (
+          <>
+            <LeagueFrequencyPicker
+              value={roundFrequency}
+              onChange={setRoundFrequency}
+              disabled={pending}
+            />
+            <LeagueScoringSettings
+              value={scoringRules}
+              onChange={setScoringRules}
+              disabled={pending}
+            />
+          </>
+        ) : null}
+        {step === 2 ? (
+          <>
+            <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+              {t('leagues.initialPenaltiesHelp')}
+            </Text>
+            <LeaguePenaltyEditor
+              entries={penalties}
+              input={penaltyInput}
+              onInputChange={setPenaltyInput}
+              onChange={setPenalties}
+              disabled={pending}
+            />
+          </>
+        ) : null}
+        {renderDetailError()}
+        <View style={[leagueStyles.row, { flexWrap: 'wrap', justifyContent: 'flex-end' }]}>
+          {step > 0 ? (
+            <LeagueAction compact label={t('leagues.backStep')} disabled={pending} onPress={back} />
+          ) : null}
+          <LeagueAction
+            compact
+            variant="primary"
+            label={
+              step < 2
+                ? t('leagues.nextStep')
+                : t(
+                    create.isPending
+                      ? 'socialAdditional.creating_34c633'
+                      : 'socialAdditional.createLeague_213b52',
+                  )
+            }
+            disabled={pending || (step === 2 && Boolean(penaltyInput.trim()))}
+            onPress={
+              step < 2
+                ? next
+                : () => {
+                    setError('');
+                    create.mutate();
+                  }
+            }
+          />
+        </View>
+      </LeagueCard>
+    );
+  }
+
   function renderContent() {
     if (selected !== null) return <>{renderLeagueDetails()}</>;
-    if (mode === 'create')
-      return (
-        <LeagueCard>
-          <LeaguePictureEditor
-            accountId={accountId}
-            name={name}
-            draft={picture}
-            onChange={setPicture}
-            onBusy={setPictureBusy}
-            disabled={pending}
-          />
-          {field(getTranslation(language)('socialAdditional.leagueName_e3b560'), name, setName)}
-          {descriptionField(description ?? '')}
-          <LeagueTimezonePicker value={timezone} onChange={setTimezone} disabled={pending} />
-          {error ? (
-            <Text accessibilityRole="alert" style={[textStyles['body-sm'], { color: p.danger }]}>
-              {error}
-            </Text>
-          ) : null}
-          <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
-            {getTranslation(language)('socialAdditional.theTimezoneCannotBeChangedAfter_9dcae3')}
-          </Text>
-          {button(
-            create.isPending
-              ? getTranslation(language)('socialAdditional.creating_34c633')
-              : getTranslation(language)('socialAdditional.createLeague_213b52'),
-            () => {
-              const result = createSchema.safeParse({
-                name,
-                timezone,
-                description: description?.trim() || null,
-              });
-              if (!result.success) {
-                setError(
-                  language === 'es' && result.error.issues[0].message === 'Enter a league name.'
-                    ? 'Introduce un nombre para la liga.'
-                    : result.error.issues[0].message,
-                );
-                return;
-              }
-              create.mutate();
-            },
-            pending,
-            'primary',
-          )}
-        </LeagueCard>
-      );
+    if (mode === 'create') return renderCreate();
     return (
       <>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing['space-3'] }}>
-          <View style={{ flexGrow: 1, flexBasis: 148 }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            alignItems: 'stretch',
+            gap: spacing['space-3'],
+          }}
+        >
+          <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 140 }}>
             <LeagueAction
+              fill
               label={getTranslation(language)('socialAdditional.createLeague_213b52')}
               icon="add"
               variant="primary"
               onPress={() => {
+                setStep(0);
+                setPenalties([]);
+                setPenaltyInput('');
+                setTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
                 setMode('create');
+                setRoundFrequency('weekly');
+                setScoringRules(legacyScoringRules);
                 setError('');
               }}
             />
           </View>
-          <View style={{ flexGrow: 1, flexBasis: 148 }}>
+          <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 140 }}>
             <LeagueAction
+              fill
               label={getTranslation(language)('socialAdditional.joinALeague_e38a3c')}
               icon="link-outline"
               onPress={() => {
@@ -647,9 +845,60 @@ export function LeaguesScreen({
     );
   }
 
+  function openMembershipDialog(action: 'leave' | 'delete') {
+    changeMembership.reset();
+    setMembershipAction(action);
+  }
+
+  function renderMembershipDialog() {
+    if (!active || !membershipAction || selected === null) return null;
+    const t = getTranslation(language);
+    const deleting = membershipAction === 'delete';
+    const busy = changeMembership.isPending;
+    const failure = changeMembership.error;
+    const lastAdmin = failure instanceof ApiError && failure.status === 409;
+    const close = () => setMembershipAction(null);
+    return (
+      <LeagueDialog
+        title={t(deleting ? 'leagues.deleteLeague' : 'leagues.leaveLeague')}
+        onClose={close}
+        busy={busy}
+      >
+        <Text style={[textStyles.body, { color: p.ink }]}>
+          {t(deleting ? 'leagues.deleteLeagueWarning' : 'leagues.leaveLeagueWarning', {
+            name: leagueTitle,
+          })}
+        </Text>
+        {failure ? (
+          <Text accessibilityRole="alert" style={[textStyles['body-sm'], { color: p.danger }]}>
+            {lastAdmin ? t('leagues.leaveLeagueLastAdmin') : message(failure, language)}
+          </Text>
+        ) : null}
+        <View style={[leagueStyles.row, { flexWrap: 'wrap', justifyContent: 'flex-end' }]}>
+          <LeagueAction
+            compact
+            label={t('socialAdditional.cancel_a25d0b')}
+            disabled={busy}
+            onPress={close}
+          />
+          <LeagueAction
+            compact
+            variant={deleting ? 'danger' : 'primary'}
+            label={t(deleting ? 'leagues.confirmDeleteLeague' : 'leagues.confirmLeaveLeague')}
+            disabled={busy || lastAdmin}
+            onPress={() =>
+              changeMembership.mutate({ leagueId: selected, action: membershipAction })
+            }
+          />
+        </View>
+      </LeagueDialog>
+    );
+  }
+
   function renderDialogs() {
     return (
       <>
+        {renderMembershipDialog()}
         {active && joinOpen && !token ? (
           <LeagueDialog
             title={getTranslation(language)('socialAdditional.joinALeague_e38a3c')}
@@ -696,6 +945,7 @@ export function LeaguesScreen({
         ) : null}
         {active && token ? (
           <LeagueInvitationCard
+            key={token}
             accountId={accountId}
             token={token}
             invitation={preview.data}
@@ -729,7 +979,7 @@ export function LeaguesScreen({
   const league = selected !== null && !detail.isError ? detail.data : undefined;
   return (
     <SafeAreaView
-      edges={detailOpen ? ['top', 'bottom', 'left', 'right'] : ['top']}
+      edges={fullScreen ? ['top', 'bottom', 'left', 'right'] : ['top']}
       style={{ flex: 1, backgroundColor: p['surface-100'] }}
     >
       {league ? (
@@ -739,6 +989,7 @@ export function LeaguesScreen({
           leagueId={league.id}
           active={active}
           timezone={league.timezone}
+          onShareResult={onShareResult}
         />
       ) : null}
       {league && historyMember ? (
@@ -760,19 +1011,25 @@ export function LeaguesScreen({
           active={active}
           header={header}
           onBack={back}
+          onShareResult={onShareResult}
         />
       ) : null}
       {!(league && (historyMember || !information)) ? (
         <>
           <ScrollView
+            ref={scroll}
             keyboardShouldPersistTaps="handled"
-            accessibilityElementsHidden={active && Boolean(token || invite || joinOpen)}
+            accessibilityElementsHidden={
+              active && Boolean(token || invite || joinOpen || membershipAction)
+            }
             importantForAccessibility={
-              active && (token || invite || joinOpen) ? 'no-hide-descendants' : 'auto'
+              active && (token || invite || joinOpen || membershipAction)
+                ? 'no-hide-descendants'
+                : 'auto'
             }
             contentContainerStyle={[
               screenContentStyle,
-              selected !== null && { paddingTop: spacing['space-3'] },
+              fullScreen && { paddingTop: spacing['space-3'] },
               { paddingBottom: spacing['space-8'], gap: spacing['space-6'] },
             ]}
           >

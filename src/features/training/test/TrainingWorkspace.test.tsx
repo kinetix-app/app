@@ -143,6 +143,8 @@ jest.mock('../api', () => ({
     routines: jest.fn(),
     routine: jest.fn(),
     exercises: jest.fn(),
+    bookmarkExercise: jest.fn(),
+    unbookmarkExercise: jest.fn(),
     exercise: jest.fn(),
     lastConfiguration: jest.fn(),
     bodyParts: jest.fn(),
@@ -197,6 +199,12 @@ beforeEach(() => {
   jest
     .mocked(trainingApi.exercises)
     .mockResolvedValue({ items: [exampleExercise], limit: 20, offset: 0 });
+  jest
+    .mocked(trainingApi.bookmarkExercise)
+    .mockImplementation(async (id) => ({ exercise_id: id, bookmarked: true }));
+  jest
+    .mocked(trainingApi.unbookmarkExercise)
+    .mockImplementation(async (id) => ({ exercise_id: id, bookmarked: false }));
   jest.mocked(trainingApi.exercise).mockResolvedValue(exampleExercise);
   jest.mocked(trainingApi.bodyParts).mockResolvedValue({ items: ['CHEST', 'UPPER ARMS'] });
   jest.mocked(trainingApi.save).mockResolvedValue(exampleRoutine);
@@ -1838,4 +1846,103 @@ test('the Jams button lists Jams and back returns to the routines', async () => 
   expect(await screen.findByText(/No Jams yet/)).toBeTruthy();
   fireEvent.press(screen.getByLabelText('Back to workouts'));
   expect(await screen.findByLabelText('Routine actions for Push')).toBeTruthy();
+});
+
+test('toggles exercise bookmarks with confirmed state and handles failure in routine picker', async () => {
+  jest
+    .mocked(trainingApi.bookmarkExercise)
+    .mockRejectedValueOnce(new Error('network'))
+    .mockResolvedValueOnce({ exercise_id: 1, bookmarked: true });
+
+  render(<TrainingWorkspace accountId={1} onSignOut={jest.fn()} />);
+  fireEvent.press(await screen.findByLabelText('New routine'));
+  fireEvent.press(screen.getByText('Add exercise'));
+
+  const saveButton = await screen.findByLabelText('Save Bench press');
+  expect(saveButton.props.accessibilityState.selected).toBe(false);
+
+  // Failed request keeps unsaved state and displays alert.
+  fireEvent.press(saveButton);
+  expect(await screen.findByText('Could not update saved exercise. Try again.')).toBeTruthy();
+  expect(screen.getByLabelText('Save Bench press').props.accessibilityState.selected).toBe(false);
+
+  // Successful save switches icon state to bookmarked and clears alert.
+  fireEvent.press(screen.getByLabelText('Save Bench press'));
+  const unsaveButton = await screen.findByLabelText('Remove Bench press from saved');
+  expect(unsaveButton.props.accessibilityState.selected).toBe(true);
+  expect(screen.queryByText('Could not update saved exercise. Try again.')).toBeNull();
+  expect(trainingApi.bookmarkExercise).toHaveBeenCalledWith(1);
+
+  // Clicking again unbookmarks and switches back to unsaved.
+  fireEvent.press(unsaveButton);
+  const restored = await screen.findByLabelText('Save Bench press');
+  expect(restored.props.accessibilityState.selected).toBe(false);
+  expect(trainingApi.unbookmarkExercise).toHaveBeenCalledWith(1);
+});
+
+test('filters saved exercises via filter popup in both routine and workout pickers', async () => {
+  const savedExercise = { ...exampleExercise, id: 2, name: 'Saved squat', bookmarked: true };
+  jest
+    .mocked(trainingApi.exercises)
+    .mockImplementation(async (_parts, offset, _signal, _name, _activity, bookmarked) => ({
+      items: bookmarked ? [savedExercise] : [exampleExercise, savedExercise],
+      limit: 20,
+      offset,
+    }));
+
+  render(<TrainingWorkspace accountId={1} onSignOut={jest.fn()} />);
+  fireEvent.press(await screen.findByText('Start workout'));
+  fireEvent.press(await screen.findByText('Add exercise'));
+  expect(await screen.findByLabelText('Save Bench press')).toBeTruthy();
+  expect(screen.getByLabelText('Remove Saved squat from saved')).toBeTruthy();
+
+  // Cancel in filter popup leaves saved filter unchanged.
+  fireEvent.press(screen.getByLabelText(/^Filter body parts/));
+  const checkbox = await screen.findByRole('checkbox', { name: 'Saved exercises only' });
+  expect(checkbox.props.accessibilityState.checked).toBe(false);
+  fireEvent.press(checkbox);
+  fireEvent.press(screen.getByText('Cancel'));
+  expect(screen.queryByLabelText('Remove saved exercises filter')).toBeNull();
+
+  // Save in filter popup requests bookmarked=true and displays active Saved badge.
+  fireEvent.press(screen.getByLabelText(/^Filter body parts/));
+  fireEvent.press(await screen.findByRole('checkbox', { name: 'Saved exercises only' }));
+  fireEvent.press(screen.getByLabelText('Save filters'));
+  await waitFor(() =>
+    expect(trainingApi.exercises).toHaveBeenLastCalledWith([], 0, expect.anything(), '', '', true),
+  );
+  expect(screen.getByLabelText('Filter body parts (1 active)')).toBeTruthy();
+  expect(screen.getByLabelText('Remove saved exercises filter')).toBeTruthy();
+  expect(await screen.findByText('Saved squat')).toBeTruthy();
+  expect(screen.queryByText('Bench press')).toBeNull();
+
+  // Unbookmarking the only saved exercise while saved filter is active removes it and shows empty state.
+  fireEvent.press(screen.getByLabelText('Remove Saved squat from saved'));
+  expect(await screen.findByText('No saved exercises match your filters.')).toBeTruthy();
+
+  // Removing the Saved filter badge restores unfiltered list.
+  fireEvent.press(screen.getByLabelText('Remove saved exercises filter'));
+  await waitFor(() =>
+    expect(trainingApi.exercises).toHaveBeenLastCalledWith([], 0, expect.anything(), ''),
+  );
+  expect(screen.queryByLabelText('Remove saved exercises filter')).toBeNull();
+});
+
+test('selects exercise by tapping its row body and opens details by tapping its image', async () => {
+  render(<TrainingWorkspace accountId={1} onSignOut={jest.fn()} />);
+  fireEvent.press(await screen.findByLabelText('New routine'));
+  fireEvent.press(screen.getByText('Add exercise'));
+
+  const exerciseTitle = await screen.findByText('Bench press');
+  fireEvent.press(exerciseTitle);
+  expect(screen.getByLabelText('Deselect Bench press')).toBeTruthy();
+  expect(screen.getByText('Add exercises (1)')).toBeTruthy();
+
+  fireEvent.press(exerciseTitle);
+  expect(screen.getByLabelText('Select Bench press')).toBeTruthy();
+  expect(screen.queryByText('Add exercises (1)')).toBeNull();
+
+  fireEvent.press(screen.getByLabelText('Details for Bench press'));
+  expect(await screen.findByText('Press with control.')).toBeTruthy();
+  expect(screen.queryByText('Add exercises (1)')).toBeNull();
 });

@@ -1,12 +1,24 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { LeagueRules } from '../components/LeagueRules';
-import { nameSchema } from '../schemas';
+import { legacyScoringRules, nameSchema } from '../schemas';
 
 jest.mock('@expo/vector-icons/Ionicons', () => () => null);
 
 test('opens dismissible rule tips without adding details to the rule rows', () => {
-  render(<LeagueRules timezone="Europe/Madrid" />);
+  render(
+    <LeagueRules
+      timezone="Europe/Madrid"
+      currentRound={{
+        id: 2,
+        start_at: '2026-11-15T23:00:00Z',
+        end_at: '2026-11-22T23:00:00Z',
+        round_frequency: 'weekly',
+        scoring_rules: legacyScoringRules,
+      }}
+      configuredFrequency="monthly"
+    />,
+  );
   expect(screen.getByRole('header', { name: 'League rules' })).toBeTruthy();
   expect(screen.getByText('Daily credit')).toBeTruthy();
   expect(screen.queryByText(/confirmed repetitions × weight in kg/)).toBeNull();
@@ -14,8 +26,10 @@ test('opens dismissible rule tips without adding details to the rule rows', () =
   expect(screen.getByText(/confirmed repetitions × weight in kg/)).toBeTruthy();
   fireEvent.press(screen.getByRole('button', { name: 'Dismiss rule tip' }));
   expect(screen.queryByText(/confirmed repetitions × weight in kg/)).toBeNull();
-  fireEvent.press(screen.getByRole('button', { name: 'About weekly rounds' }));
-  expect(screen.getByText(/Monday 00:00 inclusive/)).toBeTruthy();
+  expect(screen.getByText('Weekly · Nov 16, 2026 – Nov 22, 2026')).toBeTruthy();
+  expect(screen.getByText('Next round: Monthly')).toBeTruthy();
+  fireEvent.press(screen.getByRole('button', { name: 'About round schedule' }));
+  expect(screen.getByText(/Closes Monday at 00:00/)).toBeTruthy();
   expect(screen.getByText(/League timezone: Europe\/Madrid/)).toBeTruthy();
 });
 

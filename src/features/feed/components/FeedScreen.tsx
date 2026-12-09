@@ -5,14 +5,24 @@ import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import React, { useCallback, useEffect, useState } from 'react';
 import { FlatList, Modal, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { AnimatedTextSelector } from '@/components/AnimatedTextSelector';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Button, IconButton, Loading, ui } from '@/features/training/components/ui';
 import { useHardwareBack } from '@/hooks/useHardwareBack';
 import { ApiError } from '@/services/apiClient';
 import { spacing, textStyles, usePalette } from '@/theme/tokens';
 import { PersonScreen } from '@/features/friends';
+import type { ComposeLeagueResult } from '@/features/leagues/schemas';
 import { feedApi } from '../api';
-import { prependPost, removePost, scopedFeedKey, updatePost, workoutOptionsKey } from '../cache';
+import {
+  type FeedScope,
+  leagueResultOptionsKey,
+  prependPost,
+  removePost,
+  scopedFeedKey,
+  updatePost,
+  workoutOptionsKey,
+} from '../cache';
 import type { Post } from '../schemas';
 import { PostOptions, type WorkoutActions } from './PostOptions';
 import { CommentsScreen } from './CommentsScreen';
@@ -24,7 +34,7 @@ type Panel =
   | { kind: 'feed' }
   | { kind: 'comments'; post: Post }
   | { kind: 'workout'; post: Post }
-  | { kind: 'share'; sessionId?: number | null }
+  | { kind: 'share'; sessionId?: number | null; leagueResult?: ComposeLeagueResult | null }
   | { kind: 'person'; id: number; name: string | null };
 
 type FeedScreenProps = Readonly<{
@@ -34,6 +44,8 @@ type FeedScreenProps = Readonly<{
   profileButton?: React.ReactNode;
   /** Opens the new-post screen with this completed workout selected (e.g. from history). */
   composeSessionId?: number | null;
+  /** Opens the new-post screen with a saved league round result or penalty preselected. */
+  composeLeagueResult?: ComposeLeagueResult | null;
   onComposeClosed?: () => void;
   onComposerOpenChange?: (open: boolean) => void;
   /** Opens the shell's friends screen. */
@@ -46,6 +58,7 @@ export function FeedScreen({
   active = true,
   profileButton,
   composeSessionId = null,
+  composeLeagueResult = null,
   onComposeClosed,
   onComposerOpenChange,
   onFindFriends,
@@ -53,25 +66,26 @@ export function FeedScreen({
 }: FeedScreenProps) {
   const language = useLanguage();
   const cache = useQueryClient();
+  const [scope, setScope] = useState<FeedScope>('friends');
   const [panel, setPanel] = useState<Panel>({ kind: 'feed' });
   const [liking, setLiking] = useState<ReadonlySet<number>>(new Set());
   const [likeErrors, setLikeErrors] = useState<ReadonlySet<number>>(new Set());
   const [options, setOptions] = useState<Post | null>(null);
   const [deleting, setDeleting] = useState<Post | null>(null);
-  // The feed shows only the person's own posts and their friends' posts.
   const feed = useInfiniteQuery({
-    queryKey: scopedFeedKey(accountId, 'friends'),
+    queryKey: scopedFeedKey(accountId, scope),
     initialPageParam: null as number | null,
-    queryFn: ({ pageParam, signal }) => feedApi.posts(pageParam, signal, 'friends'),
+    queryFn: ({ pageParam, signal }) => feedApi.posts(pageParam, signal, scope),
     getNextPageParam: (page) => page.next_before_id ?? undefined,
   });
   // A share request from the shell takes over until the composer closes.
-  const view: Panel =
-    composeSessionId !== null ? { kind: 'share', sessionId: composeSessionId } : panel;
-  const isComposing = view.kind === 'share';
+  let view: Panel = panel;
+  if (composeLeagueResult !== null) view = { kind: 'share', leagueResult: composeLeagueResult };
+  else if (composeSessionId !== null) view = { kind: 'share', sessionId: composeSessionId };
+  const hidesBottomBar = view.kind === 'share' || view.kind === 'comments';
   useEffect(() => {
-    onComposerOpenChange?.(isComposing);
-  }, [isComposing, onComposerOpenChange]);
+    onComposerOpenChange?.(hidesBottomBar);
+  }, [hidesBottomBar, onComposerOpenChange]);
   const closePanel = useCallback(() => {
     setPanel({ kind: 'feed' });
     onComposeClosed?.();
@@ -88,11 +102,15 @@ export function FeedScreen({
     setLikeErrors((current) => without(current, post.id));
     try {
       const result = await feedApi.like(post.id, !post.liked_by_me);
-      updatePost(cache, accountId, post.id, (item) => ({
+      const applyLike = (item: Post) => ({
         ...item,
         liked_by_me: result.liked,
         like_count: result.like_count,
-      }));
+      });
+      updatePost(cache, accountId, post.id, applyLike);
+      cache.setQueryData<Post>(['feed', accountId, 'post', post.id], (item) =>
+        item ? applyLike(item) : item,
+      );
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) removePost(cache, accountId, post.id);
       else setLikeErrors((current) => new Set(current).add(post.id));
@@ -106,6 +124,8 @@ export function FeedScreen({
       <FeedList
         accountId={accountId}
         profileButton={profileButton}
+        scope={scope}
+        onScopeChange={setScope}
         posts={feed.data?.pages.flatMap((page) => page.items) ?? []}
         hasData={Boolean(feed.data)}
         pending={feed.isPending}
@@ -142,22 +162,39 @@ export function FeedScreen({
         />
       ) : null}
       {view.kind === 'comments' ? (
-        <CommentsScreen accountId={accountId} postId={view.post.id} onBack={closePanel} />
+        <CommentsScreen
+          accountId={accountId}
+          postId={view.post.id}
+          likePending={liking.has(view.post.id)}
+          likeError={likeErrors.has(view.post.id)}
+          onLike={(post) => void toggleLike(post)}
+          onOptions={setOptions}
+          onAuthor={(post) =>
+            setPanel({ kind: 'person', id: post.author.id, name: post.author.display_name })
+          }
+          onWorkout={(post) => setPanel({ kind: 'workout', post })}
+          onBack={closePanel}
+        />
       ) : null}
       {view.kind === 'workout' ? (
         <SharedWorkoutDetail accountId={accountId} post={view.post} onBack={closePanel} />
       ) : null}
       {view.kind === 'share' ? (
         <ShareWorkoutScreen
-          key={`share-${view.sessionId ?? 'new'}`}
+          key={shareComposerKey(view.sessionId, view.leagueResult)}
           accountId={accountId}
           initialSessionId={view.sessionId}
+          initialLeagueResult={view.leagueResult}
           active={active}
           onClose={closePanel}
           onShared={(post) => {
             prependPost(cache, accountId, post);
             if (post.workout)
               void cache.invalidateQueries({ queryKey: workoutOptionsKey(accountId) });
+            if (post.league_result) {
+              void cache.invalidateQueries({ queryKey: leagueResultOptionsKey(accountId) });
+              void cache.invalidateQueries({ queryKey: ['leagues', accountId] });
+            }
             if (!feed.data) void feed.refetch();
             closePanel();
           }}
@@ -182,6 +219,11 @@ export function FeedScreen({
           removePost(cache, accountId, post.id);
           if (post.workout)
             void cache.invalidateQueries({ queryKey: workoutOptionsKey(accountId) });
+          if (post.league_result) {
+            void cache.invalidateQueries({ queryKey: leagueResultOptionsKey(accountId) });
+            void cache.invalidateQueries({ queryKey: ['leagues', accountId] });
+          }
+          if (view.kind === 'comments' && view.post.id === post.id) setPanel({ kind: 'feed' });
           setDeleting(null);
         }}
       />
@@ -192,6 +234,8 @@ export function FeedScreen({
 function FeedList({
   accountId,
   profileButton,
+  scope,
+  onScopeChange,
   posts,
   hasData,
   pending,
@@ -218,6 +262,8 @@ function FeedList({
 }: Readonly<{
   accountId: number;
   profileButton?: React.ReactNode;
+  scope: FeedScope;
+  onScopeChange: (scope: FeedScope) => void;
   posts: Post[];
   hasData: boolean;
   pending: boolean;
@@ -255,19 +301,24 @@ function FeedList({
       accessibilityElementsHidden={!visible || optionsOrDeleting}
       importantForAccessibility={!visible || optionsOrDeleting ? 'no-hide-descendants' : 'auto'}
     >
+      <View style={[styles.stickyHeader, { backgroundColor: p['surface-100'] }]}>
+        <FeedHeader
+          language={language}
+          profileButton={profileButton}
+          scope={scope}
+          onScopeChange={onScopeChange}
+          onCreate={onCreate}
+        />
+      </View>
       <FlatList
-        contentContainerStyle={[ui.content, { paddingTop: spacing['space-8'] }]}
+        style={styles.list}
+        contentContainerStyle={[ui.content, { paddingTop: spacing['space-4'] }]}
         data={posts}
         keyExtractor={(item) => String(item.id)}
         ListHeaderComponent={
-          <FeedHeader
-            language={language}
-            profileButton={profileButton}
-            pending={pending}
-            error={error}
-            onCreate={onCreate}
-            onRetry={onRetry}
-          />
+          pending || error ? (
+            <FeedStatus language={language} pending={pending} error={error} onRetry={onRetry} />
+          ) : undefined
         }
         ListEmptyComponent={
           hasData ? <FeedEmpty onFindFriends={onFindFriends} onCreate={onCreate} /> : undefined
@@ -280,9 +331,10 @@ function FeedList({
             likeError={likeErrors.has(item.id)}
             onLike={() => onLike(item)}
             onComments={() => onComments(item)}
-            onWorkout={() => onWorkout(item)}
+            onSeeMore={() => onComments(item)}
             onOptions={() => onOptions(item)}
             onAuthor={() => onAuthor(item)}
+            onWorkout={() => onWorkout(item)}
           />
         )}
         refreshControl={
@@ -306,32 +358,71 @@ function FeedList({
 function FeedHeader({
   language,
   profileButton,
-  pending,
-  error,
+  scope,
+  onScopeChange,
   onCreate,
-  onRetry,
 }: Readonly<{
   language: 'en' | 'es';
   profileButton?: React.ReactNode;
-  pending: boolean;
-  error: Error | null;
+  scope: FeedScope;
+  onScopeChange: (scope: FeedScope) => void;
   onCreate: () => void;
-  onRetry: () => void;
 }>) {
   const p = usePalette();
+  const t = getTranslation(language);
   return (
     <View style={ui.gap}>
-      <ScreenHeader title={getTranslation(language)('navigation.home')}>
+      <ScreenHeader title={t('navigation.home')}>
         <View style={ui.row}>
           <IconButton
             icon={<Ionicons name="create-outline" size={24} color={p.ink} />}
-            label={getTranslation(language)('feed.newPost')}
+            label={t('feed.newPost')}
             bare
             onPress={onCreate}
           />
           {profileButton}
         </View>
       </ScreenHeader>
+      <View
+        accessibilityRole="tablist"
+        accessibilityLabel={t('feed.scopeLabel')}
+        style={{ flexDirection: 'row', borderBottomWidth: 1, borderColor: p.line }}
+      >
+        <AnimatedTextSelector
+          role="tab"
+          label={t('feed.scopeFriends')}
+          selected={scope === 'friends'}
+          reduceMotion
+          equalWidth
+          onPress={() => onScopeChange('friends')}
+        />
+        <AnimatedTextSelector
+          role="tab"
+          label={t('feed.scopeEveryone')}
+          selected={scope === 'everyone'}
+          reduceMotion
+          equalWidth
+          onPress={() => onScopeChange('everyone')}
+        />
+      </View>
+    </View>
+  );
+}
+
+function FeedStatus({
+  language,
+  pending,
+  error,
+  onRetry,
+}: Readonly<{
+  language: 'en' | 'es';
+  pending: boolean;
+  error: Error | null;
+  onRetry: () => void;
+}>) {
+  const p = usePalette();
+  return (
+    <View style={ui.gap}>
       {pending ? <Loading /> : null}
       {error ? (
         <View style={ui.gap}>
@@ -459,6 +550,11 @@ function DeleteConfirmation({
   );
 }
 
+function shareComposerKey(sessionId?: number | null, leagueResult?: ComposeLeagueResult | null) {
+  const leaguePart = leagueResult ? `${leagueResult.resultId}-${leagueResult.mode}` : 'new';
+  return `share-${sessionId ?? 'none'}-${leaguePart}`;
+}
+
 function without(values: ReadonlySet<number>, value: number) {
   const next = new Set(values);
   next.delete(value);
@@ -472,6 +568,14 @@ function feedErrorMessage(error: unknown, language: 'en' | 'es') {
 }
 
 const styles = StyleSheet.create({
+  stickyHeader: {
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
+    paddingHorizontal: spacing['space-4'],
+    paddingTop: spacing['space-8'],
+  },
+  list: { flex: 1 },
   empty: { alignItems: 'center', paddingVertical: spacing['space-8'] },
   scrim: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: spacing['space-6'] },
 });
