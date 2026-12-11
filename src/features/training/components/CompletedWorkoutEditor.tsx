@@ -6,7 +6,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
+import { sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
 import { trainingApi } from '../api';
 import { cardioInput, cardioValues } from '../cardio';
 import { sessionUpdateSchema, type CompletedSession, type SessionUpdateInput } from '../schemas';
@@ -226,22 +226,18 @@ export function CompletedWorkoutEditor({
                 emptyMessage={t('training.enterAWorkoutTitle')}
                 disabled={disabled}
               />
-              <View
-                testID="workout-edit-duration"
-                style={[styles.durationRow, { backgroundColor: p['surface-200'] }]}
-              >
-                <Feather name="clock" size={16} color={p['ink-muted']} accessible={false} />
-                <Text style={[textStyles.label, styles.tabular, { color: p.ink }]}>
-                  {formatElapsedDuration(elapsedSeconds)}
-                </Text>
-                <Text style={[textStyles['body-sm'], styles.fill, { color: p['ink-muted'] }]}>
-                  {t('training.durationIsPreserved')}
-                </Text>
-              </View>
               {session.has_closed_league_round ? <ClosedRoundTooltipBanner /> : null}
-              <Text style={[textStyles['label-sm'], { color: p['ink-muted'] }]}>
-                {t('training.exercises_3f75d2').toUpperCase()} · {fields.length}
-              </Text>
+              <View style={styles.exercisesHeader}>
+                <Text style={[textStyles['label-sm'], { color: p['ink-muted'] }]}>
+                  {t('training.exercises_3f75d2').toUpperCase()} · {fields.length}
+                </Text>
+                <View testID="workout-edit-duration" style={styles.durationInline}>
+                  <Feather name="clock" size={14} color={p['ink-muted']} accessible={false} />
+                  <Text style={[textStyles['label-sm'], styles.tabular, { color: p['ink-muted'] }]}>
+                    {formatElapsedDuration(elapsedSeconds)}
+                  </Text>
+                </View>
+              </View>
             </View>
           }
           footerExtra={
@@ -294,12 +290,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing['space-4'],
     paddingVertical: spacing['space-3'],
   },
-  durationRow: {
+  exercisesHeader: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     gap: spacing['space-2'],
-    padding: spacing['space-3'],
-    borderRadius: radii['radius-md'],
+  },
+  durationInline: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing['space-1'],
   },
   tabular: { fontVariant: ['tabular-nums'] },
 });

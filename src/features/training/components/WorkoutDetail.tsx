@@ -31,6 +31,7 @@ type WorkoutDetailProps = Readonly<{
   showShare?: boolean;
   onShare?: () => void;
   onEdit?: () => void;
+  onSelectExercise?: (exerciseId: number) => void;
   closedRoundNotice?: boolean;
 }>;
 
@@ -44,6 +45,7 @@ export function WorkoutDetail({
   showShare = false,
   onShare,
   onEdit,
+  onSelectExercise,
   closedRoundNotice = false,
 }: WorkoutDetailProps) {
   const p = usePalette();
@@ -93,7 +95,15 @@ export function WorkoutDetail({
           <WorkoutDetailEmpty hasWorkout={Boolean(workout)} error={error} onRetry={onRetry} />
         }
         renderItem={({ item, index }) => (
-          <WorkoutExerciseResults position={index} exercise={item} />
+          <WorkoutExerciseResults
+            position={index}
+            exercise={item}
+            onPress={
+              onSelectExercise && item.exerciseId !== undefined
+                ? () => onSelectExercise(item.exerciseId!)
+                : undefined
+            }
+          />
         )}
       />
       {canShare ? (

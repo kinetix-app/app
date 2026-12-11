@@ -1151,3 +1151,38 @@ test('See more opens full post detail with header options, expandable 200+ char 
   expect(await screen.findByText('2 likes')).toBeTruthy();
   expect(feedApi.like).toHaveBeenCalledWith(50, true);
 });
+
+test('opening shared workout detail hides the bottom bar', async () => {
+  const workoutPost = makePost({
+    id: 60,
+    caption: 'Morning lift',
+    workout: {
+      session_id: 7,
+      title: 'Push day',
+      activity_type: 'gym',
+      started_at: '2026-10-12T10:00:00Z',
+      ended_at: '2026-10-12T10:45:00Z',
+      duration_seconds: 2700,
+      exercise_count: 1,
+      set_count: 1,
+      total_volume_kg: '800.00',
+      total_reps: 10,
+      exercises: ['Bench press'],
+    },
+  });
+  jest.mocked(feedApi.posts).mockResolvedValue({ items: [workoutPost], next_before_id: null });
+  jest.mocked(feedApi.workout).mockResolvedValue({
+    ...workoutPost.workout!,
+    detailed_exercises: [],
+  });
+  const onComposerOpenChange = jest.fn();
+
+  renderFeed({ onComposerOpenChange });
+  fireEvent.press(await screen.findByRole('button', { name: 'See Bob’s workout' }));
+
+  expect(await screen.findByRole('header', { name: 'Workout detail' })).toBeTruthy();
+  expect(onComposerOpenChange).toHaveBeenLastCalledWith(true);
+
+  fireEvent.press(screen.getByRole('button', { name: 'Back to feed' }));
+  expect(onComposerOpenChange).toHaveBeenLastCalledWith(false);
+});

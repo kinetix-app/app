@@ -9,6 +9,7 @@ import { useLanguage } from '@/i18n/Language';
 import { trainingApi } from '../api';
 import type { CompletedSession } from '../schemas';
 import { CompletedWorkoutEditor } from './CompletedWorkoutEditor';
+import { ExerciseDetails } from './ExerciseDetails';
 import { WorkoutDetail, type WorkoutDetailData } from './WorkoutDetail';
 
 type SessionWorkoutDetailProps = Readonly<{
@@ -33,6 +34,7 @@ export function SessionWorkoutDetail({
   editable = true,
 }: SessionWorkoutDetailProps) {
   const [editing, setEditing] = useState(false);
+  const [selectedExerciseId, setSelectedExerciseId] = useState<number | null>(null);
   const detail = useQuery({
     queryKey: ['training', accountId, 'session', sessionId, weightUnit],
     queryFn: ({ signal }) => trainingApi.session(sessionId, weightUnit, signal),
@@ -59,25 +61,35 @@ export function SessionWorkoutDetail({
   }
 
   return (
-    <WorkoutDetail
-      workout={detail.isSuccess ? sessionDetail(detail.data) : undefined}
-      author={{
-        name,
-        avatar: account ? (
-          <ProfileAvatar account={account} size={40} compact />
-        ) : (
-          <InitialAvatar name={name} />
-        ),
-      }}
-      error={detail.error}
-      onRetry={() => void detail.refetch()}
-      onBack={onBack}
-      backLabel={backLabel}
-      showShare={showShare}
-      onShare={onShare ? () => onShare(sessionId) : undefined}
-      onEdit={editable && detail.isSuccess ? () => setEditing(true) : undefined}
-      closedRoundNotice={Boolean(detail.data?.has_closed_league_round)}
-    />
+    <>
+      <WorkoutDetail
+        workout={detail.isSuccess ? sessionDetail(detail.data) : undefined}
+        author={{
+          name,
+          avatar: account ? (
+            <ProfileAvatar account={account} size={40} compact />
+          ) : (
+            <InitialAvatar name={name} />
+          ),
+        }}
+        error={detail.error}
+        onRetry={() => void detail.refetch()}
+        onBack={onBack}
+        backLabel={backLabel}
+        showShare={showShare}
+        onShare={onShare ? () => onShare(sessionId) : undefined}
+        onEdit={editable && detail.isSuccess ? () => setEditing(true) : undefined}
+        onSelectExercise={setSelectedExerciseId}
+        closedRoundNotice={Boolean(detail.data?.has_closed_league_round)}
+      />
+      {selectedExerciseId !== null ? (
+        <ExerciseDetails
+          accountId={accountId}
+          exerciseId={selectedExerciseId}
+          onClose={() => setSelectedExerciseId(null)}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -98,6 +110,7 @@ function sessionDetail(session: CompletedSession): WorkoutDetailData {
     reps: session.total_reps,
     exercises: session.exercises.map((slot) => ({
       id: slot.id,
+      exerciseId: slot.exercise.id,
       name: slot.exercise.name,
       imageUrl: slot.exercise.image_url,
       activityType: slot.exercise.activity_type,

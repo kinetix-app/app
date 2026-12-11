@@ -1,4 +1,5 @@
 import React from 'react';
+import { AccessibilityInfo } from 'react-native';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { trainingApi } from '@/features/training/api';
@@ -23,6 +24,7 @@ jest.mock('@/features/training/api', () => ({
     session: jest.fn(),
     updateSession: jest.fn(),
     exercises: jest.fn(),
+    exercise: jest.fn(),
     bodyParts: jest.fn(),
   },
 }));
@@ -191,4 +193,38 @@ test('allows the owner to edit their workout directly from a shared post and ref
     ),
   );
   expect(await screen.findByRole('header', { name: 'Push day edited' })).toBeTruthy();
+});
+
+test('tapping an exercise on workout detail opens exercise details', async () => {
+  jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+  jest.spyOn(AccessibilityInfo, 'addEventListener').mockReturnValue({ remove: jest.fn() } as never);
+  const basePost = makePost({ is_mine: false });
+  jest.mocked(feedApi.workout).mockResolvedValue({
+    ...basePost.workout!,
+    detailed_exercises: [
+      {
+        exercise_id: 1,
+        name: 'Bench press',
+        image_url: null,
+        sets: [
+          {
+            set_number: 1,
+            reps: 8,
+            weight_kg: '80.00',
+            duration_seconds: null,
+            distance_km: null,
+          },
+        ],
+      },
+    ],
+  });
+  jest
+    .mocked(trainingApi.exercise)
+    .mockResolvedValue({ ...exampleExercise, id: 1, name: 'Bench press' });
+
+  renderShared(false);
+
+  fireEvent.press(await screen.findByRole('button', { name: 'Bench press' }));
+  await waitFor(() => expect(trainingApi.exercise).toHaveBeenCalledWith(1, expect.anything()));
+  expect(await screen.findByRole('header', { name: 'Bench press' })).toBeTruthy();
 });

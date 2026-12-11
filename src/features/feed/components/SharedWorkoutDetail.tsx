@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { PersonAvatar } from '@/features/friends/components/PersonAvatar';
 import { trainingApi } from '@/features/training/api';
 import { CompletedWorkoutEditor } from '@/features/training/components/CompletedWorkoutEditor';
+import { ExerciseDetails } from '@/features/training/components/ExerciseDetails';
 import { Failure, IconButton, Loading, ui } from '@/features/training/components/ui';
 import {
   WorkoutDetail,
@@ -26,6 +27,7 @@ export function SharedWorkoutDetail({
   const language = useLanguage();
   const t = getTranslation(language);
   const [editing, setEditing] = useState(false);
+  const [selectedExerciseId, setSelectedExerciseId] = useState<number | null>(null);
   const detail = useQuery({
     queryKey: ['feed', accountId, 'workout', post.id],
     queryFn: ({ signal }) => feedApi.workout(post.id, signal),
@@ -76,18 +78,28 @@ export function SharedWorkoutDetail({
   }
 
   return (
-    <WorkoutDetail
-      workout={detail.isSuccess ? detail.data : undefined}
-      author={{
-        name: authorName(post.author.display_name),
-        avatar: <PersonAvatar accountId={accountId} person={post.author} />,
-      }}
-      error={detail.error}
-      onRetry={() => void detail.refetch()}
-      onBack={onBack}
-      backLabel={t('feed.backToFeed')}
-      onEdit={canEdit && detail.isSuccess ? () => setEditing(true) : undefined}
-    />
+    <>
+      <WorkoutDetail
+        workout={detail.isSuccess ? detail.data : undefined}
+        author={{
+          name: authorName(post.author.display_name),
+          avatar: <PersonAvatar accountId={accountId} person={post.author} />,
+        }}
+        error={detail.error}
+        onRetry={() => void detail.refetch()}
+        onBack={onBack}
+        backLabel={t('feed.backToFeed')}
+        onEdit={canEdit && detail.isSuccess ? () => setEditing(true) : undefined}
+        onSelectExercise={setSelectedExerciseId}
+      />
+      {selectedExerciseId !== null ? (
+        <ExerciseDetails
+          accountId={accountId}
+          exerciseId={selectedExerciseId}
+          onClose={() => setSelectedExerciseId(null)}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -100,6 +112,7 @@ function sharedDetail(workout: PostWorkout): WorkoutDetailData {
     reps: workout.total_reps,
     exercises: workout.detailed_exercises.map((exercise, position) => ({
       id: `${exercise.exercise_id}-${position}`,
+      exerciseId: exercise.exercise_id,
       name: exercise.name,
       imageUrl: exercise.image_url ?? null,
       sets: exercise.sets,

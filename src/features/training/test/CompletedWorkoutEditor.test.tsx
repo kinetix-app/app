@@ -180,6 +180,7 @@ test('edits title, modifies sets, adds an exercise, saves and invalidates affect
   fireEvent.press(await screen.findByRole('button', { name: 'Edit workout' }));
   expect(screen.getByRole('header', { name: 'Edit workout' })).toBeTruthy();
   expect(within(screen.getByTestId('workout-edit-duration')).getByText('1 h')).toBeTruthy();
+  expect(screen.queryByText('Elapsed duration is preserved')).toBeNull();
 
   // Change title
   fireEvent.changeText(screen.getByLabelText('Workout title'), 'Updated Push');

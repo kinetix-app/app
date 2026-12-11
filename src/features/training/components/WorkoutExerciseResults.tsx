@@ -2,7 +2,7 @@ import { getTranslation } from '@/i18n/catalog';
 import { Feather } from '@expo/vector-icons';
 import { useLanguage } from '@/i18n/Language';
 import React, { useState } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { radii, spacing, textStyles, usePalette } from '@/theme/tokens';
 import { formatCardioDuration } from '../cardio';
 import { ui } from './ui';
@@ -17,6 +17,7 @@ type RecordedSet = Readonly<{
 
 export type WorkoutExercise = Readonly<{
   id: string | number;
+  exerciseId?: number;
   name: string;
   imageUrl: string | null;
   activityType?: string;
@@ -26,7 +27,8 @@ export type WorkoutExercise = Readonly<{
 export function WorkoutExerciseResults({
   exercise,
   position,
-}: Readonly<{ exercise: WorkoutExercise; position: number }>) {
+  onPress,
+}: Readonly<{ exercise: WorkoutExercise; position: number; onPress?: () => void }>) {
   const p = usePalette();
   const language = useLanguage();
   const [failedImage, setFailedImage] = useState<string | null>(null);
@@ -39,11 +41,8 @@ export function WorkoutExerciseResults({
   const lifting = sets.filter((set) => hasStrength(set) || (!cardioOnly && !hasCardio(set)));
   const cardio = sets.filter((set) => hasCardio(set) || (cardioOnly && !hasStrength(set)));
 
-  return (
-    <View
-      testID={`workout-exercise-${position}`}
-      style={[ui.card, styles.exercise, { backgroundColor: p['surface-200'] }]}
-    >
+  const content = (
+    <>
       <Text accessibilityRole="header" style={[textStyles['title-md'], { color: p.ink }]}>
         {position + 1}. {exercise.name}
       </Text>
@@ -73,6 +72,33 @@ export function WorkoutExerciseResults({
           ) : null}
         </View>
       </View>
+    </>
+  );
+
+  if (onPress) {
+    return (
+      <Pressable
+        testID={`workout-exercise-${position}`}
+        accessibilityRole="button"
+        accessibilityLabel={exercise.name}
+        onPress={onPress}
+        style={({ pressed }) => [
+          ui.card,
+          styles.exercise,
+          { backgroundColor: p['surface-200'], opacity: pressed ? 0.7 : 1 },
+        ]}
+      >
+        {content}
+      </Pressable>
+    );
+  }
+
+  return (
+    <View
+      testID={`workout-exercise-${position}`}
+      style={[ui.card, styles.exercise, { backgroundColor: p['surface-200'] }]}
+    >
+      {content}
     </View>
   );
 }
