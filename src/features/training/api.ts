@@ -9,7 +9,9 @@ import {
   completionInputSchema,
   completedSessionSchema,
   sessionPageSchema,
+  sessionUpdateSchema,
   type CompletionInput,
+  type SessionUpdateInput,
   type WeightUnit,
   exercisePageSchema,
   exerciseBookmarkSchema,
@@ -58,6 +60,14 @@ export const trainingApi = {
       schema: completedSessionSchema,
       signal,
     }),
+  updateSession: (id: number, input: SessionUpdateInput, unit: WeightUnit = 'kg') =>
+    apiClient.patch(
+      `/api/v1/sessions/${id}?weight_unit=${unit}`,
+      sessionUpdateSchema.parse(input),
+      {
+        schema: completedSessionSchema,
+      },
+    ),
 
   routines: (offset: number, signal?: AbortSignal, name = '') => {
     const trimmedName = name.trim();

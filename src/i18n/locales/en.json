@@ -618,6 +618,18 @@
     "onlyALeagueAdminCanDoThat": "Only a league admin can do that."
   },
   "training": {
+    "editWorkout": "Edit workout",
+    "edit": "Edit",
+    "saveWorkout": "Save workout",
+    "workoutTitle": "Workout title",
+    "enterAWorkoutTitle": "Enter a workout title.",
+    "recordAtLeastOneSet": "Add at least one exercise with at least one set.",
+    "checkTheWorkoutFields": "Check the workout fields.",
+    "durationIsPreserved": "Elapsed duration is preserved when editing.",
+    "closedLeagueRoundNotice": "Closed league rounds will not be recalculated.",
+    "closedLeagueRoundInfo": "Closed league round info",
+    "closedLeagueRoundTooltip": "This workout belongs to a closed league round. Editing updates your history and shared posts, while closed round scores remain unchanged.",
+    "backToWorkoutDetail": "Back to workout detail",
     "allBodyParts_46db89": "All body parts",
     "filters_31c8f6": "Filters",
     "closeBodyPartFilters_65c708": "Close body part filters",
