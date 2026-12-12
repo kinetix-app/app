@@ -1,0 +1,9 @@
+cat.udl.kinetix.pushnotifications.push-notifications-pngs-0 /Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/push-notifications/android/build/generated/res/pngs/debug
+cat.udl.kinetix.pushnotifications.push-notifications-updated_navigation_xml-1 /Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/push-notifications/android/build/generated/updated_navigation_xml/debug
+cat.udl.kinetix.pushnotifications.push-notifications-mergeDebugResources-2 /Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/push-notifications/android/build/intermediates/incremental/debug/mergeDebugResources/merged.dir
+cat.udl.kinetix.pushnotifications.push-notifications-mergeDebugResources-3 /Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/push-notifications/android/build/intermediates/incremental/debug/mergeDebugResources/stripped.dir
+cat.udl.kinetix.pushnotifications.push-notifications-debug-4 /Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/push-notifications/android/build/intermediates/merged_res/debug/mergeDebugResources
+cat.udl.kinetix.pushnotifications.push-notifications-debug-5 /Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/push-notifications/android/build/intermediates/packaged_res/debug/packageDebugResources
+cat.udl.kinetix.pushnotifications.push-notifications-debug-6 /Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/push-notifications/android/src/debug/res
+cat.udl.kinetix.pushnotifications.push-notifications-main-7 /Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/push-notifications/android/src/main/res
+gradleHome-0 /Users/tonicayuelalopez/.gradle

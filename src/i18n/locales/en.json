@@ -1007,5 +1007,37 @@
     "informationBackAction": "Back to league information",
     "weeklyRankHint": "Your position this week is {{position}}",
     "weeklyRankText": "#{{position}} this week"
+  },
+  "workoutNotification": {
+    "channelName": "Active workout",
+    "channelDescription": "Shows your ongoing workout timer, current exercise, and quick set logging.",
+    "setProgress": "Set {{current}} of {{total}}",
+    "emptyPrompt": "Add an exercise to get started",
+    "exerciseFinished": "Exercise finished",
+    "saveSetAction": "Save set",
+    "savingSet": "Saving set…",
+    "openAppToEnterValues": "Open app to enter values",
+    "repsUnit": "reps",
+    "previousPair": "{{first}} · {{second}}"
+  },
+  "pushNotifications": {
+    "channelName": "Kinetix notifications",
+    "channelDescription": "Updates for friend requests, league rounds, and workout reminders.",
+    "rowTitle": "Notifications",
+    "statusEnabled": "Enabled on this device",
+    "statusPendingSetup": "Permission granted · Firebase setup pending",
+    "statusBlocked": "Turned off in Android settings · tap to open",
+    "statusOff": "Off · tap to enable",
+    "promptTitle": "Stay updated with Kinetix",
+    "promptBody": "Enable notifications to receive friend requests, league round results, and training updates even when Kinetix is in the background or closed. You can turn this off anytime.",
+    "blockedBody": "Notifications are blocked for Kinetix in Android settings. Open system settings if you want to turn them back on.",
+    "enableAction": "Enable notifications",
+    "openSettingsAction": "Open settings",
+    "notNowAction": "Not now",
+    "sendTestTitle": "Send test notification",
+    "sendTestDetail": "Verify push delivery on this device",
+    "sendingTest": "Sending test notification…",
+    "testSent": "Test notification sent to this device.",
+    "testFailed": "Could not send test notification. Check backend FCM configuration."
   }
 }

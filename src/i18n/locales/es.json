@@ -1007,5 +1007,37 @@
     "informationBackAction": "Volver a información de la liga",
     "weeklyRankHint": "Tu posición esta semana es {{position}}",
     "weeklyRankText": "#{{position}} esta semana"
+  },
+  "workoutNotification": {
+    "channelName": "Entrenamiento activo",
+    "channelDescription": "Muestra el tiempo de tu entrenamiento activo, el ejercicio actual y el registro rápido de series.",
+    "setProgress": "Serie {{current}} de {{total}}",
+    "emptyPrompt": "Añade un ejercicio para empezar",
+    "exerciseFinished": "Ejercicio terminado",
+    "saveSetAction": "Guardar serie",
+    "savingSet": "Guardando serie…",
+    "openAppToEnterValues": "Abre la app para introducir valores",
+    "repsUnit": "reps",
+    "previousPair": "{{first}} · {{second}}"
+  },
+  "pushNotifications": {
+    "channelName": "Notificaciones de Kinetix",
+    "channelDescription": "Avisos de solicitudes de amistad, rondas de liga y entrenamientos.",
+    "rowTitle": "Notificaciones",
+    "statusEnabled": "Activadas en este dispositivo",
+    "statusPendingSetup": "Permiso concedido · configuración de Firebase pendiente",
+    "statusBlocked": "Desactivadas en ajustes de Android · toca para abrir",
+    "statusOff": "Desactivadas · toca para activar",
+    "promptTitle": "Mantente al día en Kinetix",
+    "promptBody": "Activa las notificaciones para recibir solicitudes de amistad, resultados de rondas de liga y avisos aunque Kinetix esté en segundo plano o cerrada. Puedes cambiarlo cuando quieras.",
+    "blockedBody": "Las notificaciones están bloqueadas para Kinetix en los ajustes de Android. Abre los ajustes del sistema si quieres volver a activarlas.",
+    "enableAction": "Activar notificaciones",
+    "openSettingsAction": "Abrir ajustes",
+    "notNowAction": "Ahora no",
+    "sendTestTitle": "Enviar notificación de prueba",
+    "sendTestDetail": "Comprobar la entrega push en este dispositivo",
+    "sendingTest": "Enviando notificación de prueba…",
+    "testSent": "Notificación de prueba enviada a este dispositivo.",
+    "testFailed": "No se pudo enviar la notificación de prueba. Comprueba la configuración FCM del backend."
   }
 }

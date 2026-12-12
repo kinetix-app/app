@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLanguage, type Language } from '@/i18n/Language';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { countLabel } from '@/features/feed/format';
+import { useOptionalPushNotifications } from '@/features/notifications';
 import { textStyles, spacing, usePalette } from '@/theme/tokens';
 import { getObjective } from '../api';
 import { profileDefaults } from '../profileForm';
@@ -49,6 +50,7 @@ export function ProfileScreen({
   const p = usePalette();
   const language = useLanguage();
   const es = language === 'es';
+  const push = useOptionalPushNotifications();
   const objective = useQuery({
     queryKey: ['accounts', account.id, 'objective'],
     queryFn: ({ signal }) => getObjective(signal),
@@ -100,6 +102,43 @@ export function ProfileScreen({
             icon="user"
             onPress={() => onOpen('profile')}
           />
+          {push?.supported ? (
+            <>
+              <ProfileRow
+                title={getTranslation(language)('pushNotifications.rowTitle')}
+                detail={
+                  push.permission === 'granted'
+                    ? push.registered
+                      ? getTranslation(language)('pushNotifications.statusEnabled')
+                      : getTranslation(language)('pushNotifications.statusPendingSetup')
+                    : push.permission === 'blocked'
+                      ? getTranslation(language)('pushNotifications.statusBlocked')
+                      : getTranslation(language)('pushNotifications.statusOff')
+                }
+                icon="bell"
+                disabled={push.pending || push.permission === 'granted'}
+                onPress={push.openPrompt}
+              />
+              {push.registered ? (
+                <ProfileRow
+                  title={
+                    push.pending
+                      ? getTranslation(language)('pushNotifications.sendingTest')
+                      : getTranslation(language)('pushNotifications.sendTestTitle')
+                  }
+                  detail={
+                    push.testFeedback ||
+                    getTranslation(language)('pushNotifications.sendTestDetail')
+                  }
+                  icon="send"
+                  disabled={push.pending}
+                  onPress={() => {
+                    void push.sendTestNotification();
+                  }}
+                />
+              ) : null}
+            </>
+          ) : null}
         </ProfileGroup>
         <ProfileGroup title={getTranslation(language)('accountsUi.your_plan')}>
           <ProfileRow

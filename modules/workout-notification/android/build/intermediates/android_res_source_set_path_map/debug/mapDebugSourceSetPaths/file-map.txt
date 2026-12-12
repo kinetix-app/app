@@ -1,0 +1,9 @@
+cat.udl.kinetix.workoutnotification.workout-notification-pngs-0 /Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/workout-notification/android/build/generated/res/pngs/debug
+cat.udl.kinetix.workoutnotification.workout-notification-updated_navigation_xml-1 /Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/workout-notification/android/build/generated/updated_navigation_xml/debug
+cat.udl.kinetix.workoutnotification.workout-notification-mergeDebugResources-2 /Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/workout-notification/android/build/intermediates/incremental/debug/mergeDebugResources/merged.dir
+cat.udl.kinetix.workoutnotification.workout-notification-mergeDebugResources-3 /Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/workout-notification/android/build/intermediates/incremental/debug/mergeDebugResources/stripped.dir
+cat.udl.kinetix.workoutnotification.workout-notification-debug-4 /Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/workout-notification/android/build/intermediates/merged_res/debug/mergeDebugResources
+cat.udl.kinetix.workoutnotification.workout-notification-debug-5 /Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/workout-notification/android/build/intermediates/packaged_res/debug/packageDebugResources
+cat.udl.kinetix.workoutnotification.workout-notification-debug-6 /Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/workout-notification/android/src/debug/res
+cat.udl.kinetix.workoutnotification.workout-notification-main-7 /Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/workout-notification/android/src/main/res
+gradleHome-0 /Users/tonicayuelalopez/.gradle

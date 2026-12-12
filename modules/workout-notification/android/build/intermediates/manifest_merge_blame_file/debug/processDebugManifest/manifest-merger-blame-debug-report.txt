@@ -1,0 +1,45 @@
+1<?xml version="1.0" encoding="utf-8"?>
+2<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+3    package="cat.udl.kinetix.workoutnotification" >
+4
+5    <uses-sdk android:minSdkVersion="24" />
+5-->INJECTED
+5-->INJECTED
+6
+7    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+7-->/Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/workout-notification/android/src/main/AndroidManifest.xml:2:3-75
+7-->/Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/workout-notification/android/src/main/AndroidManifest.xml:2:20-72
+8    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+8-->/Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/workout-notification/android/src/main/AndroidManifest.xml:3:3-75
+8-->/Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/workout-notification/android/src/main/AndroidManifest.xml:3:20-72
+9    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+9-->/Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/workout-notification/android/src/main/AndroidManifest.xml:4:3-87
+9-->/Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/workout-notification/android/src/main/AndroidManifest.xml:4:20-84
+10
+11    <application>
+11-->/Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/workout-notification/android/src/main/AndroidManifest.xml:6:3-19:17
+12        <service
+12-->/Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/workout-notification/android/src/main/AndroidManifest.xml:7:5-14:15
+13            android:name="cat.udl.kinetix.workoutnotification.WorkoutNotificationService"
+13-->/Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/workout-notification/android/src/main/AndroidManifest.xml:8:7-49
+14            android:exported="false"
+14-->/Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/workout-notification/android/src/main/AndroidManifest.xml:9:7-31
+15            android:foregroundServiceType="specialUse" >
+15-->/Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/workout-notification/android/src/main/AndroidManifest.xml:10:7-49
+16            <property
+16-->/Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/workout-notification/android/src/main/AndroidManifest.xml:11:7-13:101
+17                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+17-->/Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/workout-notification/android/src/main/AndroidManifest.xml:12:9-68
+18                android:value="Active gym workout elapsed timer and lock-screen set logging notification" />
+18-->/Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/workout-notification/android/src/main/AndroidManifest.xml:13:9-98
+19        </service>
+20
+21        <receiver
+21-->/Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/workout-notification/android/src/main/AndroidManifest.xml:16:5-18:34
+22            android:name="cat.udl.kinetix.workoutnotification.WorkoutNotificationActionReceiver"
+22-->/Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/workout-notification/android/src/main/AndroidManifest.xml:17:7-56
+23            android:exported="false" />
+23-->/Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/workout-notification/android/src/main/AndroidManifest.xml:18:7-31
+24    </application>
+25
+26</manifest>

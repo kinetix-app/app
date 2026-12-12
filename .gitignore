@@ -22,6 +22,8 @@ yarn-error.*
 *.key
 *.pem
 *.mobileprovision
+google-services.json
+GoogleService-Info.plist
 *.orig.*
 coverage/
 .scannerwork/

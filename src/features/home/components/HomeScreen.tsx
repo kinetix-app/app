@@ -29,6 +29,7 @@ import { FeedScreen } from '@/features/feed';
 import { countLabel } from '@/features/feed/format';
 import { FriendsScreen, friendsApi, requestsKey } from '@/features/friends';
 import { LeaguesScreen } from '@/features/leagues';
+import { PushNotificationsProvider, useOptionalPushNotifications } from '@/features/notifications';
 import { FormCheckProvider } from '@/features/formcheck';
 import { Button, ui } from '@/features/training/components/ui';
 import { SessionWorkoutDetail } from '@/features/training/components/SessionWorkoutDetail';
@@ -97,6 +98,7 @@ function HomeNavigation({
   const loggingOut = useRef(false);
   const p = usePalette();
   const session = useSession();
+  const pushNotifications = useOptionalPushNotifications();
   const [tab, setTab] = useState<HomeTab>(initialTab);
   const [routineEditing, setRoutineEditing] = useState(false);
   // Pending requests drive the Profile badge; refreshed periodically while signed in.
@@ -146,7 +148,10 @@ function HomeNavigation({
     setSigningOut(true);
     setSignOutError('');
     try {
-      const success = await session.signOut();
+      const pushUnregistered = pushNotifications
+        ? await pushNotifications.unregisterForSignOut()
+        : true;
+      const success = pushUnregistered ? await session.signOut() : false;
       if (!success)
         setSignOutError(getTranslation(language)('accountsUi.could_not_sign_out_please_try_again'));
     } catch {
@@ -503,16 +508,18 @@ function AccountGate({
         onSignOut={onSignOut}
         onFinished={setFinishedSessionId}
       >
-        <FormCheckHost accountId={accountId}>
-          <HomeNavigation
-            account={account}
-            initialTab={initialTab}
-            initialInvitation={initialInvitation}
-            onAccount={saved}
-            finishedSessionId={finishedSessionId}
-            onDismissFinished={() => setFinishedSessionId(null)}
-          />
-        </FormCheckHost>
+        <PushNotificationsProvider accountId={accountId}>
+          <FormCheckHost accountId={accountId}>
+            <HomeNavigation
+              account={account}
+              initialTab={initialTab}
+              initialInvitation={initialInvitation}
+              onAccount={saved}
+              finishedSessionId={finishedSessionId}
+              onDismissFinished={() => setFinishedSessionId(null)}
+            />
+          </FormCheckHost>
+        </PushNotificationsProvider>
       </SessionProvider>
     </LanguageProvider>
   );

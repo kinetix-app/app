@@ -1,0 +1,2 @@
+cat.udl.kinetix.pushnotifications
+drawable ic_push_notification

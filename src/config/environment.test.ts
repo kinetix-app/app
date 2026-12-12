@@ -2,6 +2,7 @@ import {
   resolveApiBaseUrl,
   resolveAuthMode,
   resolveClerkPublishableKey,
+  resolveFirebaseClientConfig,
   resolveFormCheckAnalyzer,
 } from './environment';
 
@@ -94,5 +95,33 @@ describe('form check analyzer configuration', () => {
 
   test('rejects anything else', () => {
     expect(() => resolveFormCheckAnalyzer('remote')).toThrow('engine or demo');
+  });
+});
+
+describe('public Firebase client configuration', () => {
+  test('returns null when unset', () => {
+    expect(resolveFirebaseClientConfig({})).toBeNull();
+  });
+
+  test('accepts a complete public Firebase configuration', () => {
+    expect(
+      resolveFirebaseClientConfig({
+        projectId: ' kinetix-dev ',
+        appId: ' 1:123456:android:abcdef ',
+        apiKey: ' AIzaSyTestKey ',
+        messagingSenderId: ' 123456 ',
+      }),
+    ).toEqual({
+      projectId: 'kinetix-dev',
+      appId: '1:123456:android:abcdef',
+      apiKey: 'AIzaSyTestKey',
+      messagingSenderId: '123456',
+    });
+  });
+
+  test('rejects partial Firebase configuration', () => {
+    expect(() => resolveFirebaseClientConfig({ projectId: 'kinetix-dev' })).toThrow(
+      'EXPO_PUBLIC_FIREBASE_',
+    );
   });
 });

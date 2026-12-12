@@ -1,0 +1,19 @@
+cat.udl.kinetix.workoutnotification
+drawable ic_workout_exercise_placeholder
+drawable ic_workout_notification
+drawable workout_notification_image_bg
+id workout_collapsed_chronometer
+id workout_collapsed_image
+id workout_collapsed_subtitle
+id workout_collapsed_title
+id workout_expanded_chronometer
+id workout_expanded_empty_text
+id workout_expanded_exercise_name
+id workout_expanded_exercise_row
+id workout_expanded_image
+id workout_expanded_previous_values
+id workout_expanded_session_name
+id workout_expanded_set_progress
+id workout_expanded_status
+layout workout_notification_collapsed
+layout workout_notification_expanded

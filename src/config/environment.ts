@@ -81,3 +81,39 @@ export function resolveFormCheckAnalyzer(value: string | undefined): FormCheckAn
 export function getFormCheckAnalyzer(): FormCheckAnalyzerMode {
   return resolveFormCheckAnalyzer(process.env.EXPO_PUBLIC_FORM_CHECK_ANALYZER);
 }
+
+export type FirebaseClientConfig = {
+  projectId: string;
+  appId: string;
+  apiKey: string;
+  messagingSenderId: string;
+};
+
+export function resolveFirebaseClientConfig(input: {
+  projectId?: string;
+  appId?: string;
+  apiKey?: string;
+  messagingSenderId?: string;
+}): FirebaseClientConfig | null {
+  const projectId = input.projectId?.trim() ?? '';
+  const appId = input.appId?.trim() ?? '';
+  const apiKey = input.apiKey?.trim() ?? '';
+  const messagingSenderId = input.messagingSenderId?.trim() ?? '';
+  const values = [projectId, appId, apiKey, messagingSenderId];
+  if (values.every((item) => !item)) return null;
+  if (values.some((item) => !item)) {
+    throw new Error(
+      'Set all EXPO_PUBLIC_FIREBASE_PROJECT_ID, EXPO_PUBLIC_FIREBASE_APP_ID, EXPO_PUBLIC_FIREBASE_API_KEY and EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID variables together, or leave all blank.',
+    );
+  }
+  return { projectId, appId, apiKey, messagingSenderId };
+}
+
+export function getFirebaseClientConfig(): FirebaseClientConfig | null {
+  return resolveFirebaseClientConfig({
+    projectId: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID,
+    appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID,
+    apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
+    messagingSenderId: process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+  });
+}

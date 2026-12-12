@@ -1,0 +1,43 @@
+1<?xml version="1.0" encoding="utf-8"?>
+2<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+3    package="cat.udl.kinetix.pushnotifications" >
+4
+5    <uses-sdk android:minSdkVersion="24" />
+5-->INJECTED
+5-->INJECTED
+6
+7    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+7-->/Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/push-notifications/android/src/main/AndroidManifest.xml:2:3-75
+7-->/Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/push-notifications/android/src/main/AndroidManifest.xml:2:20-72
+8
+9    <application>
+9-->/Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/push-notifications/android/src/main/AndroidManifest.xml:4:3-19:17
+10        <meta-data
+10-->/Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/push-notifications/android/src/main/AndroidManifest.xml:5:5-7:46
+11            android:name="com.google.firebase.messaging.default_notification_channel_id"
+11-->/Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/push-notifications/android/src/main/AndroidManifest.xml:6:7-83
+12            android:value="kinetix_push_general" />
+12-->/Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/push-notifications/android/src/main/AndroidManifest.xml:7:7-43
+13        <meta-data
+13-->/Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/push-notifications/android/src/main/AndroidManifest.xml:8:5-10:59
+14            android:name="com.google.firebase.messaging.default_notification_icon"
+14-->/Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/push-notifications/android/src/main/AndroidManifest.xml:9:7-77
+15            android:resource="@drawable/ic_push_notification" />
+15-->/Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/push-notifications/android/src/main/AndroidManifest.xml:10:7-56
+16
+17        <service
+17-->/Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/push-notifications/android/src/main/AndroidManifest.xml:12:5-18:15
+18            android:name="cat.udl.kinetix.pushnotifications.KinetixFirebaseMessagingService"
+18-->/Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/push-notifications/android/src/main/AndroidManifest.xml:13:7-54
+19            android:exported="false" >
+19-->/Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/push-notifications/android/src/main/AndroidManifest.xml:14:7-31
+20            <intent-filter>
+20-->/Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/push-notifications/android/src/main/AndroidManifest.xml:15:7-17:23
+21                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+21-->/Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/push-notifications/android/src/main/AndroidManifest.xml:16:9-70
+21-->/Users/tonicayuelalopez/Desktop/UNIVERSIDAD/MASTER/KINETIX/app/modules/push-notifications/android/src/main/AndroidManifest.xml:16:17-67
+22            </intent-filter>
+23        </service>
+24    </application>
+25
+26</manifest>
