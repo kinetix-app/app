@@ -23,6 +23,10 @@ export const exerciseBookmarkSchema = z.object({
   bookmarked: z.boolean(),
 });
 export const bodyPartsSchema = z.object({ items: z.array(z.string()) });
+export const exerciseCreatorSchema = z.object({
+  id: entityId,
+  display_name: z.string().nullable(),
+});
 export const exerciseSchema = z.object({
   id: entityId,
   name: z.string(),
@@ -37,6 +41,8 @@ export const exerciseSchema = z.object({
   video_url: z.string().nullable(),
   bookmarked: z.boolean().default(false),
   is_custom: z.boolean().default(false),
+  is_creator: z.boolean().optional(),
+  creator: exerciseCreatorSchema.nullable().optional(),
 });
 export const customExerciseActivitySchema = z.enum(['gym', 'cardio']);
 export const exerciseOriginFilterSchema = z.enum(['all', 'catalogue', 'custom']);

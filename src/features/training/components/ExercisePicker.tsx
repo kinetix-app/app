@@ -21,7 +21,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { AppAction } from '@/components/AppAction';
 import { Badge } from '@/components/Badge';
 import { IconButton } from '@/components/IconButton';
-import { SegmentedControl } from '@/components/SegmentedControl';
+import { PageHeader } from '@/components/PageHeader';
 import { SurfaceCard } from '@/components/SurfaceCard';
 import { TextField } from '@/components/TextField';
 import { getTranslation } from '@/i18n/catalog';
@@ -300,6 +300,7 @@ export function ExercisePicker({
             selected={bodyParts}
             activityType={activityType}
             bookmarkedOnly={bookmarkedOnly}
+            customOnly={origin === 'custom'}
             options={groups.data?.items ?? []}
             pending={groups.isPending}
             error={groups.error}
@@ -307,10 +308,11 @@ export function ExercisePicker({
               void groups.refetch();
             }}
             onClose={() => setFilterOpen(false)}
-            onApply={(parts, activity, savedOnly) => {
+            onApply={(parts, activity, savedOnly, customOnly) => {
               setBodyParts(parts);
               selectActivityType(activity);
               setBookmarkedOnly(savedOnly);
+              setOrigin(customOnly ? 'custom' : 'all');
               setFilterOpen(false);
             }}
           />
@@ -570,13 +572,11 @@ function ExercisePickerRow({
         >
           {subtitle}
         </Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing['space-1'] }}>
-          <Badge
-            label={item.is_custom ? t('training.originCustom') : t('training.originCatalogue')}
-            icon={item.is_custom ? 'person-outline' : 'library-outline'}
-            tone={item.is_custom ? 'brand' : 'neutral'}
-          />
-        </View>
+        {item.is_custom ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing['space-1'] }}>
+            <Badge label={t('training.originCustom')} icon="person-outline" tone="brand" />
+          </View>
+        ) : null}
       </Pressable>
       <Pressable
         accessibilityRole="button"
@@ -655,7 +655,10 @@ function ExerciseCatalogueHeader({
   const t = getTranslation(language);
   const es = language === 'es';
   const activeFilterCount =
-    bodyParts.length + (activityType === 'all' ? 0 : 1) + (bookmarkedOnly ? 1 : 0);
+    bodyParts.length +
+    (activityType === 'all' ? 0 : 1) +
+    (bookmarkedOnly ? 1 : 0) +
+    (origin === 'custom' ? 1 : 0);
   const filterLabel = activeFilterCount
     ? {
         en: `Filter body parts (${activeFilterCount} active)`,
@@ -670,27 +673,22 @@ function ExerciseCatalogueHeader({
   return (
     <View style={ui.gap}>
       <View style={ui.gap}>
-        <View style={ui.row}>
-          <Text
-            accessibilityRole="header"
-            style={[textStyles['title-lg'], { color: p.ink, flex: 1 }]}
-          >
-            {t('training.addExercise_89dbcf')}
-          </Text>
-          <IconButton
-            icon="close"
-            label={t('training.closeExercisePicker_b009b6')}
-            onPress={onClose}
-            disabled={adding}
-          />
-        </View>
-        <AppAction
-          compact
-          variant="positive"
-          icon="add"
-          label={t('training.createCustomExercise')}
+        <PageHeader
+          title={t('training.addExercise_89dbcf')}
+          backLabel={t('training.closeExercisePicker_b009b6')}
+          navigationLabel={t('training.back_c16499')}
+          onBack={onClose}
           disabled={adding}
-          onPress={onCreate}
+          actions={
+            <AppAction
+              compact
+              variant="positive"
+              icon="add"
+              label={t('training.createCustomExercise')}
+              disabled={adding}
+              onPress={onCreate}
+            />
+          }
         />
         <View style={ui.row}>
           <TextField
@@ -727,17 +725,6 @@ function ExerciseCatalogueHeader({
             }}
           />
         </View>
-        <SegmentedControl
-          accessibilityLabel={t('training.originFilterLabel')}
-          value={origin}
-          disabled={adding}
-          onChange={onChangeOrigin}
-          options={[
-            { value: 'all', label: t('training.originAll') },
-            { value: 'catalogue', label: t('training.originCatalogue') },
-            { value: 'custom', label: t('training.originCustom') },
-          ]}
-        />
         <View style={[ui.row, { flexWrap: 'wrap' }]}>
           {activityType !== 'all' ? (
             <Pressable
@@ -784,6 +771,29 @@ function ExerciseCatalogueHeader({
               <Ionicons name="bookmark" size={16} color={p['brand-ink']} />
               <Text style={[textStyles['body-sm'], { color: p['brand-ink'] }]}>
                 {t('training.saved')}
+              </Text>
+              <Ionicons name="close" size={16} color={p['brand-ink']} />
+            </Pressable>
+          ) : null}
+          {origin === 'custom' ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('training.removeCustomFilter')}
+              onPress={() => onChangeOrigin('all')}
+              style={[
+                ui.row,
+                {
+                  minHeight: sizes['tap-min'],
+                  paddingHorizontal: spacing['space-3'],
+                  paddingVertical: spacing['space-2'],
+                  borderRadius: radii['radius-pill'],
+                  backgroundColor: p['brand-soft'],
+                },
+              ]}
+            >
+              <Ionicons name="barbell" size={16} color={p['brand-ink']} />
+              <Text style={[textStyles['body-sm'], { color: p['brand-ink'] }]}>
+                {t('training.originCustom')}
               </Text>
               <Ionicons name="close" size={16} color={p['brand-ink']} />
             </Pressable>

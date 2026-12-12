@@ -158,11 +158,13 @@ test('creates a custom exercise from ExercisePicker, auto-selects it, and suppor
 
   render(wrap(<ExercisePicker accountId={7} onSelect={onSelect} onClose={onClose} />));
   await screen.findByText('Bench press');
-  expect(screen.getAllByText('Catalogue').length).toBeGreaterThanOrEqual(2);
+  expect(screen.queryByText('Catalogue')).toBeNull();
 
-  // Origin filter queries backend with origin=custom and shows empty state CTA when empty.
+  // Origin filter via BodyPartFilter queries backend with origin=custom and shows empty state CTA when empty.
   jest.mocked(trainingApi.exercises).mockResolvedValueOnce({ items: [], limit: 20, offset: 0 });
-  fireEvent.press(screen.getByLabelText('Custom'));
+  fireEvent.press(screen.getByLabelText('Filter body parts'));
+  fireEvent.press(await screen.findByLabelText('Custom exercises only'));
+  fireEvent.press(screen.getByLabelText('Save filters'));
   await waitFor(() =>
     expect(trainingApi.exercises).toHaveBeenLastCalledWith(
       [],
@@ -254,7 +256,7 @@ test('edits and deletes custom exercise via 3-dot menu in ExerciseDetails, while
     wrap(<ExerciseDetails accountId={7} exerciseId={1} onClose={onClose} />),
   );
   await screen.findByText('Bench press');
-  expect(screen.getByText('Catalogue')).toBeTruthy();
+  expect(screen.queryByText('Catalogue')).toBeNull();
   expect(screen.queryByLabelText('Exercise options')).toBeNull();
   catalogueView.unmount();
 
@@ -423,4 +425,24 @@ test('excludes custom exercises from AI Form Check even when named like a suppor
   // Catalogue Squat slot: AI Form Check button DOES appear.
   fireEvent.press(squatButtons[1]);
   expect(screen.getByText('Record set 1')).toBeTruthy();
+});
+
+test('ExerciseDetails shows creator info and hides edit actions for another user custom exercise', async () => {
+  jest.mocked(trainingApi.exercise).mockResolvedValue({
+    ...customExerciseFixture,
+    is_custom: true,
+    is_creator: false,
+    creator: { id: 99, display_name: 'Alex Rivera' },
+  });
+  jest.mocked(trainingApi.exerciseHistory).mockResolvedValue({
+    items: [],
+    limit: 20,
+    offset: 0,
+  });
+
+  render(wrap(<ExerciseDetails accountId={7} exerciseId={99} onClose={jest.fn()} />));
+
+  expect(await screen.findByText('Created by Alex Rivera')).toBeTruthy();
+  expect(screen.getByText('Custom')).toBeTruthy();
+  expect(screen.queryByLabelText('Exercise options')).toBeNull();
 });

@@ -20,6 +20,7 @@ export function BodyPartFilter({
   selected,
   activityType,
   bookmarkedOnly = false,
+  customOnly = false,
   options,
   pending,
   error,
@@ -30,11 +31,17 @@ export function BodyPartFilter({
   selected: string[];
   activityType: ActivityFilter;
   bookmarkedOnly?: boolean;
+  customOnly?: boolean;
   options: string[];
   pending: boolean;
   error: Error | null;
   retry: () => void;
-  onApply: (parts: string[], activity: ActivityFilter, bookmarkedOnly: boolean) => void;
+  onApply: (
+    parts: string[],
+    activity: ActivityFilter,
+    bookmarkedOnly: boolean,
+    customOnly: boolean,
+  ) => void;
   onClose: () => void;
 }>) {
   const p = usePalette();
@@ -42,6 +49,7 @@ export function BodyPartFilter({
   const t = getTranslation(language);
   const [activity, setActivity] = useState(activityType);
   const [savedOnly, setSavedOnly] = useState(bookmarkedOnly);
+  const [onlyCustom, setOnlyCustom] = useState(customOnly);
   const [draft, setDraft] = useState(selected);
   const selectionSummary = draft.length
     ? t('dynamicMessages.selected_ab1f2e', { value1: draft.length })
@@ -69,39 +77,61 @@ export function BodyPartFilter({
           ]}
         />
       </View>
-      <Pressable
-        accessibilityRole="checkbox"
-        accessibilityLabel={t('training.savedExercisesOnly')}
-        accessibilityState={{ checked: savedOnly }}
-        aria-checked={savedOnly}
-        onPress={() => setSavedOnly((previous) => !previous)}
-        style={({ pressed }) => [
-          ui.row,
+      {(
+        [
           {
-            minHeight: sizes['control-height'],
-            padding: spacing['space-3'],
-            borderRadius: radii['radius-md'],
-            backgroundColor: savedOnly ? p['brand-soft'] : p['surface-300'],
-            borderWidth: 1,
-            borderColor: savedOnly ? p.brand : p['line-strong'],
-            opacity: pressed ? 0.55 : 1,
+            key: 'saved',
+            checked: savedOnly,
+            icon: savedOnly ? 'bookmark' : 'bookmark-outline',
+            label: t('training.savedExercisesOnly'),
+            onToggle: () => setSavedOnly((previous) => !previous),
           },
-        ]}
-      >
-        <Ionicons
-          name={savedOnly ? 'bookmark' : 'bookmark-outline'}
-          size={20}
-          color={savedOnly ? p['brand-ink'] : p['ink-muted']}
-        />
-        <Text style={[textStyles.body, { color: savedOnly ? p['brand-ink'] : p.ink, flex: 1 }]}>
-          {t('training.savedExercisesOnly')}
-        </Text>
-        <Ionicons
-          name={savedOnly ? 'checkbox' : 'square-outline'}
-          size={24}
-          color={savedOnly ? p['brand-ink'] : p['ink-muted']}
-        />
-      </Pressable>
+          {
+            key: 'custom',
+            checked: onlyCustom,
+            icon: onlyCustom ? 'barbell' : 'barbell-outline',
+            label: t('training.customExercisesOnly'),
+            onToggle: () => setOnlyCustom((previous) => !previous),
+          },
+        ] as const
+      ).map((toggle) => (
+        <Pressable
+          key={toggle.key}
+          accessibilityRole="checkbox"
+          accessibilityLabel={toggle.label}
+          accessibilityState={{ checked: toggle.checked }}
+          aria-checked={toggle.checked}
+          onPress={toggle.onToggle}
+          style={({ pressed }) => [
+            ui.row,
+            {
+              minHeight: sizes['control-height'],
+              padding: spacing['space-3'],
+              borderRadius: radii['radius-md'],
+              backgroundColor: toggle.checked ? p['brand-soft'] : p['surface-300'],
+              borderWidth: 1,
+              borderColor: toggle.checked ? p.brand : p['line-strong'],
+              opacity: pressed ? 0.55 : 1,
+            },
+          ]}
+        >
+          <Ionicons
+            name={toggle.icon}
+            size={20}
+            color={toggle.checked ? p['brand-ink'] : p['ink-muted']}
+          />
+          <Text
+            style={[textStyles.body, { color: toggle.checked ? p['brand-ink'] : p.ink, flex: 1 }]}
+          >
+            {toggle.label}
+          </Text>
+          <Ionicons
+            name={toggle.checked ? 'checkbox' : 'square-outline'}
+            size={24}
+            color={toggle.checked ? p['brand-ink'] : p['ink-muted']}
+          />
+        </Pressable>
+      ))}
       {activity !== 'cardio' ? (
         <>
           <Text style={[textStyles.label, { color: p.ink }]}>{t('training.bodyParts_aa2a01')}</Text>
@@ -197,6 +227,7 @@ export function BodyPartFilter({
               activity === 'cardio' ? [] : [...draft].sort((a, b) => a.localeCompare(b)),
               activity,
               savedOnly,
+              onlyCustom,
             )
           }
         />

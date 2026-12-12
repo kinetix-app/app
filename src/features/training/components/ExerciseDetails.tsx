@@ -14,6 +14,7 @@ import { AnimatedTextSelector } from '@/components/AnimatedTextSelector';
 import { AppAction } from '@/components/AppAction';
 import { AppDialog } from '@/components/AppDialog';
 import { Badge } from '@/components/Badge';
+import { PageHeader } from '@/components/PageHeader';
 import { IconButton } from '@/components/IconButton';
 import { getTranslation } from '@/i18n/catalog';
 import { useLanguage } from '@/i18n/Language';
@@ -153,35 +154,45 @@ export function ExerciseDetails({
           </KeyboardAvoidingView>
         ) : (
           <ScrollView contentContainerStyle={ui.content}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing['space-3'] }}>
-              <IconButton icon="arrow-back" label={t('training.back_c16499')} onPress={onClose} />
-              {detail.data ? (
-                <View style={{ flex: 1, minWidth: 0, gap: spacing['space-1'] }}>
-                  <Text accessibilityRole="header" style={[ui.heading, { color: p.ink }]}>
-                    {detail.data.name}
-                  </Text>
-                  <Badge
-                    label={
-                      detail.data.is_custom
-                        ? t('training.originCustom')
-                        : t('training.originCatalogue')
-                    }
-                    icon={detail.data.is_custom ? 'person-outline' : 'library-outline'}
-                    tone={detail.data.is_custom ? 'brand' : 'neutral'}
+            <PageHeader
+              title={detail.data?.name ?? ''}
+              backLabel={t('training.back_c16499')}
+              navigationLabel={t('training.back_c16499')}
+              onBack={onClose}
+              meta={
+                detail.data?.is_custom ? (
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      gap: spacing['space-2'],
+                    }}
+                  >
+                    <Badge label={t('training.originCustom')} icon="person-outline" tone="brand" />
+                    {detail.data.creator ? (
+                      <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+                        {t('training.createdBy', {
+                          name: detail.data.creator.display_name || `#${detail.data.creator.id}`,
+                        })}
+                      </Text>
+                    ) : null}
+                  </View>
+                ) : undefined
+              }
+              actions={
+                detail.data?.is_custom && (detail.data.is_creator ?? !detail.data.creator) ? (
+                  <IconButton
+                    icon="ellipsis-vertical"
+                    label={t('training.exerciseActions')}
+                    onPress={() => {
+                      remove.reset();
+                      setActionsMode('menu');
+                    }}
                   />
-                </View>
-              ) : null}
-              {detail.data?.is_custom ? (
-                <IconButton
-                  icon="ellipsis-vertical"
-                  label={t('training.exerciseActions')}
-                  onPress={() => {
-                    remove.reset();
-                    setActionsMode('menu');
-                  }}
-                />
-              ) : null}
-            </View>
+                ) : undefined
+              }
+            />
             {detail.isPending ? <Loading /> : null}
             {detail.isError ? (
               <Failure
