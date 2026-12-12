@@ -104,7 +104,7 @@ export function OngoingSession() {
               onChange={(next) => updateSet(slot.id, set.id, next)}
               onRemove={() => removeSet(slot.id, set.id)}
             />
-            {formCheck && profileForExercise(slot.exercise.name)
+            {!slot.exercise.is_custom && formCheck && profileForExercise(slot.exercise.name)
               ? (() => {
                   const recorded = formCheck.entryFor(set.id);
                   const labels = es

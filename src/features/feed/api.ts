@@ -92,6 +92,10 @@ export const feedApi = {
     ),
   workoutTemplate: (postId: number) =>
     apiClient.get(`/api/v1/posts/${postId}/workout-template`, { schema: workoutTemplateSchema }),
+  saveTemplateExercises: (postId: number) =>
+    apiClient.post(`/api/v1/posts/${postId}/workout-template/save-exercises`, undefined, {
+      schema: workoutTemplateSchema,
+    }),
   remove: (postId: number) => apiClient.delete(`/api/v1/posts/${postId}`),
   like: (postId: number, liked: boolean) =>
     liked

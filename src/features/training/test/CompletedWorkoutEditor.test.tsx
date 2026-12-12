@@ -9,6 +9,7 @@ import type { CompletedSession, Exercise } from '../schemas';
 import { exampleExercise } from './fixtures';
 
 jest.mock('@expo/vector-icons', () => ({ Feather: 'Icon', Ionicons: 'Icon' }));
+jest.mock('@expo/vector-icons/Ionicons', () => () => null);
 jest.mock('expo-video', () => ({
   useVideoPlayer: jest.fn(),
   VideoView: jest.requireActual('react-native').View,
@@ -120,6 +121,7 @@ beforeEach(() => {
         equipments: squatExercise.equipments,
         image_url: squatExercise.image_url,
         bookmarked: false,
+        is_custom: false,
       },
     ],
     limit: 20,

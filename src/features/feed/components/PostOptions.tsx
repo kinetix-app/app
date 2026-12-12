@@ -1,5 +1,6 @@
 import { getTranslation } from '@/i18n/catalog';
 import { useLanguage } from '@/i18n/Language';
+import { useQueryClient } from '@tanstack/react-query';
 import React, { useRef, useState } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button, ui } from '@/features/training/components/ui';
@@ -40,6 +41,7 @@ export function PostOptions({
 }>) {
   const language = useLanguage();
   const p = usePalette();
+  const queryClient = useQueryClient();
   const [template, setTemplate] = useState<WorkoutTemplate | null>(null);
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
@@ -51,9 +53,18 @@ export function PostOptions({
     setPending(true);
     setError('');
     try {
-      const workout = accepted ?? (await feedApi.workoutTemplate(post.id));
+      let workout = accepted ?? (await feedApi.workoutTemplate(post.id));
       setTemplate(workout);
-      if (!workout.exercises.length || (!accepted && workout.skipped_exercises.length)) return;
+      const needsSavePrompt = Boolean(workout.unsaved_custom_exercises?.length);
+      const needsSkipPrompt = Boolean(workout.skipped_exercises.length);
+      if (!workout.exercises.length || (!accepted && (needsSavePrompt || needsSkipPrompt))) {
+        return;
+      }
+      if (accepted && needsSavePrompt) {
+        workout = await feedApi.saveTemplateExercises(post.id);
+        setTemplate(workout);
+        void queryClient.invalidateQueries({ queryKey: ['training'] });
+      }
       if (await workoutActions.start(workout)) onClose();
       else setError(startError(language));
     } catch (error_) {
@@ -174,17 +185,28 @@ function PerformAction({
       </Text>
     );
   }
-  if (template?.skipped_exercises.length) {
+  const unsavedCustom = template?.unsaved_custom_exercises ?? [];
+  const skipped = template?.skipped_exercises ?? [];
+  if (unsavedCustom.length || skipped.length) {
     return (
       <>
-        <Text style={{ color: p.ink }}>
-          {getTranslation(language)('feed.theseExercisesWillBeSkipped')}:{' '}
-          {template.skipped_exercises.join(', ')}.
-        </Text>
+        {unsavedCustom.length ? (
+          <Text style={{ color: p.ink }}>
+            {getTranslation(language)('feed.customExercisesWillBeSaved')}:{' '}
+            {unsavedCustom.map((item) => item.name).join(', ')}.
+          </Text>
+        ) : null}
+        {skipped.length ? (
+          <Text style={{ color: p.ink }}>
+            {getTranslation(language)('feed.theseExercisesWillBeSkipped')}: {skipped.join(', ')}.
+          </Text>
+        ) : null}
         <Button
-          title={getTranslation(language)('feed.startAvailableExercises')}
+          title={getTranslation(language)(
+            unsavedCustom.length ? 'feed.saveAndStartWorkout' : 'feed.startAvailableExercises',
+          )}
           disabled={disabled}
-          onPress={() => onPerform(template)}
+          onPress={() => onPerform(template ?? undefined)}
         />
       </>
     );

@@ -55,6 +55,7 @@ jest.mock('../api', () => ({
     media: jest.fn(),
     workout: jest.fn(),
     workoutTemplate: jest.fn(),
+    saveTemplateExercises: jest.fn(),
     workoutOptions: jest.fn(),
     leagueResultOptions: jest.fn(),
   },
@@ -554,6 +555,7 @@ test('a friend must confirm before starting a workout with skipped exercises', a
     title: 'Strength A',
     exercises: [{ exercise: exampleExercise, sets: [] }],
     skipped_exercises: ['Private move'],
+    unsaved_custom_exercises: [],
   };
   jest.mocked(feedApi.workoutTemplate).mockResolvedValue(seed);
   const start = jest.fn().mockResolvedValue(true);
@@ -574,6 +576,42 @@ test('a friend must confirm before starting a workout with skipped exercises', a
   fireEvent.press(screen.getByRole('button', { name: 'Start available exercises' }));
   await waitFor(() => expect(start).toHaveBeenCalledWith(seed));
   expect(feedApi.workoutTemplate).toHaveBeenCalledTimes(1);
+});
+
+test('a friend must confirm before saving and starting a workout with another user custom exercise', async () => {
+  const initialTemplate = {
+    title: 'Strength A',
+    exercises: [{ exercise: exampleExercise, sets: [] }],
+    skipped_exercises: [],
+    unsaved_custom_exercises: [{ id: 88, name: 'Zercher Squat' }],
+  };
+  const savedTemplate = {
+    ...initialTemplate,
+    unsaved_custom_exercises: [],
+  };
+  jest.mocked(feedApi.workoutTemplate).mockResolvedValue(initialTemplate);
+  jest.mocked(feedApi.saveTemplateExercises).mockResolvedValue(savedTemplate);
+  const start = jest.fn().mockResolvedValue(true);
+  renderFeed({
+    workoutActions: {
+      activeDraft: false,
+      expandedDraft: false,
+      available: true,
+      start,
+      resume: jest.fn(),
+    },
+  });
+  fireEvent.press(await screen.findByLabelText('Post options'));
+  fireEvent.press(screen.getByRole('button', { name: 'Perform workout' }));
+  expect(
+    await screen.findByText(/Starting this workout will save these custom exercises to your list/),
+  ).toBeTruthy();
+  expect(screen.getByText(/Zercher Squat/)).toBeTruthy();
+  expect(start).not.toHaveBeenCalled();
+
+  fireEvent.press(screen.getByRole('button', { name: 'Save & start workout' }));
+  await waitFor(() => expect(feedApi.saveTemplateExercises).toHaveBeenCalledWith(10));
+  await waitFor(() => expect(start).toHaveBeenCalledWith(savedTemplate));
 });
 
 test('post options offer to resume an active workout without requesting a template', async () => {
@@ -598,6 +636,7 @@ test('cannot start a shared workout when all exercises are unavailable', async (
     title: 'Strength A',
     exercises: [],
     skipped_exercises: ['Private move'],
+    unsaved_custom_exercises: [],
   });
   const start = jest.fn();
   jest.mocked(feedApi.posts).mockResolvedValue({

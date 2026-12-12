@@ -72,6 +72,7 @@ export const workoutTemplateSchema = z.object({
     z.object({ exercise: exerciseSummarySchema, sets: z.array(workoutSetSchema) }),
   ),
   skipped_exercises: z.array(z.string()),
+  unsaved_custom_exercises: z.array(z.object({ id: entityId, name: z.string() })).default([]),
 });
 
 export type WorkoutTemplate = z.infer<typeof workoutTemplateSchema>;
