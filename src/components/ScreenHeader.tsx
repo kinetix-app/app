@@ -2,6 +2,12 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { spacing, textStyles, usePalette } from '@/theme/tokens';
 
+export const ScreenHeaderAction = React.createContext<React.ReactNode>(null);
+
+export function ScreenHeaderActionSlot() {
+  return <>{React.useContext(ScreenHeaderAction)}</>;
+}
+
 /** Shared title treatment for the main Home, Workout and Nutrition screens. */
 export function ScreenHeader({
   title,
@@ -27,7 +33,12 @@ export function ScreenHeader({
 }
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing['space-3'] },
-  actions: { alignSelf: 'center' },
+  actions: {
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing['space-2'],
+  },
   content: {
     width: '100%',
     maxWidth: 640,

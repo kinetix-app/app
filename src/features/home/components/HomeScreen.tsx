@@ -27,7 +27,7 @@ import {
 } from '@/features/accounts';
 import { FeedScreen } from '@/features/feed';
 import { NotificationInbox } from '@/features/notifications/Inbox';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ScreenHeaderAction } from '@/components/ScreenHeader';
 import { countLabel } from '@/features/feed/format';
 import { FriendsScreen, friendsApi, requestsKey } from '@/features/friends';
 import { LeaguesScreen } from '@/features/leagues';
@@ -88,7 +88,6 @@ function HomeNavigation({
   onDismissFinished,
   initialInvitation,
 }: HomeNavigationProps) {
-  const insets = useSafeAreaInsets();
   const language = useLanguage();
   const es = language === 'es';
   const accountId = account.id;
@@ -352,16 +351,6 @@ function HomeNavigation({
   }
   return (
     <View style={{ flex: 1, backgroundColor: p['surface-100'] }}>
-      <View
-        style={{
-          alignItems: 'flex-end',
-          paddingTop: insets.top + spacing['space-2'],
-          paddingRight: insets.right + spacing['space-4'],
-          paddingLeft: insets.left + spacing['space-4'],
-        }}
-      >
-        <NotificationInbox accountId={accountId} />
-      </View>
       <SessionHost
         hideMinimized={tab === 'workout' && routineEditing}
         reserveMinimizedSpace={tab === 'profile'}
@@ -374,7 +363,11 @@ function HomeNavigation({
             accessibilityElementsHidden={tab !== item}
             importantForAccessibility={tab !== item ? 'no-hide-descendants' : 'auto'}
           >
-            {renderTabContent(item)}
+            <ScreenHeaderAction.Provider
+              value={item === 'home' ? <NotificationInbox accountId={accountId} /> : null}
+            >
+              {renderTabContent(item)}
+            </ScreenHeaderAction.Provider>
           </View>
         ))}
       </SessionHost>

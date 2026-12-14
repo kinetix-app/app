@@ -13,6 +13,7 @@ import { CommentsScreen } from '@/features/feed/components/CommentsScreen';
 import { LeaguesScreen } from '@/features/leagues';
 import { DirectInvitationDetail } from '@/features/leagues/components/DirectInvitations';
 import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
+import { ScreenHeader } from '@/components/ScreenHeader';
 
 function notificationTime(value: string, es: boolean) {
   const date = new Date(value);
@@ -132,8 +133,9 @@ export function NotificationInbox({ accountId }: { accountId: number }) {
     <>
       <View style={{ position: 'relative' }}>
         <IconButton
-          icon="bell"
+          icon={<Feather name="bell" size={24} color={p.ink} />}
           label={`${es ? 'Notificaciones' : 'Notifications'} (${count.data ?? 0})`}
+          bare
           onPress={() => {
             setVisible(true);
             void inbox.refetch();
@@ -174,19 +176,19 @@ export function NotificationInbox({ accountId }: { accountId: number }) {
             </>
           ) : (
             <View style={{ flex: 1, padding: spacing['space-4'], gap: spacing['space-3'] }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <IconButton
-                  icon="arrow-left"
-                  label={es ? 'Volver' : 'Back'}
-                  onPress={() => {
-                    setVisible(false);
-                    setTarget(null);
-                  }}
-                />
-                <Text style={[textStyles['title-lg'], { color: p.ink }]}>
-                  {es ? 'Notificaciones' : 'Notifications'}
-                </Text>
-              </View>
+              <ScreenHeader
+                title={es ? 'Notificaciones' : 'Notifications'}
+                leading={
+                  <IconButton
+                    icon="arrow-left"
+                    label={es ? 'Volver' : 'Back'}
+                    onPress={() => {
+                      setVisible(false);
+                      setTarget(null);
+                    }}
+                  />
+                }
+              />
               <View
                 style={{
                   flexDirection: 'row',
