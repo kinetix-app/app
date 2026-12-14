@@ -1,10 +1,11 @@
 import { getTranslation } from '@/i18n/catalog';
 import { Feather } from '@expo/vector-icons';
 import { useLanguage } from '@/i18n/Language';
-import React, { useState } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import React from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { radii, spacing, textStyles, usePalette } from '@/theme/tokens';
 import { formatCardioDuration } from '../cardio';
+import { ExerciseImage } from './ExerciseImage';
 import { ui } from './ui';
 
 type RecordedSet = Readonly<{
@@ -17,6 +18,7 @@ type RecordedSet = Readonly<{
 
 export type WorkoutExercise = Readonly<{
   id: string | number;
+  exerciseId?: number;
   name: string;
   imageUrl: string | null;
   activityType?: string;
@@ -26,11 +28,10 @@ export type WorkoutExercise = Readonly<{
 export function WorkoutExerciseResults({
   exercise,
   position,
-}: Readonly<{ exercise: WorkoutExercise; position: number }>) {
+  onPress,
+}: Readonly<{ exercise: WorkoutExercise; position: number; onPress?: () => void }>) {
   const p = usePalette();
   const language = useLanguage();
-  const [failedImage, setFailedImage] = useState<string | null>(null);
-  const image = exercise.imageUrl !== failedImage ? exercise.imageUrl : null;
   const { sets } = exercise;
   const liftingRecorded = sets.some(hasStrength);
   const cardioRecorded = sets.some(hasCardio);
@@ -39,29 +40,22 @@ export function WorkoutExerciseResults({
   const lifting = sets.filter((set) => hasStrength(set) || (!cardioOnly && !hasCardio(set)));
   const cardio = sets.filter((set) => hasCardio(set) || (cardioOnly && !hasStrength(set)));
 
-  return (
-    <View
-      testID={`workout-exercise-${position}`}
-      style={[ui.card, styles.exercise, { backgroundColor: p['surface-200'] }]}
-    >
+  const content = (
+    <>
       <Text accessibilityRole="header" style={[textStyles['title-md'], { color: p.ink }]}>
         {position + 1}. {exercise.name}
       </Text>
       <View style={styles.columns}>
         <View style={[styles.thumbnail, { borderColor: p.line }]}>
-          {image ? (
-            <Image
-              source={{ uri: image }}
-              accessibilityLabel={getTranslation(language)('dynamicMessages.imageOf_9bfc5d', {
-                value1: exercise.name,
-              })}
-              resizeMode="contain"
-              style={styles.image}
-              onError={() => setFailedImage(image)}
-            />
-          ) : (
-            <Feather name="image" size={22} color={p['ink-muted']} accessible={false} />
-          )}
+          <ExerciseImage
+            imageUrl={exercise.imageUrl}
+            accessibilityLabel={getTranslation(language)('dynamicMessages.imageOf_9bfc5d', {
+              value1: exercise.name,
+            })}
+            resizeMode="contain"
+            style={styles.image}
+            fallback={<Feather name="image" size={22} color={p['ink-muted']} accessible={false} />}
+          />
         </View>
         <View style={styles.tables}>
           {lifting.length > 0 ? <SetTable sets={lifting} /> : null}
@@ -73,6 +67,33 @@ export function WorkoutExerciseResults({
           ) : null}
         </View>
       </View>
+    </>
+  );
+
+  if (onPress) {
+    return (
+      <Pressable
+        testID={`workout-exercise-${position}`}
+        accessibilityRole="button"
+        accessibilityLabel={exercise.name}
+        onPress={onPress}
+        style={({ pressed }) => [
+          ui.card,
+          styles.exercise,
+          { backgroundColor: p['surface-200'], opacity: pressed ? 0.7 : 1 },
+        ]}
+      >
+        {content}
+      </Pressable>
+    );
+  }
+
+  return (
+    <View
+      testID={`workout-exercise-${position}`}
+      style={[ui.card, styles.exercise, { backgroundColor: p['surface-200'] }]}
+    >
+      {content}
     </View>
   );
 }

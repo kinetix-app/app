@@ -3,12 +3,14 @@ import { useLanguage } from '@/i18n/Language';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { type ComponentProps } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppAction } from '@/components/AppAction';
+import { IconButton } from '@/components/IconButton';
+import { SurfaceCard } from '@/components/SurfaceCard';
 import { LeagueAvatar } from './LeagueAvatar';
 import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
 
 export function LeagueCard({ children }: Readonly<React.PropsWithChildren>) {
-  const p = usePalette();
-  return <View style={[leagueStyles.card, { backgroundColor: p['surface-200'] }]}>{children}</View>;
+  return <SurfaceCard>{children}</SurfaceCard>;
 }
 
 export function LeagueIconButton({
@@ -22,28 +24,7 @@ export function LeagueIconButton({
   onPress: () => void;
   disabled?: boolean;
 }>) {
-  const p = usePalette();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      disabled={disabled}
-      accessibilityState={{ disabled }}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        width: sizes['tap-min'],
-        height: sizes['tap-min'],
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderRadius: radii['radius-pill'],
-        backgroundColor: p['surface-300'],
-        opacity: pressed || disabled ? 0.55 : 1,
-        flexShrink: 0,
-      })}
-    >
-      <Ionicons name={icon} size={22} color={p.ink} />
-    </Pressable>
-  );
+  return <IconButton label={label} icon={icon} onPress={onPress} disabled={disabled} />;
 }
 
 export function LeagueAction({
@@ -63,39 +44,16 @@ export function LeagueAction({
   fill?: boolean;
   icon?: ComponentProps<typeof Ionicons>['name'];
 }>) {
-  const p = usePalette();
-  const colors = {
-    primary: { color: p['on-brand'], backgroundColor: p.brand },
-    positive: { color: p['brand-ink'], backgroundColor: p['brand-soft'] },
-    neutral: { color: p.ink, backgroundColor: p['surface-300'] },
-    danger: { color: p.danger, backgroundColor: p['surface-300'] },
-  };
-  const { color, backgroundColor } = colors[variant];
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
+    <AppAction
+      label={label}
       onPress={onPress}
-      style={({ pressed }) => {
-        const pressedOpacity = pressed ? 0.75 : 1;
-        return [
-          leagueStyles.action,
-          compact && { minHeight: sizes['tap-min'], paddingVertical: spacing['space-2'] },
-          fill && { flex: 1 },
-          {
-            backgroundColor,
-            borderColor:
-              variant === 'neutral' || variant === 'danger' ? p['line-strong'] : 'transparent',
-            opacity: disabled ? 0.5 : pressedOpacity,
-          },
-        ];
-      }}
-    >
-      {icon ? <Ionicons name={icon} size={20} color={color} /> : null}
-      <Text style={[textStyles.label, { color, flexShrink: 1, textAlign: 'center' }]}>{label}</Text>
-    </Pressable>
+      disabled={disabled}
+      variant={variant}
+      icon={icon}
+      compact={compact}
+      fill={fill}
+    />
   );
 }
 

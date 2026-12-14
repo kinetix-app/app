@@ -16,12 +16,17 @@ export const exerciseSummarySchema = z.object({
   equipments: nullableStrings,
   image_url: z.string().nullable(),
   bookmarked: z.boolean().default(false),
+  is_custom: z.boolean().default(false),
 });
 export const exerciseBookmarkSchema = z.object({
   exercise_id: entityId,
   bookmarked: z.boolean(),
 });
 export const bodyPartsSchema = z.object({ items: z.array(z.string()) });
+export const exerciseCreatorSchema = z.object({
+  id: entityId,
+  display_name: z.string().nullable(),
+});
 export const exerciseSchema = z.object({
   id: entityId,
   name: z.string(),
@@ -35,7 +40,21 @@ export const exerciseSchema = z.object({
   image_url: z.string().nullable(),
   video_url: z.string().nullable(),
   bookmarked: z.boolean().default(false),
+  is_custom: z.boolean().default(false),
+  is_creator: z.boolean().optional(),
+  creator: exerciseCreatorSchema.nullable().optional(),
 });
+export const customExerciseActivitySchema = z.enum(['gym', 'cardio']);
+export const exerciseOriginFilterSchema = z.enum(['all', 'catalogue', 'custom']);
+export const customExerciseInputSchema = z.object({
+  name: z.string().trim().min(1, 'Enter an exercise name.').max(150),
+  overview: z.string().trim().max(1000).nullable().optional(),
+  activity_type: customExerciseActivitySchema,
+  body_parts: z.array(z.string().trim().min(1).max(100)).max(30).default([]),
+});
+export type CustomExerciseActivity = z.infer<typeof customExerciseActivitySchema>;
+export type ExerciseOriginFilter = z.infer<typeof exerciseOriginFilterSchema>;
+export type CustomExerciseInput = z.infer<typeof customExerciseInputSchema>;
 export const setSchema = z.object({
   set_number: z.number().int().positive(),
   reps: z.number().int().nullable(),
@@ -190,6 +209,24 @@ export const completionInputSchema = z
 // The default also supports responses from servers that predate workout titles.
 export const workoutTitleSchema = z.string().trim().min(1).default('Training session');
 
+export const sessionUpdateSchema = z.object({
+  title: z.string().trim().min(1, 'Enter a workout title.').max(150),
+  exercises: z
+    .array(
+      z.object({
+        exercise_id: entityId,
+        sets: z.array(plannedSetSchema).max(100),
+      }),
+    )
+    .min(1, 'Add at least one exercise with at least one set.')
+    .max(500)
+    .refine(
+      (items) => items.some((item) => item.sets.length > 0),
+      'Add at least one exercise with at least one set.',
+    ),
+});
+export type SessionUpdateInput = z.infer<typeof sessionUpdateSchema>;
+
 export const completedSessionSchema = z.object({
   id: entityId,
   client_session_id: z.uuid().nullable(),
@@ -204,6 +241,7 @@ export const completedSessionSchema = z.object({
     .string()
     .regex(/^\d+(\.\d+)?$/)
     .optional(),
+  has_closed_league_round: z.boolean().optional(),
   exercises: z.array(
     z.object({
       id: entityId,

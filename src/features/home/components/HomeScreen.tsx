@@ -381,12 +381,17 @@ function HomeNavigation({
       />
     );
   }
+  const showsBottomBar =
+    !addingFood &&
+    (tab !== 'home' ||
+      (!composerOpen && composeSessionId === null && composeLeagueResult === null)) &&
+    (tab !== 'workout' || !routineEditing) &&
+    (tab !== 'league' || !leagueFullScreen) &&
+    (tab !== 'profile' || profilePanel !== 'progress');
+
   return (
     <View style={{ flex: 1, backgroundColor: p['surface-100'] }}>
-      <SessionHost
-        hideMinimized={tab === 'workout' && routineEditing}
-        reserveMinimizedSpace={tab === 'profile'}
-      >
+      <SessionHost hideMinimized={!showsBottomBar} reserveMinimizedSpace={tab === 'profile'}>
         {visited.map((item) => (
           <View
             key={item}
@@ -399,12 +404,7 @@ function HomeNavigation({
           </View>
         ))}
       </SessionHost>
-      {!addingFood &&
-      (tab !== 'home' ||
-        (!composerOpen && composeSessionId === null && composeLeagueResult === null)) &&
-      (tab !== 'workout' || !routineEditing) &&
-      (tab !== 'league' || !leagueFullScreen) &&
-      (tab !== 'profile' || profilePanel !== 'progress') ? (
+      {showsBottomBar ? (
         <BottomBar
           tab={tab}
           onSelect={select}

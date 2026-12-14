@@ -1,6 +1,6 @@
 import { getTranslation } from '@/i18n/catalog';
 import { useQuery } from '@tanstack/react-query';
-import React from 'react';
+import React, { useState } from 'react';
 import { Modal } from 'react-native';
 import { InitialAvatar } from '@/components/InitialAvatar';
 import { getAccount } from '@/features/accounts/api';
@@ -8,6 +8,8 @@ import { ProfileAvatar } from '@/features/accounts/components/ProfileAvatar';
 import { useLanguage } from '@/i18n/Language';
 import { trainingApi } from '../api';
 import type { CompletedSession } from '../schemas';
+import { CompletedWorkoutEditor } from './CompletedWorkoutEditor';
+import { ExerciseDetails } from './ExerciseDetails';
 import { WorkoutDetail, type WorkoutDetailData } from './WorkoutDetail';
 
 type SessionWorkoutDetailProps = Readonly<{
@@ -17,6 +19,7 @@ type SessionWorkoutDetailProps = Readonly<{
   backLabel: string;
   showShare?: boolean;
   onShare?: (sessionId: number) => void;
+  editable?: boolean;
 }>;
 
 const weightUnit = 'kg';
@@ -28,11 +31,13 @@ export function SessionWorkoutDetail({
   backLabel,
   showShare,
   onShare,
+  editable = true,
 }: SessionWorkoutDetailProps) {
+  const [editing, setEditing] = useState(false);
+  const [selectedExerciseId, setSelectedExerciseId] = useState<number | null>(null);
   const detail = useQuery({
     queryKey: ['training', accountId, 'session', sessionId, weightUnit],
     queryFn: ({ signal }) => trainingApi.session(sessionId, weightUnit, signal),
-    select: sessionDetail,
   });
   // The authenticated shell already loads and updates the signed-in person's profile.
   const { data: account } = useQuery({
@@ -43,24 +48,48 @@ export function SessionWorkoutDetail({
   const language = useLanguage();
   const name =
     account?.profile.display_name?.trim() || getTranslation(language)('training.you_715a9a');
+
+  if (editing && detail.data) {
+    return (
+      <CompletedWorkoutEditor
+        accountId={accountId}
+        session={detail.data}
+        onSaved={() => setEditing(false)}
+        onClose={() => setEditing(false)}
+      />
+    );
+  }
+
   return (
-    <WorkoutDetail
-      workout={detail.isSuccess ? detail.data : undefined}
-      author={{
-        name,
-        avatar: account ? (
-          <ProfileAvatar account={account} size={40} compact />
-        ) : (
-          <InitialAvatar name={name} />
-        ),
-      }}
-      error={detail.error}
-      onRetry={() => void detail.refetch()}
-      onBack={onBack}
-      backLabel={backLabel}
-      showShare={showShare}
-      onShare={onShare ? () => onShare(sessionId) : undefined}
-    />
+    <>
+      <WorkoutDetail
+        workout={detail.isSuccess ? sessionDetail(detail.data) : undefined}
+        author={{
+          name,
+          avatar: account ? (
+            <ProfileAvatar account={account} size={40} compact />
+          ) : (
+            <InitialAvatar name={name} />
+          ),
+        }}
+        error={detail.error}
+        onRetry={() => void detail.refetch()}
+        onBack={onBack}
+        backLabel={backLabel}
+        showShare={showShare}
+        onShare={onShare ? () => onShare(sessionId) : undefined}
+        onEdit={editable && detail.isSuccess ? () => setEditing(true) : undefined}
+        onSelectExercise={setSelectedExerciseId}
+        closedRoundNotice={Boolean(detail.data?.has_closed_league_round)}
+      />
+      {selectedExerciseId !== null ? (
+        <ExerciseDetails
+          accountId={accountId}
+          exerciseId={selectedExerciseId}
+          onClose={() => setSelectedExerciseId(null)}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -81,6 +110,7 @@ function sessionDetail(session: CompletedSession): WorkoutDetailData {
     reps: session.total_reps,
     exercises: session.exercises.map((slot) => ({
       id: slot.id,
+      exerciseId: slot.exercise.id,
       name: slot.exercise.name,
       imageUrl: slot.exercise.image_url,
       activityType: slot.exercise.activity_type,

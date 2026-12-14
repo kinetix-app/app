@@ -1,163 +1,28 @@
 import { getTranslation } from '@/i18n/catalog';
 import React, { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '@/i18n/Language';
-import { cardioInput, cardioValues, type CardioValues } from '../cardio';
-import { useForm, Controller, useFieldArray, useWatch, type Control } from 'react-hook-form';
+import { cardioInput, cardioValues } from '../cardio';
+import { useForm, Controller, useFieldArray } from 'react-hook-form';
 import { useMutation } from '@tanstack/react-query';
-import {
-  BackHandler,
-  KeyboardAvoidingView,
-  Platform,
-  Modal,
-  Keyboard,
-  Text,
-  Pressable,
-  View,
-} from 'react-native';
-import DraggableFlatList from './ExerciseDragList';
+import { KeyboardAvoidingView, Platform, Text, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { TextField } from '@/components/TextField';
 import { sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
 import { trainingApi } from '../api';
 import { ExerciseDetails } from './ExerciseDetails';
 import { ExercisePicker } from './ExercisePicker';
+import { routineInputSchema, type Routine, type RoutineInput } from '../schemas';
+import { IconButton, ui } from './ui';
 import {
-  routineInputSchema,
-  type ExerciseSummary,
-  type Routine,
-  type RoutineInput,
-  validWeight,
-  type WeightUnit,
-} from '../schemas';
-import { WorkoutExerciseCard, WorkoutExerciseSummary } from './WorkoutEditor';
-import { SetFields } from './SetFields';
-import { Button, Failure, IconButton, ui } from './ui';
+  DiscardEditsModal,
+  EditableExercisesList,
+  EditableTitleField,
+  setWeightInput,
+  useDiscardBackHandler,
+  type EditableDraftExercise,
+} from './WorkoutFormShared';
 
-type DraftSet = CardioValues & {
-  reps: string;
-  weight: string;
-  unit: WeightUnit;
-  canonicalWeight?: string;
-  legacy?: boolean;
-  legacyCardio?: CardioValues;
-};
-type DraftExercise = {
-  slotId?: number;
-  exercise: ExerciseSummary;
-  sets: DraftSet[];
-};
-type Draft = { name: string; notes: string; exercises: DraftExercise[] };
-
-function SetSummary({ control, index }: Readonly<{ control: Control<Draft>; index: number }>) {
-  const sets = useWatch({ control, name: `exercises.${index}.sets` }) ?? [];
-  const exercise = useWatch({ control, name: `exercises.${index}.exercise` });
-  return (
-    <WorkoutExerciseSummary
-      cardio={exercise.activity_type === 'cardio'}
-      sets={sets.map((set) => ({ ...set, value: set.weight }))}
-    />
-  );
-}
-
-function RoutineExerciseEditor({
-  control,
-  index,
-  ...card
-}: Readonly<
-  {
-    control: Control<Draft>;
-    index: number;
-  } & Omit<
-    React.ComponentProps<typeof WorkoutExerciseCard>,
-    'summary' | 'onAddSet' | 'canAddSet' | 'children'
-  >
->) {
-  const p = usePalette();
-  const language = useLanguage();
-  const es = language === 'es';
-  const unit: WeightUnit = 'kg';
-  const exercise = useWatch({ control, name: `exercises.${index}.exercise` });
-  const cardio = exercise.activity_type === 'cardio';
-  const { fields, append, remove } = useFieldArray({ control, name: `exercises.${index}.sets` });
-  return (
-    <WorkoutExerciseCard
-      {...card}
-      summary={<SetSummary control={control} index={index} />}
-      onAddSet={() => append({ reps: '', weight: '', unit })}
-      canAddSet={fields.length < 100}
-    >
-      {fields.map((set, i) => (
-        <Controller
-          key={set.id}
-          control={control}
-          name={`exercises.${index}.sets.${i}`}
-          rules={{
-            validate: (value) =>
-              (cardio
-                ? Boolean(cardioInput(value)) || unchangedLegacyCardio(value)
-                : validWeight(value.weight, value.unit, 2) &&
-                  /^\d+$/.test(value.reps) &&
-                  Number(value.reps) >= 1 &&
-                  Number(value.reps) <= 2147483647) ||
-              getTranslation(language)('training.enterValidSetValues_af628f'),
-          }}
-          render={({ field, fieldState }) => (
-            <View style={ui.gap}>
-              {cardio && field.value.legacy ? (
-                <Text style={{ color: p['ink-muted'] }}>
-                  {es
-                    ? `Plan anterior: ${field.value.weight || '—'} kg · ${field.value.reps || '—'} rep. Introduce la distancia y el tiempo para sustituirlo.`
-                    : `Previous default: ${field.value.weight || '—'} kg · ${field.value.reps || '—'} reps. Enter distance and time to replace it.`}
-                </Text>
-              ) : null}
-              <SetFields
-                cardio={cardio}
-                set={{
-                  ...field.value,
-                  id: set.id,
-                  value: field.value.weight,
-                  unit: field.value.unit,
-                  reps: field.value.reps,
-                }}
-                unit={unit}
-                decimals={2}
-                number={i + 1}
-                label={
-                  es
-                    ? `Ejercicio ${index + 1}, serie ${i + 1}`
-                    : `Exercise ${index + 1} set ${i + 1}`
-                }
-                disabled={card.disabled}
-                onChange={(next) =>
-                  field.onChange({
-                    legacy: field.value.legacy,
-                    legacyCardio: field.value.legacyCardio,
-                    distance: next.distance,
-                    hours: next.hours,
-                    minutes: next.minutes,
-                    seconds: next.seconds,
-                    weight: next.value,
-                    unit: next.unit,
-                    reps: next.reps,
-                    ...(next.value === field.value.weight && next.unit === field.value.unit
-                      ? { canonicalWeight: field.value.canonicalWeight }
-                      : {}),
-                  })
-                }
-                onRemove={() => remove(i)}
-              />
-              {fieldState.error ? (
-                <Text accessibilityRole="alert" style={{ color: p.danger }}>
-                  {fieldState.error.message}
-                </Text>
-              ) : null}
-            </View>
-          )}
-        />
-      ))}
-    </WorkoutExerciseCard>
-  );
-}
+type Draft = { name: string; notes: string; exercises: EditableDraftExercise[] };
 
 export function RoutineEditor({
   accountId,
@@ -172,7 +37,6 @@ export function RoutineEditor({
 }>) {
   const p = usePalette();
   const language = useLanguage();
-  const es = language === 'es';
   const [editingSlot, setEditingSlot] = useState<string | null>(null);
   const [picker, setPicker] = useState(false);
   const [discard, setDiscard] = useState(false);
@@ -232,16 +96,13 @@ export function RoutineEditor({
     if (isDirty) setDiscard(true);
     else onClose();
   }
-  useEffect(() => {
-    const listener = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (!alive.current) return false;
-      if (save.isPending) return true;
-      if (isDirty) setDiscard(true);
-      else onClose();
-      return true;
-    });
-    return () => listener.remove();
-  }, [isDirty, save.isPending, onClose]);
+  useDiscardBackHandler({
+    alive,
+    pending: save.isPending,
+    isDirty,
+    onPromptDiscard: () => setDiscard(true),
+    onClose,
+  });
   const submit = handleSubmit((values) => {
     const parsed = routineInputSchema.safeParse({
       name: values.name,
@@ -318,62 +179,31 @@ export function RoutineEditor({
             </Text>
           </Pressable>
         </View>
-        <DraggableFlatList
+        <EditableExercisesList
           testID="routine-exercises"
-          data={fields}
-          keyExtractor={(slot) => slot.id}
-          containerStyle={ui.screen}
-          contentContainerStyle={ui.content}
-          keyboardShouldPersistTaps="handled"
-          activationDistance={8}
-          onDragBegin={() => {
-            Keyboard.dismiss();
-            setDragging(true);
-          }}
-          onDragEnd={({ from, to }) => {
-            if (from !== to) move(from, to);
-            setDragging(false);
-          }}
-          ListHeaderComponent={
+          control={control}
+          fields={fields}
+          editingSlot={editingSlot}
+          setEditingSlot={setEditingSlot}
+          setDetailId={setDetailId}
+          setPicker={setPicker}
+          setDragging={setDragging}
+          move={move}
+          remove={remove}
+          pending={save.isPending}
+          disabled={disabled}
+          allowLegacyCardio
+          rootError={formState.errors.root?.message}
+          saveError={save.isError ? save.error : null}
+          header={
             <View style={ui.gap}>
-              <Controller
+              <EditableTitleField
                 control={control}
                 name="name"
-                rules={{
-                  validate: (value) =>
-                    value.trim().length > 0 ||
-                    getTranslation(language)('training.enterARoutineName_0a0181'),
-                  maxLength: {
-                    value: 150,
-                    message: getTranslation(language)('training.useAtMost150Characters_12750f'),
-                  },
-                }}
-                render={({ field, fieldState }) => (
-                  <>
-                    <TextField
-                      accessibilityLabel={getTranslation(language)('training.routineName_ccb21b')}
-                      placeholder={getTranslation(language)('training.nameYourRoutine_078a84')}
-                      maxLength={150}
-                      inputStyle={textStyles['title-lg']}
-                      containerStyle={{
-                        backgroundColor: p['surface-100'],
-                        borderWidth: 0,
-                        borderBottomWidth: 1,
-                        borderRadius: 0,
-                        paddingHorizontal: 0,
-                      }}
-                      value={field.value}
-                      onChangeText={field.onChange}
-                      onBlur={field.onBlur}
-                      editable={!disabled}
-                    />
-                    {fieldState.error ? (
-                      <Text accessibilityRole="alert" style={{ color: p.danger }}>
-                        {fieldState.error.message}
-                      </Text>
-                    ) : null}
-                  </>
-                )}
+                label={getTranslation(language)('training.routineName_ccb21b')}
+                placeholder={getTranslation(language)('training.nameYourRoutine_078a84')}
+                emptyMessage={getTranslation(language)('training.enterARoutineName_0a0181')}
+                disabled={disabled}
               />
               <Pressable
                 accessibilityRole="button"
@@ -442,56 +272,6 @@ export function RoutineEditor({
               </Text>
             </View>
           }
-          renderItem={({ item: slot, getIndex, drag, isActive }) => {
-            const index = getIndex();
-            if (index === undefined) return null;
-            return (
-              <RoutineExerciseEditor
-                control={control}
-                index={index}
-                exercise={slot.exercise}
-                active={isActive}
-                dragId={save.isPending ? undefined : `reorder-card-${slot.id}`}
-                onDrag={save.isPending ? undefined : drag}
-                onMove={(delta) => {
-                  if (disabled) return;
-                  const target = index + delta;
-                  if (target >= 0 && target < fields.length) move(index, target);
-                }}
-                onRemove={() => {
-                  remove(index);
-                  if (editingSlot === slot.id) setEditingSlot(null);
-                }}
-                addSetLabel={
-                  es ? `Añadir serie al ejercicio ${index + 1}` : `Add set to exercise ${index + 1}`
-                }
-                disabled={disabled}
-                onSets={() => setEditingSlot(editingSlot === slot.id ? null : slot.id)}
-                expanded={editingSlot === slot.id}
-                onDetails={() => setDetailId(slot.exercise.id)}
-              />
-            );
-          }}
-          ListFooterComponent={
-            <View style={ui.gap}>
-              <Button
-                title={getTranslation(language)('training.addExercise_89dbcf')}
-                onPress={() => setPicker(true)}
-                disabled={disabled || fields.length >= 500}
-                tone="positive"
-              />
-              {formState.errors.root ? (
-                <Text accessibilityRole="alert" style={{ color: p.danger }}>
-                  {formState.errors.root.message}
-                </Text>
-              ) : null}
-              {save.isError ? (
-                <View style={ui.gap}>
-                  <Failure error={save.error} />
-                </View>
-              ) : null}
-            </View>
-          }
         />
       </KeyboardAvoidingView>
       {picker ? (
@@ -513,63 +293,17 @@ export function RoutineEditor({
           onClose={() => setDetailId(null)}
         />
       ) : null}
-      <Modal
+      <DiscardEditsModal
         visible={discard}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setDiscard(false)}
-      >
-        <View
-          testID="discard-backdrop"
-          style={{
-            flex: 1,
-            justifyContent: 'center',
-            alignItems: 'center',
-            padding: 24,
-            backgroundColor: p.scrim,
-          }}
-        >
-          <View
-            accessibilityViewIsModal
-            style={[
-              ui.card,
-              {
-                backgroundColor: p['surface-200'],
-                width: '100%',
-                maxWidth: 420,
-              },
-            ]}
-          >
-            <Text accessibilityRole="alert" style={[ui.heading, { color: p.ink }]}>
-              {getTranslation(language)('training.discardYourUnsavedChanges_ec01af')}
-            </Text>
-            <Text style={{ color: p['ink-muted'] }}>
-              {getTranslation(language)('training.yourChangesHaveNotBeenSaved_5fa8fc')}
-            </Text>
-            <Button
-              title={getTranslation(language)('training.keepEditing_ba7ea4')}
-              onPress={() => setDiscard(false)}
-              secondary
-            />
-            <Button
-              title={getTranslation(language)('training.discard_671592')}
-              onPress={onClose}
-              tone="danger"
-            />
-          </View>
-        </View>
-      </Modal>
+        testID="discard-backdrop"
+        onKeepEditing={() => setDiscard(false)}
+        onDiscard={onClose}
+      />
     </SafeAreaView>
   );
 }
 
-function setWeightInput(set: DraftSet) {
-  if (set.canonicalWeight !== undefined) return { weight_kg: set.canonicalWeight };
-  if (set.unit === 'kg') return { weight_kg: set.weight };
-  return { weight: { value: set.weight, unit: set.unit } };
-}
-
-function preserveLegacySets(slot: DraftExercise, routine?: Routine): boolean {
+function preserveLegacySets(slot: EditableDraftExercise, routine?: Routine): boolean {
   if (slot.exercise.activity_type !== 'cardio' || !slot.sets.some((set) => set.legacy))
     return false;
   const original = routine?.exercises.find((item) => item.id === slot.slotId);
@@ -590,16 +324,4 @@ function preserveLegacySets(slot: DraftExercise, routine?: Routine): boolean {
       set.seconds === cardio.seconds
     );
   });
-}
-
-function unchangedLegacyCardio(set: DraftSet): boolean {
-  const original = set.legacyCardio;
-  return Boolean(
-    set.legacy &&
-    original &&
-    set.distance === original.distance &&
-    set.hours === original.hours &&
-    set.minutes === original.minutes &&
-    set.seconds === original.seconds,
-  );
 }

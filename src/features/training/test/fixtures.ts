@@ -13,6 +13,7 @@ export const exampleExercise: Exercise = {
   image_url: 'https://media.example/bench.jpg',
   video_url: null,
   bookmarked: false,
+  is_custom: false,
 };
 export const exampleRoutine: Routine = {
   id: 10,
