@@ -57,7 +57,9 @@
       ],
       "expo-font",
       "expo-status-bar",
-      "./plugins/withAndroidFirebasePush"
+      "./plugins/withAndroidFirebasePush",
+      "expo-audio",
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": true
