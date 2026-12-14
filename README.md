@@ -1,5 +1,8 @@
 # Kinetix — frontend
 
+The account notification bell opens a persistent social inbox. See
+[notification inbox](docs/notification-inbox.md) for behavior and pending Jam integration.
+
 Nutrition's Edit goal opens a recommendation preview with explicit acceptance and
 a manual-entry alternative. See [nutrition](docs/features/nutrition.md).
 

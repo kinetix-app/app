@@ -1,5 +1,18 @@
 import { z } from 'zod/v4';
 
+export const notificationSchema = z.object({
+  id: z.number().int().positive(),
+  actor_id: z.number().int().nullable(),
+  actor_name: z.string().nullable(),
+  kind: z.string(),
+  target_id: z.number().int().positive(),
+  created_at: z.string(),
+  read_at: z.string().nullable(),
+});
+export const notificationListSchema = z.array(notificationSchema);
+export const unreadCountSchema = z.number().int().nonnegative();
+export type Notification = z.infer<typeof notificationSchema>;
+
 export const pushPlatformSchema = z.enum(['android', 'ios']);
 export const pushProviderSchema = z.enum(['fcm', 'expo', 'apns']);
 
