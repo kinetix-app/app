@@ -700,12 +700,19 @@ test('a Jam workout can be shared as done together, and the post says so', async
   await selectWorkout();
   const option = await screen.findByRole('checkbox', { name: 'Show that you trained with Ana' });
   expect(option.props.accessibilityState.checked).toBe(true);
+  // Kinetix-041: a collaborative Jam post warns it is public and offers no other audience.
+  expect(screen.getByText('This post will be public')).toBeTruthy();
+  expect(screen.queryByText('Audience')).toBeNull();
   fireEvent.press(option);
   expect(option.props.accessibilityState.checked).toBe(false);
+  expect(screen.queryByText('This post will be public')).toBeNull();
+  expect(screen.getByText('Audience')).toBeTruthy();
   fireEvent.press(option);
   fireEvent.press(screen.getByRole('button', { name: 'Share' }));
   await waitFor(() =>
-    expect(feedApi.create).toHaveBeenCalledWith(expect.objectContaining({ jamId: 5 })),
+    expect(feedApi.create).toHaveBeenCalledWith(
+      expect.objectContaining({ jamId: 5, visibility: 'PUBLIC' }),
+    ),
   );
   expect(await screen.findByText('Done together with Ana in a Jam')).toBeTruthy();
 });
@@ -727,6 +734,8 @@ test('unchecking the Jam option shares the workout without partners', async () =
   fireEvent.press(screen.getByRole('button', { name: 'Share' }));
   await waitFor(() => expect(feedApi.create).toHaveBeenCalled());
   expect(jest.mocked(feedApi.create).mock.calls[0][0]).not.toHaveProperty('jamId');
+  // Without the Jam option the post keeps the audience the author picks (friends by default).
+  expect(jest.mocked(feedApi.create).mock.calls[0][0]).toMatchObject({ visibility: 'FRIENDS' });
 });
 
 test('without finished workouts a caption alone can be posted', async () => {

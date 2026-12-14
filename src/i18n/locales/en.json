@@ -466,7 +466,9 @@
     "hAgo": "{{hours}} h ago",
     "dAgo": "{{days}} d ago",
     "doneTogetherWith": "Done together with {{names}} in a Jam",
-    "showThatYouTrainedWith": "Show that you trained with {{names}}"
+    "showThatYouTrainedWith": "Show that you trained with {{names}}",
+    "jamPostsArePublic": "This post will be public",
+    "jamPostsArePublicHint": "Collaborative Jam posts can only be public. Anyone on Kinetix can see it. Uncheck the option above to choose another audience."
   },
   "friends": {
     "addFriend": "Add friend",

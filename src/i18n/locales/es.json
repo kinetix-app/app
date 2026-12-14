@@ -466,7 +466,9 @@
     "hAgo": "Hace {{hours}} h",
     "dAgo": "Hace {{days}} d",
     "doneTogetherWith": "Hecho junto con {{names}} en una Jam",
-    "showThatYouTrainedWith": "Mostrar que entrenaste con {{names}}"
+    "showThatYouTrainedWith": "Mostrar que entrenaste con {{names}}",
+    "jamPostsArePublic": "Esta publicación será pública",
+    "jamPostsArePublicHint": "Las publicaciones colaborativas de una Jam solo pueden ser públicas. Cualquier persona en Kinetix podrá verla. Desmarca la opción de arriba para elegir otra audiencia."
   },
   "friends": {
     "addFriend": "Añadir amigo",
