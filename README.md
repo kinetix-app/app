@@ -15,7 +15,7 @@ For a code-backed status and known gaps for each mobile feature, start at the [f
 
 Android and iOS are the delivery targets. Web-compatible code and browser previews are useful, but complete web support is not currently committed.
 
-Design conventions and UI review requirements are declared in [UI conventions](docs/ui-conventions.md), with implementation and testing rules in [frontend conventions](docs/agent-conventions.md). Coding agents start from [AGENTS.md](AGENTS.md). Runtime design tokens live in `src/theme/`.
+Design conventions and UI review requirements are declared in [UI conventions](docs/ui-conventions.md), with implementation and testing rules in [frontend conventions](docs/agent-conventions.md). Coding agents start from [AGENTS.md](AGENTS.md). Project-scoped Expo and Playwright MCP servers are also available through the workspace agent harness and are documented in the management repository (`agent-harness/README.md`). Runtime design tokens live in `src/theme/`.
 
 ## API requests and authentication
 
