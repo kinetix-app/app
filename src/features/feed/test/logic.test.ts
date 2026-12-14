@@ -89,7 +89,7 @@ test('share errors explain what to change', () => {
   const message = (status: number) => shareErrorMessage(new ApiError(status));
   expect(message(409)).toMatch(/already shared/);
   expect(message(413)).toMatch(/too large/);
-  expect(message(415)).toMatch(/JPEG, PNG or WebP/);
+  expect(message(415)).toMatch(/supported image/i);
   expect(message(422)).toMatch(/caption, description, photo or workout/);
   expect(message(503)).toMatch(/unavailable/);
   expect(message(401)).toMatch(/Sign out/);

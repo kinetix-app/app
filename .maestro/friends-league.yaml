@@ -2,8 +2,12 @@ appId: cat.udl.kinetix
 ---
 # Run only on an isolated test emulator/build; private variables supplied by runner.
 - launchApp
+- extendedWaitUntil:
+    visible: Email
+    timeout: 60000
 - tapOn: Email
 - inputText: ${MAESTRO_KINETIX_E2E_EMAIL}
+- hideKeyboard
 - tapOn: Password
 - inputText: ${MAESTRO_KINETIX_E2E_PASSWORD}
 - hideKeyboard
@@ -15,20 +19,46 @@ appId: cat.udl.kinetix
 - tapOn: Create league
 - tapOn: League name
 - inputText: ${MAESTRO_LEAGUE_NAME}
+- hideKeyboard
 - tapOn: 'Timezone:.*'
 - tapOn: Search timezones
 - inputText: Madrid
 - tapOn: Europe/Madrid
-- tapOn: Create league
+- scrollUntilVisible:
+    element: Next
+    direction: DOWN
+- tapOn: Next
+- scrollUntilVisible:
+    element: Next
+    direction: DOWN
+- tapOn: Next
+- assertVisible: Penalties
+- tapOn: New penalty
+- inputText: Choose the next warm-up
+- hideKeyboard
+- tapOn: Add penalty
+- tapOn:
+    text: Create league
+    index: 1
 - extendedWaitUntil:
     visible: Standings
     timeout: 30000
 - tapOn: 'View league information for .*'
+- tapOn: Penalties
+- assertVisible: Choose the next warm-up
+- tapOn: About
 - tapOn: Generate invitation
 - assertVisible: Share invitation
+- tapOn: Close invitation link
 - tapOn: Back to league
 - tapOn: Back to leagues
+- scrollUntilVisible:
+    element: ${MAESTRO_LEAGUE_NAME}
+    direction: DOWN
 - tapOn: ${MAESTRO_LEAGUE_NAME}
 - extendedWaitUntil:
     visible: Standings
     timeout: 20000
+- tapOn: 'View league information for .*'
+- tapOn: Penalties
+- assertVisible: Choose the next warm-up

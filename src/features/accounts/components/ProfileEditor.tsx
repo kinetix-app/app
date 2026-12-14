@@ -24,6 +24,7 @@ import { MeasurementSystemSelector } from '@/components/MeasurementSystemSelecto
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { TextField } from '@/components/TextField';
 import { apiClient } from '@/services/apiClient';
+import { createImageFormData } from '@/services/imagePicker';
 import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
 import { removeProfilePicture, uploadProfilePicture, updateProfile } from '../api';
 import type { Account } from '../schemas';
@@ -106,18 +107,7 @@ async function applyPictureDraft(
 ) {
   if (appliedDraft.current === draft) return;
   if (draft.kind === 'select') {
-    const asset = draft.asset;
-    const form = new FormData();
-    if (Platform.OS === 'web' && asset.file) {
-      form.append('file', asset.file, asset.fileName ?? 'profile.jpg');
-    } else {
-      form.append('file', {
-        uri: asset.uri,
-        name: asset.fileName ?? 'profile.jpg',
-        type: asset.mimeType ?? 'image/jpeg',
-      } as unknown as Blob);
-    }
-    setPhotoAccount(await uploadProfilePicture(form));
+    setPhotoAccount(await uploadProfilePicture(createImageFormData(draft.asset, 'profile.jpg')));
   } else if (draft.kind === 'remove') {
     setPhotoAccount(await removeProfilePicture());
   }

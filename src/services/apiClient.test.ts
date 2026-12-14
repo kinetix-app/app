@@ -95,12 +95,12 @@ test('multipart preserves FormData and lets fetch supply the boundary while reta
 });
 
 test('private image bytes use the authenticated client and caller cancellation', async () => {
-  const blob = new Blob(['image'], { type: 'image/jpeg' });
+  const blob = new Blob(['image'], { type: 'image/webp' });
   const auth = createAuthService('clerk');
   auth.setToken('photo-token');
   const client = createApiClient('https://api.example', auth);
   fetchMock.mockResolvedValue({ ok: true, status: 200, blob: async () => blob });
   expect(await client.getBlob('/api/v1/me/profile/picture')).toBe(blob);
   expect(fetchMock.mock.calls[0][1].headers.get('Authorization')).toBe('Bearer photo-token');
-  expect(fetchMock.mock.calls[0][1].headers.get('Accept')).toBe('image/jpeg');
+  expect(fetchMock.mock.calls[0][1].headers.get('Accept')).toBe('image/webp, image/jpeg, image/*');
 });

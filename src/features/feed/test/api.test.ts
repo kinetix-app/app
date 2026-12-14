@@ -1,6 +1,6 @@
 import { apiClient } from '@/services/apiClient';
 import { friendsApi, friendsKey, requestsKey } from '@/features/friends/api';
-import { feedApi } from '../api';
+import { buildPostForm, feedApi } from '../api';
 
 jest.mock('@/services/apiClient', () => ({
   ...jest.requireActual('@/services/apiClient'),
@@ -94,4 +94,28 @@ test('friends calls use the people and friends routes', () => {
   expect(apiClient.delete).toHaveBeenCalledWith('/api/v1/friends/4');
   expect(friendsKey(1)).toEqual(['friends', 1]);
   expect(requestsKey(1)).toEqual(['friends', 1, 'requests']);
+});
+
+test('league result post options and multipart form carry league fields and LEAGUE visibility', () => {
+  void feedApi.leagueResultOptions(null, signal);
+  void feedApi.leagueResultOptions(41, signal);
+  expect(jest.mocked(apiClient.get).mock.calls.map(([path]) => path)).toEqual([
+    '/api/v1/posts/league-result-options',
+    '/api/v1/posts/league-result-options?selected_result_id=41',
+  ]);
+  const form = buildPostForm({
+    trainingSessionId: null,
+    leagueId: 9,
+    leagueResultId: 41,
+    postType: 'LEAGUE_PENALTY',
+    caption: '  Penalty time  ',
+    description: '  50 burpees  ',
+    visibility: 'LEAGUE',
+    photos: [],
+  });
+  expect(form.get('league_id')).toBe('9');
+  expect(form.get('league_result_id')).toBe('41');
+  expect(form.get('post_type')).toBe('LEAGUE_PENALTY');
+  expect(form.get('visibility')).toBe('LEAGUE');
+  expect(form.get('training_session_id')).toBeNull();
 });

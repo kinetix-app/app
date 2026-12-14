@@ -2,14 +2,16 @@ import { getTranslation } from '@/i18n/catalog';
 import { useLanguage } from '@/i18n/Language';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { AnimatedTextSelector } from '@/components/AnimatedTextSelector';
 import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
 import type { LeagueDetail } from '../schemas';
+import { useLeagueRounds } from '../roundSchedule';
 import { LeagueAvatar } from './LeagueAvatar';
 import { LeagueMemberRoleDialog } from './LeagueMemberRoleDialog';
-import { LeagueCard, leagueStyles } from './LeagueUI';
+import { LeagueAction, LeagueCard, leagueStyles } from './LeagueUI';
 import { LeagueRules } from './LeagueRules';
+import { LeaguePenaltyPool } from './LeaguePenaltyPool';
 
 type Member = LeagueDetail['members'][number];
 
@@ -49,8 +51,10 @@ export function LeagueInformation({
   const language = useLanguage();
 
   const p = usePalette();
-  const [tab, setTab] = useState<'about' | 'rules'>('about');
+  const [tab, setTab] = useState<'about' | 'rules' | 'penalties'>('about');
   const [target, setTarget] = useState<Member | null>(null);
+  const needsSchedule = tab === 'rules' && Boolean(league.timezone);
+  const rounds = useLeagueRounds(accountId, league.id, needsSchedule);
   const tabs = (
     <View
       accessibilityRole="tablist"
@@ -73,16 +77,66 @@ export function LeagueInformation({
         equalWidth
         onPress={() => setTab('rules')}
       />
+      <AnimatedTextSelector
+        role="tab"
+        label={getTranslation(language)('leagues.penalties')}
+        selected={tab === 'penalties'}
+        reduceMotion
+        equalWidth
+        onPress={() => setTab('penalties')}
+      />
     </View>
   );
 
-  if (tab === 'rules')
+  if (tab === 'penalties') {
     return (
       <>
         {tabs}
-        <LeagueRules timezone={league.timezone} />
+        {league.timezone ? (
+          <LeaguePenaltyPool
+            key={`${accountId}:${league.id}`}
+            accountId={accountId}
+            leagueId={league.id}
+            canEdit={league.role === 'admin'}
+            timezone={league.timezone}
+          />
+        ) : (
+          <LeagueCard>
+            <Text style={[textStyles.body, { color: p['ink-muted'] }]}>
+              {getTranslation(language)('leagues.penaltiesUnavailable')}
+            </Text>
+          </LeagueCard>
+        )}
       </>
     );
+  }
+
+  if (tab === 'rules') {
+    const currentRound = rounds.data?.rounds.find(({ id }) => id === rounds.data?.current_round_id);
+    return (
+      <>
+        {tabs}
+        <LeagueRules
+          timezone={league.timezone}
+          currentRound={currentRound}
+          configuredFrequency={league.round_frequency}
+          configuredScoring={league.scoring_rules}
+        />
+        {needsSchedule && rounds.isPending ? (
+          <ActivityIndicator
+            color={p.brand}
+            accessibilityLabel={getTranslation(language)('leagues.loadingRoundSchedule')}
+          />
+        ) : null}
+        {needsSchedule && rounds.isError && !rounds.data ? (
+          <LeagueAction
+            label={getTranslation(language)('leagues.retryRoundSchedule')}
+            onPress={() => void rounds.refetch()}
+          />
+        ) : null}
+      </>
+    );
+  }
 
   const nextRole = target?.role === 'admin' ? 'member' : 'admin';
   const memberCount = league.members.length;

@@ -117,3 +117,32 @@ export function getFirebaseClientConfig(): FirebaseClientConfig | null {
     messagingSenderId: process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
   });
 }
+
+export const DEFAULT_MAX_IMAGE_UPLOAD_MB = 5;
+const MIN_MAX_IMAGE_UPLOAD_MB = 1;
+const MAX_MAX_IMAGE_UPLOAD_MB = 50;
+
+export function resolveMaxImageUploadMb(value: string | undefined): number {
+  const candidate = value?.trim();
+  if (!candidate) return DEFAULT_MAX_IMAGE_UPLOAD_MB;
+  if (!/^\d+$/.test(candidate)) {
+    throw new Error('EXPO_PUBLIC_MAX_IMAGE_UPLOAD_MB must be a whole number from 1 to 50.');
+  }
+  const parsed = Number(candidate);
+  if (
+    !Number.isSafeInteger(parsed) ||
+    parsed < MIN_MAX_IMAGE_UPLOAD_MB ||
+    parsed > MAX_MAX_IMAGE_UPLOAD_MB
+  ) {
+    throw new Error('EXPO_PUBLIC_MAX_IMAGE_UPLOAD_MB must be a whole number from 1 to 50.');
+  }
+  return parsed;
+}
+
+export function getMaxImageUploadMb(): number {
+  return resolveMaxImageUploadMb(process.env.EXPO_PUBLIC_MAX_IMAGE_UPLOAD_MB);
+}
+
+export function getMaxImageUploadBytes(): number {
+  return getMaxImageUploadMb() * 1024 * 1024;
+}

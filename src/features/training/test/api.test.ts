@@ -1,7 +1,15 @@
 import { apiClient } from '@/services/apiClient';
 import { trainingApi } from '../api';
 import { exampleExercise, exampleRoutine } from './fixtures';
-import { routineInputSchema, routineSchema, exercisePageSchema, exerciseSchema } from '../schemas';
+import {
+  completedSessionSchema,
+  exerciseBookmarkSchema,
+  exercisePageSchema,
+  exerciseSchema,
+  routineInputSchema,
+  routineSchema,
+  sessionUpdateSchema,
+} from '../schemas';
 
 jest.mock('@/config/environment', () => ({
   getApiBaseUrl: () => 'https://api.example',
@@ -71,6 +79,8 @@ test('accepts compact catalogue summaries while requiring instructions in the de
     target_muscles: ['PECTORALIS'],
     equipments: ['BARBELL'],
     image_url: null,
+    bookmarked: false,
+    is_custom: false,
   };
   expect(exercisePageSchema.parse({ items: [summary], limit: 20, offset: 0 }).items).toEqual([
     summary,
@@ -153,4 +163,104 @@ test('creates routines through a single multipart request containing content and
   expect(jsonPost).not.toHaveBeenCalled();
   post.mockRestore();
   jsonPost.mockRestore();
+});
+
+test('encodes bookmarked exercise filter and toggles bookmarks with confirmed contracts', async () => {
+  const get = jest.spyOn(apiClient, 'get').mockResolvedValue({ items: [], limit: 20, offset: 0 });
+  const put = jest.spyOn(apiClient, 'put').mockResolvedValue({ exercise_id: 1, bookmarked: true });
+  const del = jest
+    .spyOn(apiClient, 'delete')
+    .mockResolvedValue({ exercise_id: 1, bookmarked: false });
+
+  await trainingApi.exercises(['CHEST'], 0, undefined, 'Bench', 'gym', true);
+  expect(get).toHaveBeenCalledWith(
+    '/api/v1/exercises?limit=20&offset=0&body_part=CHEST&name=Bench&activity_type=gym&bookmarked=true',
+    { schema: exercisePageSchema, signal: undefined },
+  );
+  await trainingApi.exercises([], 0, undefined, '', '', false);
+  expect(get).toHaveBeenLastCalledWith('/api/v1/exercises?limit=20&offset=0&bookmarked=false', {
+    schema: exercisePageSchema,
+    signal: undefined,
+  });
+
+  await trainingApi.bookmarkExercise(1);
+  expect(put).toHaveBeenCalledWith('/api/v1/exercises/1/bookmark', undefined, {
+    schema: exerciseBookmarkSchema,
+  });
+  await trainingApi.unbookmarkExercise(1);
+  expect(del).toHaveBeenCalledWith('/api/v1/exercises/1/bookmark', {
+    schema: exerciseBookmarkSchema,
+  });
+
+  get.mockRestore();
+  put.mockRestore();
+  del.mockRestore();
+});
+
+test('encodes origin filter and calls custom exercise CRUD endpoints', async () => {
+  const get = jest.spyOn(apiClient, 'get').mockResolvedValue({ items: [], limit: 20, offset: 0 });
+  const post = jest
+    .spyOn(apiClient, 'postMultipart')
+    .mockResolvedValue({ ...exampleExercise, id: 99, is_custom: true });
+  const patch = jest
+    .spyOn(apiClient, 'patchMultipart')
+    .mockResolvedValue({ ...exampleExercise, id: 99, name: 'Updated', is_custom: true });
+  const del = jest.spyOn(apiClient, 'delete').mockResolvedValue(undefined);
+
+  await trainingApi.exercises([], 0, undefined, '', '', undefined, 'custom');
+  expect(get).toHaveBeenCalledWith('/api/v1/exercises?limit=20&offset=0&origin=custom', {
+    schema: exercisePageSchema,
+    signal: undefined,
+  });
+
+  const form = new FormData();
+  form.append('content', JSON.stringify({ name: 'Split Squat', activity_type: 'gym' }));
+  await trainingApi.createExercise(form);
+  expect(post).toHaveBeenCalledWith('/api/v1/exercises', form, { schema: exerciseSchema });
+
+  await trainingApi.updateExercise(99, form);
+  expect(patch).toHaveBeenCalledWith('/api/v1/exercises/99', form, { schema: exerciseSchema });
+
+  await trainingApi.deleteExercise(99);
+  expect(del).toHaveBeenCalledWith('/api/v1/exercises/99');
+
+  get.mockRestore();
+  post.mockRestore();
+  patch.mockRestore();
+  del.mockRestore();
+});
+
+test('updates completed sessions through PATCH and enforces at least one recorded set', async () => {
+  const completed = {
+    id: 42,
+    client_session_id: null,
+    routine_id: null,
+    title: 'Upper Body',
+    activity_type: 'gym',
+    state: 'completed' as const,
+    started_at: '2026-11-18T10:00:00Z',
+    ended_at: '2026-11-18T11:00:00Z',
+    total_reps: 8,
+    total_volume_kg: '640.00',
+    has_closed_league_round: true,
+    exercises: [],
+  };
+  const patch = jest.spyOn(apiClient, 'patch').mockResolvedValue(completed);
+  const input = {
+    title: ' Upper Body ',
+    exercises: [{ exercise_id: 1, sets: [{ reps: 8, weight_kg: '80.00' }] }],
+  };
+  const result = await trainingApi.updateSession(42, input, 'kg');
+  expect(patch).toHaveBeenCalledWith(
+    '/api/v1/sessions/42?weight_unit=kg',
+    { title: 'Upper Body', exercises: input.exercises },
+    { schema: completedSessionSchema },
+  );
+  expect(result.has_closed_league_round).toBe(true);
+  expect(
+    sessionUpdateSchema.safeParse({ title: 'Empty', exercises: [{ exercise_id: 1, sets: [] }] })
+      .success,
+  ).toBe(false);
+  expect(sessionUpdateSchema.safeParse({ title: 'Empty', exercises: [] }).success).toBe(false);
+  patch.mockRestore();
 });
