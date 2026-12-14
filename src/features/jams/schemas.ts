@@ -12,6 +12,8 @@ export const jamSummarySchema = z.object({
   created_at: instant,
   expires_at: instant,
   ended_at: instant.nullable(),
+  // Who ended the Jam for everyone (Kinetix-043); null while open or if it expired.
+  ended_by: personSchema.nullable().optional(),
   is_open: z.boolean(),
   is_creator: z.boolean(),
   participant_count: z.number().int().nonnegative(),

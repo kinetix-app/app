@@ -198,28 +198,56 @@ test('without a fresh link the creator can get one, and ending the Jam asks firs
   jest.mocked(jamsApi.link).mockResolvedValue({ token: 'xyz', expires_at: '2026-12-04T10:00:00Z' });
   jest
     .mocked(jamsApi.end)
-    .mockResolvedValue(makeJam({ is_open: false, ended_at: '2026-12-03T11:00:00Z' }));
+    .mockResolvedValue(
+      makeJam({ is_open: false, ended_at: '2026-12-03T11:00:00Z', ended_by: alice }),
+    );
   renderPanels({ kind: 'detail', id: 7 });
   fireEvent.press(await screen.findByRole('button', { name: 'Get a link' }));
   expect(await screen.findByText('kinetix://jam/xyz')).toBeTruthy();
 
-  fireEvent.press(screen.getByRole('button', { name: 'End Jam' }));
-  expect(screen.getByText(/Ending the Jam stops every link/)).toBeTruthy();
+  fireEvent.press(screen.getByRole('button', { name: 'End Jam for everyone' }));
+  expect(screen.getByText(/This ends the Jam for all participants/)).toBeTruthy();
   fireEvent.press(screen.getByRole('button', { name: 'Keep Jam open' }));
   expect(jamsApi.end).not.toHaveBeenCalled();
-  fireEvent.press(screen.getByRole('button', { name: 'End Jam' }));
-  fireEvent.press(screen.getAllByRole('button', { name: 'End Jam' }).at(-1)!);
-  expect(await screen.findByText(/This Jam has ended\./)).toBeTruthy();
+  fireEvent.press(screen.getByRole('button', { name: 'End Jam for everyone' }));
+  fireEvent.press(screen.getAllByRole('button', { name: 'End Jam for everyone' }).at(-1)!);
+  expect(await screen.findByText(/Ended by Alice/)).toBeTruthy();
   expect(screen.queryByText('kinetix://jam/xyz')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Start workout' })).toBeNull();
 });
 
-test('a participant sees no sharing or ending controls and their finished workout', async () => {
+test('a participant sees no sharing controls and their finished workout', async () => {
   jest.mocked(jamsApi.detail).mockResolvedValue(makeJam({ is_creator: false, my_session_id: 9 }));
   renderPanels({ kind: 'detail', id: 7 });
   expect(await screen.findByText("You finished this Jam's workout.")).toBeTruthy();
   expect(screen.queryByText('Invite friends')).toBeNull();
-  expect(screen.queryByRole('button', { name: 'End Jam' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Start workout' })).toBeNull();
+});
+
+test('a participant who did not create the Jam can end it for everyone', async () => {
+  // Kinetix-043: the global end is told apart from finishing one's own workout.
+  jest.mocked(jamsApi.detail).mockResolvedValue(makeJam({ is_creator: false }));
+  jest.mocked(jamsApi.end).mockResolvedValue(
+    makeJam({
+      is_creator: false,
+      is_open: false,
+      ended_at: '2026-12-03T11:00:00Z',
+      ended_by: bob,
+    }),
+  );
+  renderPanels({ kind: 'detail', id: 7 });
+  expect(await screen.findByRole('button', { name: 'Start workout' })).toBeTruthy();
+  expect(
+    screen.getByText('To stop only your own training, finish your workout instead.'),
+  ).toBeTruthy();
+  fireEvent.press(screen.getByRole('button', { name: 'End Jam for everyone' }));
+  expect(
+    screen.getByText(/Anyone still training keeps their workout and can finish it/),
+  ).toBeTruthy();
+  fireEvent.press(screen.getAllByRole('button', { name: 'End Jam for everyone' }).at(-1)!);
+  await waitFor(() => expect(jamsApi.end).toHaveBeenCalledWith(7));
+  expect(await screen.findByText(/Ended by Bob/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'End Jam for everyone' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Start workout' })).toBeNull();
 });
 

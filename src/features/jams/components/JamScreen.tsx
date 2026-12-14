@@ -135,7 +135,9 @@ export function JamScreen({
             <Text style={[textStyles.body, { color: p['ink-muted'] }]}>
               {data.is_open
                 ? t('jams.openUntil', { value1: jamTime(data.expires_at, language) })
-                : t('jams.thisJamHasEnded')}
+                : data.ended_by
+                  ? t('jams.endedBy', { value1: data.ended_by.display_name ?? '—' })
+                  : t('jams.thisJamHasEnded')}
               {' · '}
               {t('jams.createdBy', { value1: data.creator.display_name ?? '—' })}
             </Text>
@@ -168,7 +170,8 @@ export function JamScreen({
             </Text>
             <JamParticipants accountId={accountId} jam={data} active={active} live={live} />
 
-            {data.is_creator && data.is_open ? (
+            {/* Kinetix-043: any participant can end the Jam for everyone. */}
+            {data.is_open ? (
               confirmingEnd ? (
                 <View style={ui.gap}>
                   <Text style={{ color: p.ink }}>{t('jams.endingStopsEveryLink')}</Text>
@@ -186,12 +189,17 @@ export function JamScreen({
                   />
                 </View>
               ) : (
-                <Button
-                  title={t('jams.endJam')}
-                  secondary
-                  disabled={pending !== null}
-                  onPress={() => setConfirmingEnd(true)}
-                />
+                <View style={ui.gap}>
+                  <Button
+                    title={t('jams.endJam')}
+                    secondary
+                    disabled={pending !== null}
+                    onPress={() => setConfirmingEnd(true)}
+                  />
+                  <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+                    {t('jams.endJamHint')}
+                  </Text>
+                </View>
               )
             ) : null}
           </>
