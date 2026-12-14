@@ -34,24 +34,43 @@ export const jamInvitationSchema = z.object({
   already_joined: z.boolean(),
 });
 
-export const jamProgressSchema = z.object({
-  participants: z.array(
+export const jamProgressParticipantSchema = z.object({
+  person: personSchema,
+  status: z.enum(['joined', 'training', 'finished']),
+  exercises: z.array(
     z.object({
-      person: personSchema,
-      status: z.enum(['joined', 'training', 'finished']),
-      exercises: z.array(
-        z.object({
-          exercise_id: entityId,
-          name: z.string(),
-          image_url: z.string().nullable().optional(),
-          sets: z.array(workoutSetSchema),
-        }),
-      ),
+      exercise_id: entityId,
+      name: z.string(),
+      image_url: z.string().nullable().optional(),
+      sets: z.array(workoutSetSchema),
     }),
   ),
 });
 
+export const jamProgressSchema = z.object({
+  participants: z.array(jamProgressParticipantSchema),
+});
+
+/** Messages of the Jam live socket (Kinetix-038). */
+export const jamLiveMessageSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.enum(['snapshot', 'jam']),
+    jam: jamDetailSchema,
+    progress: jamProgressSchema,
+  }),
+  z.object({
+    type: z.literal('participant'),
+    jam_id: entityId,
+    participant_id: entityId,
+    client_session_id: z.string().nullable(),
+    session_id: entityId.nullable(),
+    participant: jamProgressParticipantSchema,
+  }),
+  z.object({ type: z.literal('pong') }),
+]);
+
 export type JamSummary = z.infer<typeof jamSummarySchema>;
 export type JamProgress = z.infer<typeof jamProgressSchema>;
+export type JamLiveMessage = z.infer<typeof jamLiveMessageSchema>;
 export type JamDetail = z.infer<typeof jamDetailSchema>;
 export type JamInvitation = z.infer<typeof jamInvitationSchema>;

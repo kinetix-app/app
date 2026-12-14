@@ -13,6 +13,8 @@ import {
 export const jamsKey = (accountId: number) => ['jams', accountId] as const;
 export const jamKey = (accountId: number, jamId: number) =>
   [...jamsKey(accountId), 'detail', jamId] as const;
+export const jamProgressKey = (accountId: number, jamId: number) =>
+  [...jamKey(accountId, jamId), 'progress'] as const;
 
 /** The app link friends open to join; on the web it is this site's /jam/{token} page. */
 export function jamLinkUrl(token: string) {
