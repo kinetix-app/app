@@ -1818,6 +1818,7 @@ test('a routine starts a Jam, shows its link and starts the Jam workout tagged w
       },
     ],
     skipped_exercises: [],
+    unsaved_custom_exercises: [],
   });
   render(<TrainingWorkspace accountId={1} onSignOut={jest.fn()} />);
   await openRoutineActions();

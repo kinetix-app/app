@@ -68,6 +68,7 @@ const template = {
     },
   ],
   skipped_exercises: [],
+  unsaved_custom_exercises: [],
 };
 
 const clients: QueryClient[] = [];
