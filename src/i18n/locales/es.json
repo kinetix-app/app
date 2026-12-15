@@ -466,7 +466,21 @@
     "hAgo": "Hace {{hours}} h",
     "dAgo": "Hace {{days}} d",
     "doneTogetherWith": "Hecho junto con {{names}} en una Jam",
-    "showThatYouTrainedWith": "Mostrar que entrenaste con {{names}}"
+    "showThatYouTrainedWith": "Mostrar que entrenaste con {{names}}",
+    "collaborativeTwo": "{{author}} y {{partner}}",
+    "collaborativeMany_one": "{{author}} y {{count}} más",
+    "collaborativeMany_other": "{{author}} y {{count}} más",
+    "seeWhoTrainedTogether": "{{names}}, ver quién entrenó junto",
+    "trainedTogether": "Entrenaron juntos",
+    "closeParticipants": "Cerrar participantes",
+    "postedThis": "Lo publicó",
+    "trainedInTheJam": "Entrenó en la Jam",
+    "collaboratorPage": "{{value1}} de {{value2}}: entrenamiento de {{name}}",
+    "previousCollaborator": "Entrenamiento de la persona anterior",
+    "nextCollaborator": "Entrenamiento de la persona siguiente",
+    "swipeToSeeEachWorkout": "Desliza para ver el entrenamiento de cada persona",
+    "previousPhoto": "Foto anterior",
+    "nextPhoto": "Foto siguiente"
   },
   "friends": {
     "addFriend": "Añadir amigo",
@@ -1283,6 +1297,12 @@
     "trainingNow": "Entrenando ahora",
     "setsDone_one": "{{count}} serie hecha",
     "setsDone_other": "{{count}} series hechas",
-    "seeSets": "Ver las series de {{value1}}"
+    "seeSets": "Ver las series de {{value1}}",
+    "everyoneFinished": "Todos terminaron, así que la Jam se cerró.",
+    "peopleInThisJam": "Personas en esta Jam",
+    "seeWhatIsDoing": "Ver qué está haciendo {{value1}}",
+    "closePersonTraining": "Cerrar el entrenamiento de {{value1}}",
+    "noSetsYet": "Aún no hay series guardadas.",
+    "you": "Tú"
   }
 }

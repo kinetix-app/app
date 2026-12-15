@@ -466,7 +466,21 @@
     "hAgo": "{{hours}} h ago",
     "dAgo": "{{days}} d ago",
     "doneTogetherWith": "Done together with {{names}} in a Jam",
-    "showThatYouTrainedWith": "Show that you trained with {{names}}"
+    "showThatYouTrainedWith": "Show that you trained with {{names}}",
+    "collaborativeTwo": "{{author}} and {{partner}}",
+    "collaborativeMany_one": "{{author}} and {{count}} other",
+    "collaborativeMany_other": "{{author}} and {{count}} others",
+    "seeWhoTrainedTogether": "{{names}}, see who trained together",
+    "trainedTogether": "Trained together",
+    "closeParticipants": "Close participants",
+    "postedThis": "Posted this",
+    "trainedInTheJam": "Trained in the Jam",
+    "collaboratorPage": "{{value1}} of {{value2}}: {{name}}'s workout",
+    "previousCollaborator": "Previous person's workout",
+    "nextCollaborator": "Next person's workout",
+    "swipeToSeeEachWorkout": "Swipe to see each person's workout",
+    "previousPhoto": "Previous photo",
+    "nextPhoto": "Next photo"
   },
   "friends": {
     "addFriend": "Add friend",
@@ -1283,6 +1297,12 @@
     "trainingNow": "Training now",
     "setsDone_one": "{{count}} set done",
     "setsDone_other": "{{count}} sets done",
-    "seeSets": "See {{value1}}'s sets"
+    "seeSets": "See {{value1}}'s sets",
+    "everyoneFinished": "Everyone finished, so the Jam closed.",
+    "peopleInThisJam": "People in this Jam",
+    "seeWhatIsDoing": "See what {{value1}} is doing",
+    "closePersonTraining": "Close {{value1}}'s training",
+    "noSetsYet": "No sets saved yet.",
+    "you": "You"
   }
 }

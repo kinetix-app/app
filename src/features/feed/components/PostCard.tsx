@@ -3,6 +3,8 @@ import { useLanguage } from '@/i18n/Language';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { BottomSheet } from '@/components/BottomSheet';
+import { AvatarStack } from '@/features/friends/components/AvatarStack';
 import { PersonAvatar } from '@/features/friends/components/PersonAvatar';
 import { IconButton } from '@/features/training/components/ui';
 import { WorkoutSummaryCard } from '@/features/training/components/WorkoutSummaryCard';
@@ -162,16 +164,6 @@ function PostBody({
           ) : null}
         </View>
       ) : null}
-      {post.workout?.jam?.partners.length ? (
-        <View style={styles.together}>
-          <Ionicons name="people-outline" size={18} color={p['brand-ink']} />
-          <Text style={[textStyles['body-sm'], { color: p['brand-ink'], flex: 1 }]}>
-            {getTranslation(language)('feed.doneTogetherWith', {
-              names: partnerNames(post.workout.jam.partners),
-            })}
-          </Text>
-        </View>
-      ) : null}
       {post.workout ? (
         <PostWorkoutSummary
           workout={post.workout}
@@ -300,6 +292,18 @@ function PostByline({
     visibilityLabel = post.league_name
       ? getTranslation(language)('leaguePosts.bylineLeagueNamed', { name: post.league_name })
       : getTranslation(language)('leaguePosts.bylineLeague');
+  const partners = post.workout?.jam?.partners ?? [];
+  if (partners.length)
+    return (
+      <CollaborativeByline
+        accountId={accountId}
+        post={post}
+        name={name}
+        partners={partners}
+        subtitle={relativeTime(post.created_at, undefined, language) + visibilityLabel}
+        onAuthor={onAuthor}
+      />
+    );
   const byline = (
     <>
       <PersonAvatar accountId={accountId} person={post.author} />
@@ -327,6 +331,126 @@ function PostByline({
   );
 }
 
+type Partner = NonNullable<WorkoutSummary['jam']>['partners'][number];
+
+/** "Ana and Bob" or "Ana and 2 others" with overlapping pictures; tap to see everyone. */
+function CollaborativeByline({
+  accountId,
+  post,
+  name,
+  partners,
+  subtitle,
+  onAuthor,
+}: Readonly<{
+  accountId: number;
+  post: Post;
+  name: string;
+  partners: readonly Partner[];
+  subtitle: string;
+  onAuthor?: (post: Post) => void;
+}>) {
+  const t = getTranslation(useLanguage());
+  const p = usePalette();
+  const [open, setOpen] = useState(false);
+  const title =
+    partners.length === 1
+      ? t('feed.collaborativeTwo', { author: name, partner: authorName(partners[0].display_name) })
+      : t('feed.collaborativeMany', { author: name, count: partners.length });
+  return (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('feed.seeWhoTrainedTogether', { names: title })}
+        onPress={() => setOpen(true)}
+        style={({ pressed }) => [styles.author, { opacity: pressed ? 0.65 : 1 }]}
+      >
+        <AvatarStack accountId={accountId} people={[post.author, ...partners]} size={36} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text numberOfLines={1} style={[textStyles['title-md'], { color: p.ink }]}>
+            {title}
+          </Text>
+          <Text numberOfLines={1} style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+            {subtitle}
+          </Text>
+        </View>
+      </Pressable>
+      {open ? (
+        <BottomSheet
+          testID="post-collaborators"
+          title={t('feed.trainedTogether')}
+          closeLabel={t('feed.closeParticipants')}
+          onClose={() => setOpen(false)}
+        >
+          <CollaboratorRow
+            accountId={accountId}
+            person={post.author}
+            note={t('feed.postedThis')}
+            onPress={
+              onAuthor
+                ? () => {
+                    setOpen(false);
+                    onAuthor(post);
+                  }
+                : undefined
+            }
+            openLabel={t('feed.openSProfile', { name })}
+          />
+          {partners.map((partner) => (
+            <CollaboratorRow
+              key={partner.id}
+              accountId={accountId}
+              person={partner}
+              note={t('feed.trainedInTheJam')}
+            />
+          ))}
+        </BottomSheet>
+      ) : null}
+    </>
+  );
+}
+
+function CollaboratorRow({
+  accountId,
+  person,
+  note,
+  onPress,
+  openLabel,
+}: Readonly<{
+  accountId: number;
+  person: Partner;
+  note: string;
+  onPress?: () => void;
+  openLabel?: string;
+}>) {
+  const p = usePalette();
+  const content = (
+    <>
+      <PersonAvatar accountId={accountId} person={person} size={44} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text numberOfLines={1} style={[textStyles['title-md'], { color: p.ink }]}>
+          {authorName(person.display_name)}
+        </Text>
+        <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>{note}</Text>
+      </View>
+    </>
+  );
+  if (!onPress) return <View style={styles.author}>{content}</View>;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={openLabel}
+      onPress={onPress}
+      style={({ pressed }) => [styles.author, { opacity: pressed ? 0.65 : 1 }]}
+    >
+      {content}
+      <Ionicons name="chevron-forward" size={20} color={p['ink-muted']} />
+    </Pressable>
+  );
+}
+
+const PHOTO_ASPECT = 5 / 4;
+const MAX_PHOTO_HEIGHT = 560;
+
 function MediaCarousel({
   accountId,
   post,
@@ -338,6 +462,16 @@ function MediaCarousel({
   const [index, setIndex] = useState(0);
   const total = post.media.length;
   if (!total) return null;
+  // Full card width in a 4:5 portrait frame, as on Instagram, so photos are barely cropped.
+  const height = Math.min(Math.round(width * PHOTO_ASPECT), MAX_PHOTO_HEIGHT);
+  const gallery = post.media.map((item, position) => ({
+    path: item.url,
+    label: getTranslation(language)('socialAdditional.photoOfBy_370346', {
+      value1: position + 1,
+      value2: total,
+      value3: name,
+    }),
+  }));
   return (
     <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)} style={styles.media}>
       {width ? (
@@ -350,17 +484,15 @@ function MediaCarousel({
             setIndex(Math.round(event.nativeEvent.contentOffset.x / Math.max(width, 1)))
           }
         >
-          {post.media.map((item, position) => (
+          {gallery.map((item, position) => (
             <PostImage
-              key={item.id}
+              key={item.path}
               accountId={accountId}
-              path={item.url}
-              label={getTranslation(language)('socialAdditional.photoOfBy_370346', {
-                value1: position + 1,
-                value2: total,
-                value3: name,
-              })}
-              style={{ width, height: 160, borderRadius: radii['radius-md'] }}
+              path={item.path}
+              label={item.label}
+              gallery={gallery}
+              index={position}
+              style={{ width, height, borderRadius: radii['radius-md'] }}
             />
           ))}
         </ScrollView>
@@ -431,7 +563,6 @@ const styles = StyleSheet.create({
   },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing['space-3'] },
   copy: { gap: spacing['space-1'] },
-  together: { flexDirection: 'row', alignItems: 'center', gap: spacing['space-2'] },
   actions: { flexDirection: 'row', gap: spacing['space-4'] },
   action: {
     minHeight: sizes['tap-min'],
@@ -440,8 +571,8 @@ const styles = StyleSheet.create({
     gap: spacing['space-2'],
   },
   tabular: { fontVariant: ['tabular-nums'] },
-  media: { width: '100%', maxWidth: 300, gap: spacing['space-2'] },
-  photoPlaceholder: { height: 160 },
+  media: { width: '100%', gap: spacing['space-2'] },
+  photoPlaceholder: { aspectRatio: 1 / PHOTO_ASPECT, maxHeight: MAX_PHOTO_HEIGHT },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: spacing['space-1'] },
   dot: { width: 8, height: 8, borderRadius: radii['radius-pill'] },
 });

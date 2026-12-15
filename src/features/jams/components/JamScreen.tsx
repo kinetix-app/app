@@ -15,7 +15,7 @@ import { ApiError } from '@/services/apiClient';
 import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
 import { jamKey, jamLinkUrl, jamProgressKey, jamsApi, jamsKey } from '../api';
 import { useJamLive } from '../live';
-import type { JamDetail, JamProgress } from '../schemas';
+import type { JamDetail, JamProgress, JamSummary } from '../schemas';
 import { WorkoutExerciseResults } from '@/features/training/components/WorkoutExerciseResults';
 
 export type JamWorkoutActions = Readonly<{
@@ -37,6 +37,15 @@ type JamScreenProps = Readonly<{
 
 export function jamTime(value: string, language: Language) {
   return new Date(value).toLocaleString(language, { dateStyle: 'short', timeStyle: 'short' });
+}
+
+/** Open until when, or how the Jam closed: ended by someone, or everyone finished. */
+export function jamStateText(jam: JamSummary, language: Language) {
+  const t = getTranslation(language);
+  if (jam.is_open) return t('jams.openUntil', { value1: jamTime(jam.expires_at, language) });
+  if (jam.ended_by) return t('jams.endedBy', { value1: jam.ended_by.display_name ?? '—' });
+  if (jam.end_reason === 'everyone_finished') return t('jams.everyoneFinished');
+  return t('jams.thisJamHasEnded');
 }
 
 /** A Jam: who is in it, its link for the creator to share, and its workout to start. */
@@ -133,11 +142,7 @@ export function JamScreen({
         {data ? (
           <>
             <Text style={[textStyles.body, { color: p['ink-muted'] }]}>
-              {data.is_open
-                ? t('jams.openUntil', { value1: jamTime(data.expires_at, language) })
-                : data.ended_by
-                  ? t('jams.endedBy', { value1: data.ended_by.display_name ?? '—' })
-                  : t('jams.thisJamHasEnded')}
+              {jamStateText(data, language)}
               {' · '}
               {t('jams.createdBy', { value1: data.creator.display_name ?? '—' })}
             </Text>

@@ -76,3 +76,41 @@ test('tapping a thumbnail opens the same photo uncropped without fetching it aga
   fireEvent.press(screen.getByRole('button', { name: 'Close photo' }));
   expect(screen.queryByLabelText('Enlarged Photo 1 of 1 by Bob')).toBeNull();
 });
+
+test('the full-screen view is a carousel of all the post photos, opened at the tapped one', async () => {
+  jest.mocked(feedApi.media).mockResolvedValue(new Blob(['png'], { type: 'image/png' }));
+  const gallery = [1, 2, 3].map((number) => ({
+    path: `/api/v1/posts/1/media/${number}`,
+    label: `Photo ${number} of 3 by Bob`,
+  }));
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  render(
+    <QueryClientProvider client={client}>
+      <PostImage
+        accountId={1}
+        path={gallery[1].path}
+        label={gallery[1].label}
+        gallery={gallery}
+        index={1}
+      />
+    </QueryClientProvider>,
+  );
+  fireEvent.press(await screen.findByRole('button', { name: 'View Photo 2 of 3 by Bob' }));
+  expect(screen.getByText('Photo 2 of 3')).toBeTruthy();
+  expect(await screen.findByLabelText('Enlarged Photo 1 of 3 by Bob')).toBeTruthy();
+  expect(await screen.findByLabelText('Enlarged Photo 3 of 3 by Bob')).toBeTruthy();
+
+  fireEvent.press(screen.getByRole('button', { name: 'Next photo' }));
+  expect(screen.getByText('Photo 3 of 3')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Next photo' })).toBeDisabled();
+
+  // Swiping works too, including on the web.
+  fireEvent(screen.getByTestId('photo-viewer-frame'), 'layout', {
+    nativeEvent: { layout: { width: 300, height: 600, x: 0, y: 0 } },
+  });
+  fireEvent.scroll(screen.getByTestId('photo-viewer-pages'), {
+    nativeEvent: { contentOffset: { x: 0, y: 0 } },
+  });
+  expect(screen.getByText('Photo 1 of 3')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Previous photo' })).toBeDisabled();
+});

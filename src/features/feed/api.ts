@@ -1,6 +1,7 @@
 import { apiClient } from '@/services/apiClient';
 import { createNativeFormDataFile } from '@/services/imagePicker';
 import {
+  collaboratorWorkoutsSchema,
   commentInputSchema,
   commentPageSchema,
   commentSchema,
@@ -81,6 +82,11 @@ export const feedApi = {
     apiClient.postMultipart('/api/v1/posts', buildPostForm(input), { schema: postSchema, signal }),
   workout: (postId: number, signal?: AbortSignal) =>
     apiClient.get(`/api/v1/posts/${postId}/workout`, { schema: workoutDetailSchema, signal }),
+  collaboratorWorkouts: (postId: number, signal?: AbortSignal) =>
+    apiClient.get(`/api/v1/posts/${postId}/collaborator-workouts`, {
+      schema: collaboratorWorkoutsSchema,
+      signal,
+    }),
   workoutOptions: (selectedSessionId: number | null, signal?: AbortSignal) =>
     apiClient.get(
       '/api/v1/posts/workout-options' +

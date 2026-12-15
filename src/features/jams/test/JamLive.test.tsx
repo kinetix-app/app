@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react-
 import { LanguageProvider } from '@/i18n/Language';
 import { jamsApi } from '../api';
 import { JamPanels } from '../components/JamPanels';
+import { JamSessionBar } from '../components/JamSessionBar';
 import { jamLiveUrl, withParticipant } from '../live';
 import type { JamDetail, JamProgress } from '../schemas';
 
@@ -226,6 +227,71 @@ test('the end of the Jam is pushed to the screen', async () => {
     }),
   );
   expect(await screen.findByText(/This Jam has ended/)).toBeTruthy();
+});
+
+test('a Jam that closed because everyone finished says so', async () => {
+  renderJam();
+  await screen.findByText('Bob');
+  const socket = await connect();
+  await act(async () =>
+    socket.receive({
+      type: 'jam',
+      jam: {
+        ...jam,
+        is_open: false,
+        ended_at: '2026-12-03T11:00:00Z',
+        ended_by: null,
+        end_reason: 'everyone_finished',
+      },
+      progress: joined,
+    }),
+  );
+  expect(await screen.findByText(/Everyone finished, so the Jam closed/)).toBeTruthy();
+});
+
+function renderBar() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  clients.push(client);
+  return render(
+    <LanguageProvider language="en">
+      <QueryClientProvider client={client}>
+        <JamSessionBar accountId={1} jamId={7} />
+      </QueryClientProvider>
+    </LanguageProvider>,
+  );
+}
+
+test('the ongoing workout shows who is in the Jam and what each one is doing', async () => {
+  renderBar();
+  expect(await screen.findByText('Jam · Leg day')).toBeTruthy();
+  expect(screen.getByText('You')).toBeTruthy();
+  const socket = await connect();
+  await act(async () =>
+    socket.receive({
+      type: 'participant',
+      jam_id: 7,
+      participant_id: 2,
+      client_session_id: 'draft-1',
+      session_id: null,
+      participant: {
+        person: bob,
+        status: 'training',
+        exercises: [
+          { exercise_id: 3, name: 'Squat', image_url: null, sets: [set(1, 12, '30.00')] },
+        ],
+      },
+    }),
+  );
+  fireEvent.press(await screen.findByLabelText('See what Bob is doing, Training now'));
+  expect(screen.getByTestId('jam-person-sheet')).toBeTruthy();
+  expect(screen.getByText('Training now · 1 set done')).toBeTruthy();
+  expect(screen.getByText(/Squat/)).toBeTruthy();
+  expect(screen.getByText(/30/)).toBeTruthy();
+  fireEvent.press(screen.getByLabelText("Close Bob's training"));
+  expect(screen.queryByTestId('jam-person-sheet')).toBeNull();
+
+  fireEvent.press(screen.getByLabelText('See what You is doing, Joined'));
+  expect(screen.getByText('No sets saved yet.')).toBeTruthy();
 });
 
 test('a dropped socket reconnects and reloads, but not after being refused', async () => {

@@ -14,6 +14,7 @@ import { SetFields } from './SetFields';
 import { WorkoutExerciseCard, WorkoutExerciseSummary, WorkoutTimer } from './WorkoutEditor';
 import { useSession } from './SessionProvider';
 import { FormCheckFlow, profileForExercise, useOptionalFormCheck } from '@/features/formcheck';
+import { JamSessionBar } from '@/features/jams/components/JamSessionBar';
 
 export function OngoingSession() {
   const session = useSession();
@@ -185,6 +186,7 @@ export function OngoingSession() {
           disabled={session.pending || dragging || session.storageError}
         />
       </View>
+      {draft.jamId ? <JamSessionBar accountId={session.accountId} jamId={draft.jamId} /> : null}
       {draft.frozen ? (
         <Text accessibilityRole="alert" style={{ color: p['ink-muted'] }}>
           {getTranslation(language)('training.resultsAreLockedRetryFinishToSave_24e526')}
