@@ -310,6 +310,9 @@ function PostByline({
   );
 }
 
+const PHOTO_ASPECT = 5 / 4;
+const MAX_PHOTO_HEIGHT = 560;
+
 function MediaCarousel({
   accountId,
   post,
@@ -321,6 +324,8 @@ function MediaCarousel({
   const [index, setIndex] = useState(0);
   const total = post.media.length;
   if (!total) return null;
+  // Full card width in a 4:5 portrait frame, as on Instagram, so photos are barely cropped.
+  const height = Math.min(Math.round(width * PHOTO_ASPECT), MAX_PHOTO_HEIGHT);
   return (
     <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)} style={styles.media}>
       {width ? (
@@ -343,7 +348,7 @@ function MediaCarousel({
                 value2: total,
                 value3: name,
               })}
-              style={{ width, height: 160, borderRadius: radii['radius-md'] }}
+              style={{ width, height, borderRadius: radii['radius-md'] }}
             />
           ))}
         </ScrollView>
@@ -422,8 +427,8 @@ const styles = StyleSheet.create({
     gap: spacing['space-2'],
   },
   tabular: { fontVariant: ['tabular-nums'] },
-  media: { width: '100%', maxWidth: 300, gap: spacing['space-2'] },
-  photoPlaceholder: { height: 160 },
+  media: { width: '100%', gap: spacing['space-2'] },
+  photoPlaceholder: { aspectRatio: 1 / PHOTO_ASPECT, maxHeight: MAX_PHOTO_HEIGHT },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: spacing['space-1'] },
   dot: { width: 8, height: 8, borderRadius: radii['radius-pill'] },
 });
