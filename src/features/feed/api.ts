@@ -1,6 +1,7 @@
 import { apiClient } from '@/services/apiClient';
 import { createNativeFormDataFile } from '@/services/imagePicker';
 import {
+  collaboratorWorkoutsSchema,
   commentInputSchema,
   commentPageSchema,
   commentSchema,
@@ -34,6 +35,8 @@ export type PostInput = Readonly<{
   description: string;
   visibility: PostVisibility;
   photos: readonly PostPhoto[];
+  /** Shows on the post that the workout was done in this Jam, with its partners. */
+  jamId?: number | null;
 }>;
 
 export function buildPostForm(input: PostInput) {
@@ -46,6 +49,7 @@ export function buildPostForm(input: PostInput) {
   form.append('caption', input.caption.trim());
   form.append('description', input.description.trim());
   form.append('visibility', input.visibility);
+  if (input.jamId) form.append('jam_id', String(input.jamId));
   for (const photo of input.photos) {
     if (photo.file) form.append('files', photo.file, photo.name);
     else
@@ -81,6 +85,11 @@ export const feedApi = {
     apiClient.postMultipart('/api/v1/posts', buildPostForm(input), { schema: postSchema, signal }),
   workout: (postId: number, signal?: AbortSignal) =>
     apiClient.get(`/api/v1/posts/${postId}/workout`, { schema: workoutDetailSchema, signal }),
+  collaboratorWorkouts: (postId: number, signal?: AbortSignal) =>
+    apiClient.get(`/api/v1/posts/${postId}/collaborator-workouts`, {
+      schema: collaboratorWorkoutsSchema,
+      signal,
+    }),
   workoutOptions: (selectedSessionId: number | null, signal?: AbortSignal) =>
     apiClient.get(
       '/api/v1/posts/workout-options' +

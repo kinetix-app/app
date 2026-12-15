@@ -1297,3 +1297,85 @@ test('opening shared workout detail hides the bottom bar', async () => {
   fireEvent.press(screen.getByRole('button', { name: 'Back to feed' }));
   expect(onComposerOpenChange).toHaveBeenLastCalledWith(false);
 });
+
+test('a Jam workout can be shared as done together, and the post says so', async () => {
+  const jam = {
+    id: 5,
+    title: 'Leg day',
+    partners: [{ id: 3, display_name: 'Ana', has_picture: false }],
+  };
+  jest.mocked(feedApi.workoutOptions).mockResolvedValue({
+    items: [{ ...workout, jam }],
+    selected: null,
+  });
+  const together = makePost({ id: 12, is_mine: true, workout: { ...workout, jam } });
+  jest.mocked(feedApi.create).mockResolvedValue(together);
+  renderFeed();
+  await screen.findByText('Leg day done');
+  fireEvent.press(screen.getByRole('button', { name: 'New post' }));
+  await selectWorkout();
+  const option = await screen.findByRole('checkbox', { name: 'Show that you trained with Ana' });
+  expect(option.props.accessibilityState.checked).toBe(true);
+  // Kinetix-041: a collaborative Jam post warns it is public and offers no other audience.
+  expect(screen.getByText('This post will be public')).toBeTruthy();
+  expect(screen.queryByText('Audience')).toBeNull();
+  fireEvent.press(option);
+  expect(option.props.accessibilityState.checked).toBe(false);
+  expect(screen.queryByText('This post will be public')).toBeNull();
+  expect(screen.getByText('Audience')).toBeTruthy();
+  fireEvent.press(option);
+  fireEvent.press(screen.getByRole('button', { name: 'Share' }));
+  await waitFor(() =>
+    expect(feedApi.create).toHaveBeenCalledWith(
+      expect.objectContaining({ jamId: 5, visibility: 'PUBLIC' }),
+    ),
+  );
+  // Shown the Instagram way: both pictures and "Bob and Ana" in the byline.
+  expect(await screen.findByText('Bob and Ana')).toBeTruthy();
+});
+
+test('a Jam post with more people says "and N others" and lists everyone in a sheet', async () => {
+  const partners = [
+    { id: 3, display_name: 'Ana', has_picture: false },
+    { id: 4, display_name: 'Carl', has_picture: false },
+  ];
+  jest.mocked(feedApi.posts).mockResolvedValue({
+    items: [
+      makePost({ workout: { ...makePost().workout!, jam: { id: 5, title: 'Legs', partners } } }),
+    ],
+    next_before_id: null,
+  });
+  renderFeed();
+  fireEvent.press(
+    await screen.findByRole('button', { name: 'Bob and 2 others, see who trained together' }),
+  );
+  expect(screen.getByTestId('post-collaborators')).toBeTruthy();
+  expect(screen.getByText('Trained together')).toBeTruthy();
+  expect(screen.getByText('Posted this')).toBeTruthy();
+  expect(screen.getByText('Ana')).toBeTruthy();
+  expect(screen.getByText('Carl')).toBeTruthy();
+  expect(screen.getAllByText('Trained in the Jam')).toHaveLength(2);
+  fireEvent.press(screen.getByRole('button', { name: 'Close participants' }));
+  expect(screen.queryByTestId('post-collaborators')).toBeNull();
+});
+
+test('unchecking the Jam option shares the workout without partners', async () => {
+  const jam = { id: 5, title: 'Leg day', partners: [{ id: 3, display_name: 'Ana' }] };
+  jest.mocked(feedApi.workoutOptions).mockResolvedValue({
+    items: [
+      { ...workout, jam: { ...jam, partners: [{ ...jam.partners[0], has_picture: false }] } },
+    ],
+    selected: null,
+  });
+  jest.mocked(feedApi.create).mockResolvedValue(makePost({ id: 13, is_mine: true }));
+  renderFeed();
+  await screen.findByText('Leg day done');
+  fireEvent.press(screen.getByRole('button', { name: 'New post' }));
+  await selectWorkout();
+  fireEvent.press(await screen.findByRole('checkbox', { name: 'Show that you trained with Ana' }));
+  fireEvent.press(screen.getByRole('button', { name: 'Share' }));
+  await waitFor(() => expect(feedApi.create).toHaveBeenCalled());
+  expect(jest.mocked(feedApi.create).mock.calls[0][0]).not.toHaveProperty('jamId');
+  // Without the Jam option the post keeps the audience the author picks (friends by default).
+  expect(jest.mocked(feedApi.create).mock.calls[0][0]).toMatchObject({ visibility: 'FRIENDS' });
+});

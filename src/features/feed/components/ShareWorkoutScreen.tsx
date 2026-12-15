@@ -19,6 +19,7 @@ import { filterPickedImages, pickMultipleImages } from '@/services/imagePicker';
 import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
 import { feedApi, type PostInput, type PostPhoto } from '../api';
 import { leagueResultOptionsKey, workoutOptionsKey } from '../cache';
+import { partnerNames } from './PostCard';
 import {
   MAX_POST_CAPTION,
   MAX_POST_DESCRIPTION,
@@ -71,6 +72,7 @@ export function ShareWorkoutScreen({
   const [caption, setCaption] = useState('');
   const [description, setDescription] = useState('');
   const [photos, setPhotos] = useState<PostPhoto[]>([]);
+  const [together, setTogether] = useState(true);
   const [error, setError] = useState('');
   const [photoError, setPhotoError] = useState('');
   const [discardOpen, setDiscardOpen] = useState(false);
@@ -82,8 +84,13 @@ export function ShareWorkoutScreen({
   const unresolvedSelection = requestedSessionId !== null && chosen === undefined && !workouts.data;
   const unresolvedLeagueSelection =
     requestedResultId !== null && chosenLeagueResult === undefined && !leagueResults.data;
-  const effectiveVisibility: PostVisibility =
-    visibility === 'LEAGUE' && !selectedLeagueResult ? 'FRIENDS' : visibility;
+  // Kinetix-041: a post that shows the workout was done together in a Jam is always public.
+  const jamPost = !selectedLeagueResult && together && Boolean(selected?.jam?.partners.length);
+  const effectiveVisibility: PostVisibility = jamPost
+    ? 'PUBLIC'
+    : visibility === 'LEAGUE' && !selectedLeagueResult
+      ? 'FRIENDS'
+      : visibility;
   const isPenaltyPost = Boolean(
     selectedLeagueResult?.selected_penalty &&
     (initialLeagueResult?.mode === 'penalty' || selectedLeagueResult.author_is_loser),
@@ -175,6 +182,7 @@ export function ShareWorkoutScreen({
       description,
       visibility: effectiveVisibility,
       photos,
+      jamId: jamPost && selected?.jam ? selected.jam.id : null,
     });
     try {
       post = await feedApi.create(payload);
@@ -294,6 +302,26 @@ export function ShareWorkoutScreen({
             onSelect={selectWorkoutOption}
           />
         ) : null}
+        {!selectedLeagueResult && selected?.jam?.partners.length ? (
+          <Pressable
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: together, disabled: pending }}
+            disabled={pending}
+            onPress={() => setTogether(!together)}
+            style={[styles.together, { backgroundColor: p['surface-200'] }]}
+          >
+            <Feather
+              name={together ? 'check-square' : 'square'}
+              size={22}
+              color={together ? p['brand-ink'] : p['ink-muted']}
+            />
+            <Text style={[textStyles.body, { color: p.ink, flex: 1 }]}>
+              {getTranslation(language)('feed.showThatYouTrainedWith', {
+                names: partnerNames(selected.jam.partners),
+              })}
+            </Text>
+          </Pressable>
+        ) : null}
 
         <PostPhotos
           photos={photos}
@@ -305,13 +333,32 @@ export function ShareWorkoutScreen({
           }}
         />
 
-        <AudiencePicker
-          visibility={effectiveVisibility}
-          leagueName={selectedLeagueResult?.league_name ?? null}
-          pending={pending}
-          onSelect={setVisibility}
-        />
-        <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>{audienceHint}</Text>
+        {jamPost ? (
+          <View
+            testID="jam-public-warning"
+            style={[styles.together, { backgroundColor: p['surface-200'] }]}
+          >
+            <Feather name="globe" size={22} color={p['brand-ink']} />
+            <View style={{ flex: 1 }}>
+              <Text style={[textStyles['title-md'], { color: p.ink }]}>
+                {t('feed.jamPostsArePublic')}
+              </Text>
+              <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+                {t('feed.jamPostsArePublicHint')}
+              </Text>
+            </View>
+          </View>
+        ) : (
+          <>
+            <AudiencePicker
+              visibility={effectiveVisibility}
+              leagueName={selectedLeagueResult?.league_name ?? null}
+              pending={pending}
+              onSelect={setVisibility}
+            />
+            <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>{audienceHint}</Text>
+          </>
+        )}
 
         {error ? (
           <Text accessibilityRole="alert" style={{ color: p.danger }}>
@@ -731,6 +778,7 @@ function buildPostPayload({
   description,
   visibility,
   photos,
+  jamId,
 }: Readonly<{
   selected: WorkoutSummary | null;
   selectedLeagueResult: LeagueResultSummary | null;
@@ -739,6 +787,7 @@ function buildPostPayload({
   description: string;
   visibility: PostVisibility;
   photos: readonly PostPhoto[];
+  jamId: number | null;
 }>): PostInput {
   if (!selectedLeagueResult) {
     return {
@@ -747,6 +796,7 @@ function buildPostPayload({
       description,
       visibility,
       photos,
+      ...(jamId === null ? {} : { jamId }),
     };
   }
   const postType: LeaguePostType = isPenaltyPost ? 'LEAGUE_PENALTY' : 'LEAGUE_RESULT';
@@ -828,6 +878,13 @@ const styles = StyleSheet.create({
   scrim: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing['space-6'] },
   dialog: { width: '100%', maxWidth: 420 },
   photos: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing['space-3'] },
+  together: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing['space-3'],
+    padding: spacing['space-3'],
+    borderRadius: radii['radius-md'],
+  },
   thumbnail: { width: 88, height: 88, borderRadius: radii['radius-md'] },
   remove: {
     position: 'absolute',
