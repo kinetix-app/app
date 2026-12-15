@@ -34,6 +34,8 @@ export type PostInput = Readonly<{
   description: string;
   visibility: PostVisibility;
   photos: readonly PostPhoto[];
+  /** Shows on the post that the workout was done in this Jam, with its partners. */
+  jamId?: number | null;
 }>;
 
 export function buildPostForm(input: PostInput) {
@@ -46,6 +48,7 @@ export function buildPostForm(input: PostInput) {
   form.append('caption', input.caption.trim());
   form.append('description', input.description.trim());
   form.append('visibility', input.visibility);
+  if (input.jamId) form.append('jam_id', String(input.jamId));
   for (const photo of input.photos) {
     if (photo.file) form.append('files', photo.file, photo.name);
     else

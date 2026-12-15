@@ -30,16 +30,20 @@ type RoutineActionsMenuProps = Readonly<{
   onRemoveCover: () => void;
   onRetryCover?: () => void;
   onStart: () => void;
+  /** Creates a Jam on this routine so friends can do it together. */
+  onJam?: () => void;
+  jamPending?: boolean;
+  jamError?: string;
   onDelete: () => void;
   deleting: boolean;
   deleteError: unknown;
 }>;
 
 export function RoutineActionsMenu(props: RoutineActionsMenuProps) {
-  const { name, onClose, onDelete, deleting, deleteError, coverPending } = props;
+  const { name, onClose, onDelete, deleting, deleteError, coverPending, jamPending } = props;
   const p = usePalette();
   const language = useLanguage();
-  const busy = deleting || coverPending;
+  const busy = deleting || coverPending || Boolean(jamPending);
   const insets = useSafeAreaInsets();
   const first = useRef<ViewInstance>(null);
   const [confirming, setConfirming] = useState(false);
@@ -229,6 +233,9 @@ function RoutineActionOptions({
   canDelete,
   startHint,
   onStart,
+  onJam,
+  jamPending,
+  jamError,
   onEdit,
   hasCover,
   coverPending,
@@ -280,6 +287,45 @@ function RoutineActionOptions({
             {getTranslation(language)('training.train_73ad48')}
           </Text>
         </Pressable>
+        {onJam ? (
+          <>
+            <View
+              style={{
+                height: 1,
+                backgroundColor: p.line,
+                marginHorizontal: spacing['space-4'],
+              }}
+            />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={getTranslation(language)('jams.startAJamWith', {
+                value1: name,
+              })}
+              accessibilityState={{ disabled: busy, busy: Boolean(jamPending) }}
+              disabled={busy}
+              onPress={onJam}
+              style={({ pressed }) => ({
+                minHeight: sizes['control-height'],
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: spacing['space-3'],
+                padding: spacing['space-4'],
+                backgroundColor: pressed ? p['brand-soft'] : 'transparent',
+              })}
+            >
+              {jamPending ? (
+                <ActivityIndicator color={p.ink} />
+              ) : (
+                <MaterialIcons name="groups" size={26} color={p.ink} />
+              )}
+              <Text style={[textStyles.body, { color: p.ink }]}>
+                {jamPending
+                  ? getTranslation(language)('jams.creatingJam')
+                  : getTranslation(language)('jams.startAJam')}
+              </Text>
+            </Pressable>
+          </>
+        ) : null}
         <View
           style={{
             height: 1,
@@ -311,6 +357,11 @@ function RoutineActionOptions({
           </Text>
         </Pressable>
       </View>
+      {jamError ? (
+        <Text accessibilityRole="alert" style={[textStyles['body-sm'], { color: p.danger }]}>
+          {jamError}
+        </Text>
+      ) : null}
       <RoutineCoverActions
         name={name}
         hasCover={hasCover}

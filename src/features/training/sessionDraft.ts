@@ -54,6 +54,8 @@ export const sessionDraftSchema = z.object({
   clientId: z.uuid(),
   startedAt: z.iso.datetime({ offset: true }),
   routineId: entityId.nullable(),
+  /** Jam this workout belongs to; finishing it links the result there. */
+  jamId: entityId.nullable().optional(),
   name: z.string(),
   minimized: z.boolean(),
   displayUnit: weightUnitSchema,
@@ -111,6 +113,8 @@ export const emptyActualSet = (unit: WeightUnit): ActualSet => ({
 });
 export type SharedWorkoutSeed = Readonly<{
   title: string;
+  /** Set when the workout is started from a Jam. */
+  jamId?: number;
   exercises: readonly {
     exercise: ExerciseSummary;
     sets: readonly {
@@ -132,6 +136,7 @@ export function createSessionDraft(
     clientId: randomUUID(),
     startedAt: new Date().toISOString(),
     routineId: routine && 'id' in routine ? routine.id : null,
+    jamId: routine && 'jamId' in routine ? (routine.jamId ?? null) : null,
     name: routine && 'title' in routine ? routine.title : (routine?.name ?? 'Workout'),
     minimized: false,
     displayUnit: 'kg',
@@ -187,6 +192,7 @@ export function freezeSession(
 export function draftSnapshot(draft: SessionDraft, savedOnly = false): DraftSnapshot {
   return {
     routine_id: draft.routineId,
+    ...(draft.jamId ? { jam_id: draft.jamId } : {}),
     name: draft.name,
     started_at: draft.startedAt,
     exercises: draft.exercises.map((slot) => ({
@@ -244,6 +250,7 @@ export async function restoreServerDraft(
     accountId,
     clientId: server.client_session_id,
     routineId: server.routine_id,
+    jamId: server.jam_id ?? null,
     startedAt: server.started_at,
     name: server.name,
     minimized: true,

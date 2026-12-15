@@ -1,0 +1,57 @@
+import { z } from 'zod/v4';
+import { personSchema } from '@/features/friends/schemas';
+import { workoutSetSchema } from '@/features/feed/schemas';
+
+const entityId = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
+const instant = z.iso.datetime({ offset: true });
+
+export const jamSummarySchema = z.object({
+  id: entityId,
+  title: z.string(),
+  creator: personSchema,
+  created_at: instant,
+  expires_at: instant,
+  ended_at: instant.nullable(),
+  is_open: z.boolean(),
+  is_creator: z.boolean(),
+  participant_count: z.number().int().nonnegative(),
+});
+export const jamDetailSchema = jamSummarySchema.extend({
+  participants: z.array(
+    z.object({ person: personSchema, joined_at: instant, finished: z.boolean() }),
+  ),
+  my_session_id: entityId.nullable(),
+});
+export const jamListSchema = z.object({ items: z.array(jamSummarySchema) });
+export const jamLinkSchema = z.object({ token: z.string().min(1), expires_at: instant });
+export const jamCreatedSchema = z.object({ jam: jamDetailSchema, link: jamLinkSchema });
+export const jamInvitationSchema = z.object({
+  jam_id: entityId,
+  title: z.string(),
+  creator: personSchema,
+  participant_count: z.number().int().nonnegative(),
+  expires_at: instant,
+  already_joined: z.boolean(),
+});
+
+export const jamProgressSchema = z.object({
+  participants: z.array(
+    z.object({
+      person: personSchema,
+      status: z.enum(['joined', 'training', 'finished']),
+      exercises: z.array(
+        z.object({
+          exercise_id: entityId,
+          name: z.string(),
+          image_url: z.string().nullable().optional(),
+          sets: z.array(workoutSetSchema),
+        }),
+      ),
+    }),
+  ),
+});
+
+export type JamSummary = z.infer<typeof jamSummarySchema>;
+export type JamProgress = z.infer<typeof jamProgressSchema>;
+export type JamDetail = z.infer<typeof jamDetailSchema>;
+export type JamInvitation = z.infer<typeof jamInvitationSchema>;
