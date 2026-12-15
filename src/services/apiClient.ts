@@ -33,7 +33,7 @@ async function createRequestHeaders<T>(
   mode: ResponseMode,
 ) {
   const headers = new Headers(options.headers);
-  headers.set('Accept', mode === 'blob' ? 'image/jpeg' : 'application/json');
+  headers.set('Accept', mode === 'blob' ? 'image/webp, image/jpeg, image/*' : 'application/json');
   const authorization = await auth.getAuthorizationHeader();
   if (authorization) headers.set('Authorization', authorization);
   else headers.delete('Authorization');
@@ -106,6 +106,8 @@ export function createApiClient(
   return {
     postMultipart: <T = unknown>(path: string, body: FormData, options?: RequestOptions<T>) =>
       request<T>(path, 'POST', body, options, 'multipart'),
+    patchMultipart: <T = unknown>(path: string, body: FormData, options?: RequestOptions<T>) =>
+      request<T>(path, 'PATCH', body, options, 'multipart'),
     getBlob: (path: string, options?: Omit<RequestOptions<Blob>, 'schema'>) =>
       request<Blob>(path, 'GET', undefined, options, 'blob'),
     get: <T = unknown>(path: string, options?: RequestOptions<T>) =>

@@ -19,7 +19,7 @@ import { friendsApi } from '@/features/friends/api';
 import { feedApi } from '../api';
 import * as ImagePicker from 'expo-image-picker';
 import { FeedScreen } from '../components/FeedScreen';
-import { makePost } from './fixtures';
+import { makeLeagueResult, makePost } from './fixtures';
 
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: jest.requireActual('react-native').View,
@@ -56,7 +56,9 @@ jest.mock('../api', () => ({
     media: jest.fn(),
     workout: jest.fn(),
     workoutTemplate: jest.fn(),
+    saveTemplateExercises: jest.fn(),
     workoutOptions: jest.fn(),
+    leagueResultOptions: jest.fn(),
   },
 }));
 
@@ -102,6 +104,11 @@ beforeEach(() => {
     items: [workout],
     selected: selected === workout.session_id ? workout : null,
   }));
+  jest.mocked(feedApi.leagueResultOptions).mockResolvedValue({
+    items: [],
+    selected: null,
+    selected_already_shared: false,
+  });
 });
 
 test('feed shows the author, description, workout title, summary and counts', async () => {
@@ -310,9 +317,11 @@ test('tapping a shared workout shows every exercise and set', async () => {
       },
     ],
   });
-  renderFeed();
+  const onComposerOpenChange = jest.fn();
+  renderFeed({ onComposerOpenChange });
   fireEvent.press(await screen.findByRole('button', { name: 'See Bob’s workout' }));
   const bench = await screen.findByTestId('workout-exercise-0');
+  expect(onComposerOpenChange).toHaveBeenLastCalledWith(true);
   expect(screen.getByRole('header', { name: 'Workout detail' })).toBeTruthy();
   expect(screen.getByRole('header', { name: 'Exercise results' })).toBeTruthy();
   expect(screen.getByRole('header', { name: 'Strength A' })).toBeTruthy();
@@ -346,6 +355,7 @@ test('tapping a shared workout shows every exercise and set', async () => {
   expect(feedApi.workout).toHaveBeenCalledWith(10, expect.any(AbortSignal));
   fireEvent.press(screen.getByRole('button', { name: 'Back to feed' }));
   expect(await screen.findByText('Leg day done')).toBeTruthy();
+  expect(onComposerOpenChange).toHaveBeenLastCalledWith(false);
 });
 
 test('a workout that is no longer available says so', async () => {
@@ -546,6 +556,7 @@ test('a friend must confirm before starting a workout with skipped exercises', a
     title: 'Strength A',
     exercises: [{ exercise: exampleExercise, sets: [] }],
     skipped_exercises: ['Private move'],
+    unsaved_custom_exercises: [],
   };
   jest.mocked(feedApi.workoutTemplate).mockResolvedValue(seed);
   const start = jest.fn().mockResolvedValue(true);
@@ -566,6 +577,42 @@ test('a friend must confirm before starting a workout with skipped exercises', a
   fireEvent.press(screen.getByRole('button', { name: 'Start available exercises' }));
   await waitFor(() => expect(start).toHaveBeenCalledWith(seed));
   expect(feedApi.workoutTemplate).toHaveBeenCalledTimes(1);
+});
+
+test('a friend must confirm before saving and starting a workout with another user custom exercise', async () => {
+  const initialTemplate = {
+    title: 'Strength A',
+    exercises: [{ exercise: exampleExercise, sets: [] }],
+    skipped_exercises: [],
+    unsaved_custom_exercises: [{ id: 88, name: 'Zercher Squat' }],
+  };
+  const savedTemplate = {
+    ...initialTemplate,
+    unsaved_custom_exercises: [],
+  };
+  jest.mocked(feedApi.workoutTemplate).mockResolvedValue(initialTemplate);
+  jest.mocked(feedApi.saveTemplateExercises).mockResolvedValue(savedTemplate);
+  const start = jest.fn().mockResolvedValue(true);
+  renderFeed({
+    workoutActions: {
+      activeDraft: false,
+      expandedDraft: false,
+      available: true,
+      start,
+      resume: jest.fn(),
+    },
+  });
+  fireEvent.press(await screen.findByLabelText('Post options'));
+  fireEvent.press(screen.getByRole('button', { name: 'Perform workout' }));
+  expect(
+    await screen.findByText(/Starting this workout will save these custom exercises to your list/),
+  ).toBeTruthy();
+  expect(screen.getByText(/Zercher Squat/)).toBeTruthy();
+  expect(start).not.toHaveBeenCalled();
+
+  fireEvent.press(screen.getByRole('button', { name: 'Save & start workout' }));
+  await waitFor(() => expect(feedApi.saveTemplateExercises).toHaveBeenCalledWith(10));
+  await waitFor(() => expect(start).toHaveBeenCalledWith(savedTemplate));
 });
 
 test('post options offer to resume an active workout without requesting a template', async () => {
@@ -590,6 +637,7 @@ test('cannot start a shared workout when all exercises are unavailable', async (
     title: 'Strength A',
     exercises: [],
     skipped_exercises: ['Private move'],
+    unsaved_custom_exercises: [],
   });
   const start = jest.fn();
   jest.mocked(feedApi.posts).mockResolvedValue({
@@ -883,18 +931,16 @@ test('photos can be picked, filtered by type and size, removed and shared', asyn
     canceled: false,
     assets: [
       { uri: 'file:///a.jpg', fileName: 'a.jpg', mimeType: 'image/jpeg', fileSize: 1000 },
-      { uri: 'file:///b.gif', fileName: 'b.gif', mimeType: 'image/gif', fileSize: 1000 },
+      { uri: 'file:///b.svg', fileName: 'b.svg', mimeType: 'image/svg+xml', fileSize: 1000 },
       { uri: 'file:///c.png', mimeType: 'image/png', fileSize: 6 * 1024 * 1024 },
-      { uri: 'file:///d.png', mimeType: 'image/png', fileSize: 2000 },
+      { uri: 'file:///d.heic', fileName: 'd.heic', mimeType: 'image/heic', fileSize: 2000 },
     ],
   } as never);
   jest.mocked(feedApi.create).mockResolvedValue(makePost({ id: 12, is_mine: true }));
   renderFeed();
   fireEvent.press(await screen.findByRole('button', { name: 'New post' }));
   fireEvent.press(await screen.findByRole('button', { name: 'Add photos' }));
-  expect(
-    await screen.findByText('2 photos skipped. Use JPEG, PNG or WebP up to 5 MB each.'),
-  ).toBeTruthy();
+  expect(await screen.findByText('2 photos skipped. Choose images up to 5 MB each.')).toBeTruthy();
   expect(screen.getByText('Photos · 2/5')).toBeTruthy();
   fireEvent.press(screen.getByRole('button', { name: 'Remove photo 2' }));
   expect(screen.getByText('Photos · 1/5')).toBeTruthy();
@@ -914,6 +960,7 @@ test('photo requirements are available on demand', async () => {
   fireEvent.press(info);
   expect(info.props.accessibilityState.expanded).toBe(true);
   expect(screen.getByText(/Location and other photo details/)).toBeTruthy();
+  expect(screen.queryByText(/JPEG, PNG or WebP/i)).toBeNull();
   fireEvent.press(info);
   expect(screen.queryByText(/Location and other photo details/)).toBeNull();
 });
@@ -1013,4 +1060,240 @@ test('Spanish feed localizes comments and keeps post content', async () => {
   fireEvent.press(await screen.findByRole('button', { name: /Comentarios de la publicación/ }));
   expect(await screen.findByText('Aún no hay comentarios. Inicia la conversación.')).toBeTruthy();
   expect(screen.getByLabelText('Escribe un comentario')).toBeTruthy();
+});
+
+test('renders league result and league penalty cards with score, formula, position, and penalty', async () => {
+  const resultPost = makePost({
+    id: 31,
+    visibility: 'LEAGUE',
+    type: 'LEAGUE_RESULT',
+    workout: null,
+    league_id: 9,
+    league_name: 'Iron Squad',
+    league_result: makeLeagueResult(),
+  });
+  const penaltyPost = makePost({
+    id: 32,
+    visibility: 'PUBLIC',
+    type: 'LEAGUE_PENALTY',
+    workout: null,
+    league_id: 9,
+    league_name: 'Iron Squad',
+    league_result: makeLeagueResult({
+      result_id: 42,
+      author_score: '1',
+      author_position: 3,
+      author_is_loser: true,
+    }),
+  });
+  jest
+    .mocked(feedApi.posts)
+    .mockResolvedValue({ items: [resultPost, penaltyPost], next_before_id: null });
+  renderFeed();
+  expect(await screen.findByTestId('league-result-card-41')).toBeTruthy();
+  expect(screen.getByTestId('league-result-card-42')).toBeTruthy();
+  expect(screen.getByText('League result')).toBeTruthy();
+  expect(screen.getByText('League penalty')).toBeTruthy();
+  expect(screen.getByText('#1 of 3')).toBeTruthy();
+  expect(screen.getByText('4 workouts')).toBeTruthy();
+  expect(screen.getByText('#3 of 3')).toBeTruthy();
+  expect(screen.getByText('1 workouts')).toBeTruthy();
+  expect(screen.getAllByText(/Formula: Workout count · Weekly/)).toHaveLength(2);
+  expect(screen.getByText('Your penalty')).toBeTruthy();
+  expect(screen.getAllByText('50 burpees')).toHaveLength(1);
+  expect(screen.getByText(/ · Iron Squad/)).toBeTruthy();
+});
+
+test('composing from a revealed league penalty preselects it with whole-league visibility and submits', async () => {
+  const summary = makeLeagueResult({
+    result_id: 41,
+    author_score: '1',
+    author_position: 3,
+    author_is_loser: true,
+    selected_penalty: '50 burpees',
+  });
+  jest.mocked(feedApi.leagueResultOptions).mockResolvedValue({
+    items: [summary],
+    selected: summary,
+    selected_already_shared: false,
+  });
+  const published = makePost({
+    id: 99,
+    caption: 'Challenge accepted',
+    description: '',
+    visibility: 'LEAGUE',
+    type: 'LEAGUE_PENALTY',
+    workout: null,
+    league_id: 9,
+    league_name: 'Iron Squad',
+    league_result: summary,
+    is_mine: true,
+  });
+  jest.mocked(feedApi.create).mockResolvedValue(published);
+  const onComposeClosed = jest.fn();
+  renderFeed({
+    composeLeagueResult: { leagueId: 9, resultId: 41, mode: 'penalty' },
+    onComposeClosed,
+  });
+
+  expect(await screen.findByTestId('league-result-card-41')).toBeTruthy();
+  expect(screen.getByText('50 burpees')).toBeTruthy();
+  expect(screen.getByText('All active members of Iron Squad can see this post.')).toBeTruthy();
+
+  fireEvent.changeText(screen.getByLabelText('Caption'), 'Challenge accepted');
+  fireEvent.press(screen.getByRole('button', { name: 'Share' }));
+
+  await waitFor(() =>
+    expect(feedApi.create).toHaveBeenCalledWith({
+      trainingSessionId: null,
+      leagueId: 9,
+      leagueResultId: 41,
+      postType: 'LEAGUE_PENALTY',
+      caption: 'Challenge accepted',
+      description: '',
+      visibility: 'LEAGUE',
+      photos: [],
+    }),
+  );
+  expect(onComposeClosed).toHaveBeenCalled();
+});
+
+test('composer audience picker allows switching to public or private for a league result', async () => {
+  const summary = makeLeagueResult();
+  jest.mocked(feedApi.leagueResultOptions).mockResolvedValue({
+    items: [summary],
+    selected: summary,
+    selected_already_shared: false,
+  });
+  jest.mocked(feedApi.create).mockResolvedValue(
+    makePost({
+      id: 100,
+      visibility: 'PUBLIC',
+      type: 'LEAGUE_RESULT',
+      workout: null,
+      league_id: 9,
+      league_name: 'Iron Squad',
+      league_result: summary,
+    }),
+  );
+  renderFeed({ composeLeagueResult: { leagueId: 9, resultId: 41, mode: 'result' } });
+  expect(await screen.findByTestId('league-result-card-41')).toBeTruthy();
+
+  fireEvent.press(screen.getByRole('button', { name: 'Audience: League · Iron Squad' }));
+  fireEvent.press(await screen.findByRole('button', { name: 'Public' }));
+  expect(screen.getByText('Everyone on Kinetix can see this post.')).toBeTruthy();
+
+  fireEvent.press(screen.getByRole('button', { name: 'Share' }));
+  await waitFor(() =>
+    expect(feedApi.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        leagueId: 9,
+        leagueResultId: 41,
+        postType: 'LEAGUE_RESULT',
+        visibility: 'PUBLIC',
+      }),
+    ),
+  );
+});
+
+test('switches between Friends and Public feed scopes', async () => {
+  const publicPost = makePost({
+    id: 44,
+    visibility: 'PUBLIC',
+    caption: 'Public announcement',
+    description: 'Visible to everyone',
+  });
+  jest.mocked(feedApi.posts).mockImplementation(async (_before, _signal, scope) => ({
+    items: scope === 'everyone' ? [publicPost] : [],
+    next_before_id: null,
+  }));
+  renderFeed();
+  expect(await screen.findByText('No posts yet')).toBeTruthy();
+  expect(feedApi.posts).toHaveBeenCalledWith(null, expect.anything(), 'friends');
+
+  fireEvent.press(screen.getByRole('tab', { name: 'Public' }));
+  expect(await screen.findByText('Public announcement')).toBeTruthy();
+  expect(feedApi.posts).toHaveBeenCalledWith(null, expect.anything(), 'everyone');
+});
+
+test('See more opens full post detail with header options, expandable 200+ char text, like, and hides bottom bar', async () => {
+  const fullText = `${'Long workout note '.repeat(16)}TAIL_END`;
+  const truncatedFeedPost = makePost({
+    id: 50,
+    is_mine: true,
+    caption: 'Long post',
+    description: fullText.slice(0, 150),
+    description_truncated: true,
+    like_count: 1,
+    liked_by_me: false,
+  });
+  const fullDetailPost = makePost({
+    id: 50,
+    is_mine: true,
+    caption: 'Long post',
+    description: fullText,
+    description_truncated: false,
+    like_count: 1,
+    liked_by_me: false,
+  });
+  jest
+    .mocked(feedApi.posts)
+    .mockResolvedValue({ items: [truncatedFeedPost], next_before_id: null });
+  jest.mocked(feedApi.post).mockResolvedValue(fullDetailPost);
+  jest.mocked(feedApi.like).mockResolvedValue({ liked: true, like_count: 2 });
+  const onComposerOpenChange = jest.fn();
+
+  renderFeed({ onComposerOpenChange });
+  expect(await screen.findByText('Long post')).toBeTruthy();
+  fireEvent.press(screen.getByRole('button', { name: 'See more' }));
+
+  expect(await screen.findByRole('header', { name: 'Post' })).toBeTruthy();
+  expect(onComposerOpenChange).toHaveBeenLastCalledWith(true);
+  expect(await screen.findByRole('button', { name: 'Post options' })).toBeTruthy();
+  expect(screen.queryByText(/TAIL_END/)).toBeNull();
+
+  // Expand preloaded full text past 200 characters without extra network calls
+  fireEvent.press(screen.getByRole('button', { name: 'See more' }));
+  expect(await screen.findByText(/TAIL_END/)).toBeTruthy();
+  expect(feedApi.post).toHaveBeenCalledTimes(1);
+
+  // Like directly from post detail
+  fireEvent.press(screen.getByRole('button', { name: 'Like post by Bob' }));
+  expect(await screen.findByText('2 likes')).toBeTruthy();
+  expect(feedApi.like).toHaveBeenCalledWith(50, true);
+});
+
+test('opening shared workout detail hides the bottom bar', async () => {
+  const workoutPost = makePost({
+    id: 60,
+    caption: 'Morning lift',
+    workout: {
+      session_id: 7,
+      title: 'Push day',
+      activity_type: 'gym',
+      started_at: '2026-10-12T10:00:00Z',
+      ended_at: '2026-10-12T10:45:00Z',
+      duration_seconds: 2700,
+      exercise_count: 1,
+      set_count: 1,
+      total_volume_kg: '800.00',
+      total_reps: 10,
+      exercises: ['Bench press'],
+    },
+  });
+  jest.mocked(feedApi.posts).mockResolvedValue({ items: [workoutPost], next_before_id: null });
+  jest.mocked(feedApi.workout).mockResolvedValue({
+    ...workoutPost.workout!,
+    detailed_exercises: [],
+  });
+  const onComposerOpenChange = jest.fn();
+
+  renderFeed({ onComposerOpenChange });
+  fireEvent.press(await screen.findByRole('button', { name: 'See Bob’s workout' }));
+
+  expect(await screen.findByRole('header', { name: 'Workout detail' })).toBeTruthy();
+  expect(onComposerOpenChange).toHaveBeenLastCalledWith(true);
+
+  fireEvent.press(screen.getByRole('button', { name: 'Back to feed' }));
+  expect(onComposerOpenChange).toHaveBeenLastCalledWith(false);
 });

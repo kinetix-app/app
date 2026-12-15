@@ -10,6 +10,7 @@ import { exampleExercise } from './fixtures';
 import { LanguageProvider } from '@/i18n/Language';
 
 jest.mock('@expo/vector-icons', () => ({ Feather: 'Icon' }));
+jest.mock('@expo/vector-icons/Ionicons', () => () => null);
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: jest.requireActual('react-native').View,
 }));

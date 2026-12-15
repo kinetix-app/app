@@ -1,8 +1,9 @@
 import { getTranslation } from '@/i18n/catalog';
 import { useLanguage } from '@/i18n/Language';
 import type { ImagePickerAsset } from 'expo-image-picker';
-import React, { useRef, useState } from 'react';
+import React from 'react';
 import { Text, View } from 'react-native';
+import { useSingleImagePicker } from '@/hooks/useSingleImagePicker';
 import { textStyles, usePalette } from '@/theme/tokens';
 import { LeagueAvatar } from './LeagueAvatar';
 import { LeagueIconButton, leagueStyles } from './LeagueUI';
@@ -28,65 +29,44 @@ export function LeaguePictureEditor({
   disabled?: boolean;
 }>) {
   const language = useLanguage();
-
+  const t = getTranslation(language);
   const p = usePalette();
-  const choosing = useRef(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
   const visiblePath = draft === null ? null : path;
   const hasPicture = Boolean(draft || visiblePath);
-  async function choose() {
-    if (choosing.current || disabled) return;
-    choosing.current = true;
-    setBusy(true);
-    onBusy(true);
-    setError('');
-    try {
-      const result = await pickLeaguePicture();
-      if (result && 'error' in result) {
-        const spanishErrors: Record<string, string> = {
-          'Allow photo access in Settings to choose a league picture.':
-            'Permite el acceso a fotos en Ajustes para elegir una imagen de liga.',
-          'Choose a picture smaller than 5 MB.': 'Elige una imagen de menos de 5 MB.',
-          'Choose a JPEG, PNG or WebP picture.': 'Elige una imagen JPEG, PNG o WebP.',
-          'Could not open your photos. Try again.':
-            'No se pudieron abrir tus fotos. Inténtalo de nuevo.',
-        };
-        setError(language === 'es' ? (spanishErrors[result.error] ?? result.error) : result.error);
-      } else if (result) onChange(result.asset);
-    } finally {
-      choosing.current = false;
-      setBusy(false);
-      onBusy(false);
-    }
-  }
+  const { pending, error, choose, clearError } = useSingleImagePicker({
+    disabled,
+    onBusy,
+    onSelect: onChange,
+    pick: () => pickLeaguePicture(language),
+    fallbackError: t('socialAdditional.couldNotOpenYourPhotosTry_1be001'),
+  });
   return (
     <View style={leagueStyles.section}>
       <View style={leagueStyles.row}>
         <LeagueAvatar
           accountId={accountId}
-          name={name || getTranslation(language)('socialAdditional.league_5e61e1')}
+          name={name || t('socialAdditional.league_5e61e1')}
           path={visiblePath}
           preview={draft?.uri}
           size={64}
         />
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={[textStyles.label, { color: p.ink }]}>
-            {getTranslation(language)('socialAdditional.leaguePicture_116b57')}
+            {t('socialAdditional.leaguePicture_116b57')}
           </Text>
-          <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
-            {busy
-              ? getTranslation(language)('socialAdditional.openingPhotos_6e286d')
-              : getTranslation(language)('accountsUi.jpeg_png_or_webp_up_to_5_mb')}
-          </Text>
+          {pending ? (
+            <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+              {t('socialAdditional.openingPhotos_6e286d')}
+            </Text>
+          ) : null}
         </View>
         {hasPicture ? (
           <LeagueIconButton
-            label={getTranslation(language)('socialAdditional.removeLeaguePicture_6ae4dc')}
+            label={t('socialAdditional.removeLeaguePicture_6ae4dc')}
             icon="trash-outline"
-            disabled={busy || disabled}
+            disabled={pending || disabled}
             onPress={() => {
-              setError('');
+              clearError();
               onChange(null);
             }}
           />
@@ -94,11 +74,11 @@ export function LeaguePictureEditor({
         <LeagueIconButton
           label={
             hasPicture
-              ? getTranslation(language)('socialAdditional.replaceLeaguePicture_c971dd')
-              : getTranslation(language)('socialAdditional.chooseLeaguePicture_387e38')
+              ? t('socialAdditional.replaceLeaguePicture_c971dd')
+              : t('socialAdditional.chooseLeaguePicture_387e38')
           }
           icon="image-outline"
-          disabled={busy || disabled}
+          disabled={pending || disabled}
           onPress={() => {
             void choose();
           }}

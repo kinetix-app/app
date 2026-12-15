@@ -1,8 +1,12 @@
 import {
+  DEFAULT_MAX_IMAGE_UPLOAD_MB,
+  getMaxImageUploadBytes,
+  getMaxImageUploadMb,
   resolveApiBaseUrl,
   resolveAuthMode,
   resolveClerkPublishableKey,
   resolveFormCheckAnalyzer,
+  resolveMaxImageUploadMb,
 } from './environment';
 
 describe('public API URL configuration', () => {
@@ -94,5 +98,46 @@ describe('form check analyzer configuration', () => {
 
   test('rejects anything else', () => {
     expect(() => resolveFormCheckAnalyzer('remote')).toThrow('engine or demo');
+  });
+});
+
+describe('max image upload size configuration', () => {
+  const originalMaxMb = process.env.EXPO_PUBLIC_MAX_IMAGE_UPLOAD_MB;
+
+  afterEach(() => {
+    if (originalMaxMb === undefined) delete process.env.EXPO_PUBLIC_MAX_IMAGE_UPLOAD_MB;
+    else process.env.EXPO_PUBLIC_MAX_IMAGE_UPLOAD_MB = originalMaxMb;
+  });
+
+  test.each([undefined, '', '   '])('defaults to 5 MiB when unset: %s', (value) => {
+    expect(resolveMaxImageUploadMb(value)).toBe(DEFAULT_MAX_IMAGE_UPLOAD_MB);
+  });
+
+  test.each([
+    ['1', 1],
+    [' 5 ', 5],
+    ['12', 12],
+    ['50', 50],
+  ])('accepts whole numbers from 1 to 50: %s', (value, expected) => {
+    expect(resolveMaxImageUploadMb(value)).toBe(expected);
+  });
+
+  test.each(['0', '-1', '51', '2.5', 'abc', 'NaN', 'Infinity', '+5'])(
+    'rejects invalid size values: %s',
+    (value) => {
+      expect(() => resolveMaxImageUploadMb(value)).toThrow(
+        'EXPO_PUBLIC_MAX_IMAGE_UPLOAD_MB must be a whole number from 1 to 50.',
+      );
+    },
+  );
+
+  test('reads the configured limit from the environment and converts to bytes', () => {
+    delete process.env.EXPO_PUBLIC_MAX_IMAGE_UPLOAD_MB;
+    expect(getMaxImageUploadMb()).toBe(5);
+    expect(getMaxImageUploadBytes()).toBe(5 * 1024 * 1024);
+
+    process.env.EXPO_PUBLIC_MAX_IMAGE_UPLOAD_MB = '8';
+    expect(getMaxImageUploadMb()).toBe(8);
+    expect(getMaxImageUploadBytes()).toBe(8 * 1024 * 1024);
   });
 });

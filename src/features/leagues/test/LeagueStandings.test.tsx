@@ -1,3 +1,4 @@
+import { legacyScoringRules } from '../schemas';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import { AccessibilityInfo, FlatList, View } from 'react-native';
@@ -16,11 +17,24 @@ jest.mock('../api', () => ({
     standingsPage: jest.fn(),
     contributions: jest.fn(),
     scoreHistory: jest.fn(),
+    savedResults: jest.fn(),
   },
 }));
 
-const currentRound = { id: 2, start_at: '2026-11-15T23:00:00Z', end_at: '2026-11-22T23:00:00Z' };
-const pastRound = { id: 1, start_at: '2026-11-08T23:00:00Z', end_at: '2026-11-15T23:00:00Z' };
+const currentRound = {
+  id: 2,
+  start_at: '2026-11-15T23:00:00Z',
+  end_at: '2026-11-29T23:00:00Z',
+  round_frequency: 'biweekly',
+  scoring_rules: legacyScoringRules,
+} as const;
+const pastRound = {
+  id: 1,
+  start_at: '2026-11-08T23:00:00Z',
+  end_at: '2026-11-15T23:00:00Z',
+  round_frequency: 'weekly',
+  scoring_rules: legacyScoringRules,
+} as const;
 const alice = {
   user_id: 1,
   display_name: 'Alice',
@@ -88,6 +102,7 @@ test('defaults to the current round, loads more rankings and switches period', a
     await screen.findByRole('button', { name: '#1 Alice: 9007199254740993 points, you' }),
   ).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Select round: Current round' })).toBeTruthy();
+  expect(screen.getByText('Every two weeks · Nov 16, 2026 – Nov 29, 2026')).toBeTruthy();
   act(() => view.UNSAFE_getByType(FlatList).props.onEndReached());
   expect(await screen.findByRole('button', { name: '#2 Bob: 0 points' })).toBeTruthy();
   expect(leaguesApi.standingsPage).toHaveBeenCalledWith(9, 2, 1, expect.anything());
@@ -104,6 +119,35 @@ test('defaults to the current round, loads more rankings and switches period', a
   expect(
     await screen.findByRole('button', { name: '#1 Alice: 9007199254740993 points, you' }),
   ).toBeTruthy();
+});
+
+test('switches cumulative rankings between the formulas saved on different rounds', async () => {
+  const updatedRules = { ...legacyScoringRules, formula: 'workout_count' } as const;
+  jest.mocked(leaguesApi.rounds).mockResolvedValue({
+    timezone: 'Europe/Madrid',
+    current_round_id: 2,
+    rounds: [{ ...currentRound, scoring_rules: updatedRules }, pastRound],
+  });
+  jest.mocked(leaguesApi.standingsPage).mockResolvedValue({ items: [alice], next_offset: null });
+  render(
+    <QueryClientProvider client={client}>
+      <LeagueStandings leagueId={9} accountId={1} />
+    </QueryClientProvider>,
+  );
+  fireEvent.press(
+    await screen.findByRole('button', { name: 'About scoring formula: Workout count' }),
+  );
+  expect(screen.getByText(/Earn one point per completed gym workout/)).toBeVisible();
+  fireEvent.press(screen.getByRole('button', { name: 'Close workout count' }));
+  selectRound('Current round', 'All rounds');
+  fireEvent.press(
+    screen.getByRole('button', { name: 'Cumulative scoring formula: Workout count' }),
+  );
+  fireEvent.press(screen.getByRole('button', { name: 'Gym volume' }));
+  expect(
+    await screen.findByRole('button', { name: 'About scoring formula: Gym volume' }),
+  ).toBeVisible();
+  expect(leaguesApi.standingsPage).toHaveBeenCalledWith(9, 'gym_volume', 0, expect.anything());
 });
 
 test('opens a member page, loads older credited workouts, hides peer calculations and keeps the period on back', async () => {
@@ -138,7 +182,12 @@ test('opens a member page, loads older credited workouts, hides peer calculation
   expect(trainingApi.session).not.toHaveBeenCalled();
   act(() => view.UNSAFE_getByType(FlatList).props.onEndReached());
   expect(await screen.findByText('Workout #11')).toBeTruthy();
-  expect(leaguesApi.scoreHistory).toHaveBeenCalledWith(9, 1, '2026-11-17', expect.anything());
+  expect(leaguesApi.scoreHistory).toHaveBeenCalledWith(
+    9,
+    1,
+    { localDay: '2026-11-17' },
+    expect.anything(),
+  );
   fireEvent.press(screen.getByRole('button', { name: 'Back to standings' }));
   expect(screen.getByRole('button', { name: 'Select round: All rounds' })).toBeTruthy();
 });
@@ -251,4 +300,99 @@ test('retries the standings page without refetching available rounds', async () 
   expect(await screen.findByRole('button', { name: /#1 Alice:/ })).toBeVisible();
   expect(leaguesApi.rounds).toHaveBeenCalledTimes(1);
   expect(leaguesApi.standingsPage).toHaveBeenCalledTimes(2);
+});
+
+test('shows temporary penalized badge for last round losers on the current round only', async () => {
+  jest.mocked(leaguesApi.rounds).mockResolvedValue({
+    timezone: 'Europe/Madrid',
+    current_round_id: currentRound.id,
+    rounds: [currentRound, pastRound],
+    last_round_loser_user_ids: [bob.user_id],
+  });
+  jest.mocked(leaguesApi.standingsPage).mockResolvedValue({
+    items: [alice, bob],
+    next_offset: null,
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <LeagueStandings leagueId={9} accountId={1} />
+    </QueryClientProvider>,
+  );
+  expect(
+    await screen.findByRole('button', { name: '#2 Bob: 0 points, penalized from last round' }),
+  ).toBeTruthy();
+  expect(screen.getByText('Penalized')).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: '#1 Alice: 9007199254740993 points, you' }),
+  ).toBeTruthy();
+
+  selectRound('Current round', 'All rounds');
+  expect(await screen.findByRole('button', { name: '#2 Bob: 0 points' })).toBeTruthy();
+  expect(screen.queryByText('Penalized')).toBeNull();
+});
+
+test('lets a member share a previously closed round result from standings or shows shared state', async () => {
+  jest.mocked(leaguesApi.rounds).mockResolvedValue({
+    timezone: 'Europe/Madrid',
+    current_round_id: currentRound.id,
+    rounds: [currentRound, pastRound],
+    last_round_loser_user_ids: [bob.user_id],
+  });
+  jest.mocked(leaguesApi.standingsPage).mockResolvedValue({
+    items: [alice, bob],
+    next_offset: null,
+  });
+  jest.mocked(leaguesApi.savedResults).mockResolvedValue([
+    {
+      result_id: 41,
+      round_id: pastRound.id,
+      start_at: pastRound.start_at,
+      end_at: pastRound.end_at,
+      author_score: '9007199254740993',
+      author_position: 1,
+      author_is_loser: false,
+      has_penalty: true,
+      selected_penalty: '50 burpees',
+      already_shared: false,
+    },
+  ]);
+  const onShareResult = jest.fn();
+  render(
+    <QueryClientProvider client={client}>
+      <LeagueStandings leagueId={9} accountId={1} onShareResult={onShareResult} />
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByRole('button', { name: /#1 Alice:/ })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Share result' })).toBeNull();
+
+  selectRound('Current round', 'Nov 9, 2026 – Nov 15, 2026');
+  expect(await screen.findByRole('button', { name: 'Share result' })).toBeTruthy();
+  expect(screen.queryByText('Assigned penalty: 50 burpees')).toBeNull();
+  fireEvent.press(screen.getByRole('button', { name: 'Share result' }));
+  expect(onShareResult).toHaveBeenCalledWith({ leagueId: 9, resultId: 41, mode: 'result' });
+});
+
+test('shows consecutive losing streak badge for the previous round loser on the current round', async () => {
+  jest.mocked(leaguesApi.rounds).mockResolvedValue({
+    timezone: 'Europe/Madrid',
+    current_round_id: currentRound.id,
+    rounds: [currentRound, pastRound],
+    last_round_loser_user_ids: [bob.user_id],
+    last_round_loser_streaks: { [String(bob.user_id)]: 3 },
+  });
+  jest.mocked(leaguesApi.standingsPage).mockResolvedValue({
+    items: [alice, bob],
+    next_offset: null,
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <LeagueStandings leagueId={9} accountId={1} />
+    </QueryClientProvider>,
+  );
+  expect(
+    await screen.findByRole('button', {
+      name: '#2 Bob: 0 points, penalized from last round, 3-round losing streak',
+    }),
+  ).toBeTruthy();
+  expect(screen.getByText('Penalized · 3x')).toBeTruthy();
 });

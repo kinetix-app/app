@@ -20,9 +20,9 @@ async function request(index: number, route: string, method = 'GET', body?: unkn
     method,
     headers: {
       Authorization: `Basic ${Buffer.from(`${emails[index]}:${passwords[index]}`).toString('base64')}`,
-      'Content-Type': 'application/json',
+      ...(body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
     },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined || body instanceof FormData ? body : JSON.stringify(body),
   });
 }
 async function signIn(page: Page, index: number, route = '/') {
@@ -34,7 +34,26 @@ async function signIn(page: Page, index: number, route = '/') {
     timeout: 30000,
   });
 }
-function prepare(lid?: number, history = false) {
+
+async function verifyLeaguePicturePreview(page: Page, name: string) {
+  const enlarge = page.getByRole('button', { name: `Enlarge ${name} league picture`, exact: true });
+  let thumbnailWidth = 0;
+  await expect
+    .poll(async () => {
+      thumbnailWidth = (await enlarge.boundingBox())?.width ?? 0;
+      return thumbnailWidth;
+    })
+    .toBeGreaterThan(0);
+  await enlarge.click();
+  const picture = page.getByRole('img', { name: `Enlarged ${name} league picture`, exact: true });
+  await expect(picture).toBeVisible();
+  expect((await picture.boundingBox())!.width).toBeGreaterThan(thumbnailWidth);
+  await page.getByRole('button', { name: 'Close league picture', exact: true }).click();
+  await expect(picture).toHaveCount(0);
+  await expect(enlarge).toBeVisible();
+}
+
+function prepare(lid?: number, mode?: 'history' | 'roulette') {
   if (!process.env.KINETIX_BACKEND_ROOT) throw new Error('Set KINETIX_BACKEND_ROOT');
   execFileSync(
     'uv',
@@ -44,7 +63,7 @@ function prepare(lid?: number, history = false) {
       '--no-build',
       'python',
       path.resolve('e2e/web/league_fixture.py'),
-      ...(lid ? [String(lid), ...(history ? ['history'] : [])] : []),
+      ...(lid ? [String(lid), ...(mode ? [mode] : [])] : []),
     ],
     {
       cwd: process.env.KINETIX_BACKEND_ROOT,
@@ -54,11 +73,7 @@ function prepare(lid?: number, history = false) {
   );
 }
 
-test('private league create/join, persisted scoring, isolation and independent saved-result acknowledgement', async ({
-  page,
-  browser,
-}) => {
-  test.setTimeout(180000);
+async function prepareAccounts() {
   if (
     process.env.APP_ENV !== 'test' ||
     !process.env.DATABASE_URL?.split('/').pop()?.startsWith('friends_league_') ||
@@ -67,15 +82,16 @@ test('private league create/join, persisted scoring, isolation and independent s
     passwords.some((value) => !value)
   )
     throw new Error('Three isolated identities and a run-owned _test database required');
-  await page.setViewportSize({ width: 390, height: 844 });
   prepare();
   for (let i = 0; i < 3; i++) {
-    expect((await request(i, '/auth/me')).status).toBe(200);
+    expect((await request(i, '/me')).status).toBe(200);
     expect(
       (
         await request(i, '/me/profile', 'PATCH', {
           display_name: ['League Alice', 'League Bob', 'League Outsider'][i],
           age: 30,
+          sex: 'female',
+          activity_level: 'moderate',
           height_cm: '170',
           weight_kg: '80',
           measurement_system: 'metric',
@@ -87,6 +103,263 @@ test('private league create/join, persisted scoring, isolation and independent s
       (await request(i, '/me/objective', 'PUT', { objective: 'maintain_weight' })).status,
     ).toBe(200);
   }
+}
+
+test('creator schedules a frequency change beyond the current league-local round', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(120000);
+  await prepareAccounts();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, 0);
+  const leagueTab = page.getByRole('tab', { name: 'League', exact: true });
+  const createLeague = page.getByRole('button', { name: 'Create league', exact: true });
+  const backToLeagues = page.getByRole('button', { name: 'Back to leagues', exact: true });
+  await leagueTab.click();
+  await createLeague.click();
+  await expect(page.getByRole('heading', { name: 'Create league', exact: true })).toBeVisible();
+  await expect(backToLeagues).toContainText('Leagues');
+  await expect(leagueTab).toHaveCount(0);
+  await backToLeagues.click();
+  await expect(leagueTab).toBeVisible();
+  await createLeague.click();
+  const name = `Acceptance league schedule ${randomUUID().slice(0, 8)}`;
+  await page.getByLabel('League name', { exact: true }).fill(name);
+  await page.getByRole('button', { name: /^Timezone:/ }).click();
+  await page.getByLabel('Search timezones').fill('Madrid');
+  await page.getByRole('button', { name: 'Europe/Madrid', exact: true }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(leagueTab).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Previous step', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Round frequency: Weekly', exact: true }).click();
+  await page.getByRole('button', { name: 'Monthly', exact: true }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(leagueTab).toHaveCount(0);
+  await page.getByRole('button', { name: 'Create league', exact: true }).click();
+  const information = page.getByRole('button', { name: `View league information for ${name}` });
+  await expect(information).toBeVisible();
+  const { id } = (await (await request(0, '/leagues')).json()).find(
+    (item: { name: string }) => item.name === name,
+  );
+  const league = `/leagues/${id}`;
+  async function currentRound(index: number) {
+    const catalog = await (await request(index, `${league}/standings/rounds`)).json();
+    return catalog.rounds.find((round: { id: number }) => round.id === catalog.current_round_id);
+  }
+  const before = await currentRound(0);
+  expect(before.round_frequency).toBe('monthly');
+  const calendar = new Intl.DateTimeFormat('en', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'Europe/Madrid',
+  });
+  const firstDay = calendar.format(new Date(before.start_at));
+  const lastDay = calendar.format(new Date(Date.parse(before.end_at) - 1));
+  const schedule = `Monthly · ${firstDay} – ${lastDay}`;
+
+  await information.click();
+  await page.getByRole('button', { name: 'Edit league', exact: true }).click();
+  await page.getByRole('button', { name: 'Round frequency: Monthly', exact: true }).click();
+  await page.getByRole('button', { name: 'Every two weeks', exact: true }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('tab', { name: 'League rules', exact: true }).click();
+  await expect(page.getByText(schedule, { exact: true })).toBeVisible();
+  await expect(page.getByText('Next round: Every two weeks', { exact: true })).toBeVisible();
+  expect(await currentRound(0)).toEqual(before);
+
+  const invite = await (await request(0, `${league}/invitations`, 'POST')).json();
+  const otherTimezone = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    timezoneId: 'America/Los_Angeles',
+    locale: 'en',
+  });
+  try {
+    const member = await otherTimezone.newPage();
+    await signIn(member, 1, `/league-invitation/${invite.token}`);
+    await member.getByRole('button', { name: 'Join league', exact: true }).click();
+    await expect(member.getByText(schedule, { exact: true })).toBeVisible();
+    expect(await currentRound(1)).toEqual(before);
+    const unauthorized = new FormData();
+    unauthorized.set(
+      'data',
+      JSON.stringify({ name, description: null, round_frequency: 'weekly' }),
+    );
+    expect((await request(1, `${league}/configuration`, 'POST', unauthorized)).status).toBe(403);
+  } finally {
+    await otherTimezone.close();
+  }
+  await page.reload();
+  await signIn(page, 0);
+  await page.getByRole('tab', { name: 'League', exact: true }).click();
+  await page.getByRole('button', { name, exact: true }).click();
+  await information.click();
+  await page.getByRole('tab', { name: 'League rules', exact: true }).click();
+  await expect(page.getByText('Next round: Every two weeks', { exact: true })).toBeVisible();
+});
+
+test('named scoring rules score eligible workouts and defer changes to the next round', async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  await prepareAccounts();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, 0);
+  await page.getByRole('tab', { name: 'League', exact: true }).click();
+  await page.getByRole('button', { name: 'Create league', exact: true }).click();
+  const name = `Acceptance league scoring ${randomUUID().slice(0, 8)}`;
+  await page.getByLabel('League name', { exact: true }).fill(name);
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await page.getByRole('button', { name: 'Scoring formula: Gym volume', exact: true }).click();
+  await page.getByRole('button', { name: 'Workout count', exact: true }).click();
+  await page.getByRole('button', { name: 'Minimum workout duration: None', exact: true }).click();
+  await page.getByRole('button', { name: '10 minutes', exact: true }).click();
+  await page.getByRole('button', { name: 'Daily workout limit: 1 workout', exact: true }).click();
+  await page.getByRole('button', { name: '2 workouts', exact: true }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await page.getByRole('button', { name: 'Create league', exact: true }).click();
+  const information = page.getByRole('button', { name: `View league information for ${name}` });
+  await expect(information).toBeVisible();
+  const { id } = (await (await request(0, '/leagues')).json()).find(
+    (item: { name: string }) => item.name === name,
+  );
+  const league = `/leagues/${id}`;
+  const rules = { formula: 'workout_count', minimum_workout_minutes: 10, daily_workout_limit: 2 };
+  expect((await (await request(0, league)).json()).scoring_rules).toEqual(rules);
+  await expect(
+    page.getByRole('button', { name: 'About scoring formula: Workout count', exact: true }),
+  ).toBeVisible();
+
+  prepare(id);
+  const catalogue = await (await request(0, '/exercises?name=League%20acceptance%20press')).json();
+  const end = Date.now();
+  const workouts = [20, 15, 11, 5].map((minutes) => ({
+    client_session_id: randomUUID(),
+    started_at: new Date(end - minutes * 60_000).toISOString(),
+    ended_at: new Date(end).toISOString(),
+    exercises: [{ exercise_id: catalogue.items[0].id, sets: [{ reps: 10, weight_kg: '40' }] }],
+  }));
+  for (const payload of [...workouts, workouts[0]])
+    expect([200, 201]).toContain((await request(0, '/sessions', 'POST', payload)).status);
+  const count = await (
+    await request(0, `${league}/standings/page?scoring_formula=workout_count`)
+  ).json();
+  expect(count.items[0].score).toBe('2');
+  const contributions = await (await request(0, `${league}/standings/contributions`)).json();
+  expect(contributions.items).toHaveLength(2);
+  expect(
+    new Set(contributions.items.map((row: { session_id: number }) => row.session_id)).size,
+  ).toBe(2);
+
+  await information.click();
+  await page.getByRole('button', { name: 'Edit league', exact: true }).click();
+  await page.getByRole('button', { name: 'Scoring formula: Workout count', exact: true }).click();
+  await page.getByRole('button', { name: 'Training minutes', exact: true }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Edit league', exact: true })).toBeVisible();
+  expect((await (await request(0, league)).json()).scoring_rules.formula).toBe('training_minutes');
+  const catalog = await (await request(0, `${league}/standings/rounds`)).json();
+  expect(
+    catalog.rounds.find((round: { id: number }) => round.id === catalog.current_round_id)
+      .scoring_rules,
+  ).toEqual(rules);
+
+  await page.reload();
+  await signIn(page, 0);
+  await page.getByRole('tab', { name: 'League', exact: true }).click();
+  await page.getByRole('button', { name, exact: true }).click();
+  await expect(
+    page.getByRole('button', { name: 'About scoring formula: Workout count', exact: true }),
+  ).toBeVisible();
+  await page.getByRole('tab', { name: 'Points breakdown', exact: true }).click();
+  await expect(page.getByText(/^Workout #/)).toHaveCount(2);
+});
+
+test('a delegated admin schedules a penalty pool and Spin reveals the saved draw', async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  await prepareAccounts();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const name = `Acceptance league roulette ${randomUUID().slice(0, 8)}`;
+  const created = await request(0, '/leagues', 'POST', { name, timezone: 'UTC' });
+  expect(created.status).toBe(201);
+  const { id } = await created.json();
+  const league = `/leagues/${id}`;
+  const { token } = await (await request(0, `${league}/invitations`, 'POST')).json();
+  expect((await request(1, `/league-invitations/${token}/accept`, 'POST')).status).toBe(200);
+  const bob = await (await request(1, '/me')).json();
+  const pool = `${league}/penalty-pool`;
+  const options = ['Choose the next playlist', 'Pick the next warm-up'];
+  expect((await request(1, pool, 'PUT', { penalties: options })).status).toBe(403);
+  expect((await request(2, pool)).status).toBe(404);
+  expect(
+    (await request(0, `${league}/members/${bob.id}/role`, 'PATCH', { role: 'admin' })).status,
+  ).toBe(200);
+
+  async function openLeague() {
+    await signIn(page, 1);
+    await page.getByRole('tab', { name: 'League', exact: true }).click();
+    await page.getByRole('button', { name, exact: true }).click();
+  }
+  async function openPenalties() {
+    await page.getByRole('button', { name: `View league information for ${name}` }).click();
+    await page.getByRole('tab', { name: 'Penalties', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Penalty pool', exact: true })).toBeVisible();
+  }
+
+  await openLeague();
+  await openPenalties();
+  await page.getByRole('button', { name: 'Edit penalty pool', exact: true }).click();
+  for (const option of options) {
+    await page.getByRole('textbox', { name: 'New penalty', exact: true }).fill(option);
+    await page.getByRole('button', { name: 'Add penalty', exact: true }).click();
+  }
+  await page.getByRole('button', { name: 'Save penalty pool', exact: true }).click();
+  await expect(page.getByRole('heading', { name: /^Next round / })).toBeVisible();
+  const saved = await (await request(0, pool)).json();
+  expect(saved.active_penalties).toEqual([]);
+  expect(saved.configured_penalties).toEqual(options);
+  expect(saved.takes_effect_at).toBeTruthy();
+  await page.reload();
+  await openLeague();
+  await openPenalties();
+  for (const option of options) await expect(page.getByText(option, { exact: true })).toBeVisible();
+
+  // Age the run-owned league and its scheduled pool. The real API closes and draws the result.
+  prepare(id, 'roulette');
+  await page.reload();
+  await openLeague();
+  await expect(page.getByRole('heading', { name: 'Round result', exact: true })).toBeVisible();
+  const [result] = await (await request(1, `${league}/results/pending`)).json();
+  expect(result.loser_user_ids).toHaveLength(2);
+  expect(result.penalty_options).toEqual(options);
+  expect(result).not.toHaveProperty('selected_penalty_index');
+  const spin = `${league}/results/${result.id}/spin`;
+  await page.route(`**${spin}`, (route) => route.abort('failed'), { times: 1 });
+  const button = page.getByRole('button', { name: 'Spin', exact: true });
+  await button.click();
+  await expect(page.getByRole('alert')).toContainText('Could not reveal the penalty');
+  await button.click();
+  await expect(page.getByText('Selected penalty', { exact: true })).toBeVisible();
+  const choice = await (await request(0, spin, 'POST')).json();
+  expect(choice.penalty).toBe(options[choice.selected_index]);
+  await expect(page.getByText(choice.penalty, { exact: true })).toBeVisible();
+  await expect(button).toHaveCount(0);
+  expect((await request(2, spin, 'POST')).status).toBe(404);
+  await page.getByRole('button', { name: 'Got it', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Round result', exact: true })).toHaveCount(0);
+  expect(await (await request(1, spin, 'POST')).json()).toEqual(choice);
+});
+
+test('private league create/join, persisted scoring, isolation and independent saved-result acknowledgement', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(180000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await prepareAccounts();
   const name = `Acceptance league ${randomUUID().slice(0, 8)}`;
   await signIn(page, 0);
   await page.getByRole('tab', { name: 'League', exact: true }).click();
@@ -121,18 +394,56 @@ test('private league create/join, persisted scoring, isolation and independent s
     path: '.codex/artifacts/previews/league-create.png',
     animations: 'disabled',
   });
-  await page.getByRole('button', { name: 'Create league', exact: true }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  const initialPenalty = 'Choose the next warm-up';
+  await page.getByRole('textbox', { name: 'New penalty', exact: true }).fill(initialPenalty);
+  await expect(page.getByRole('button', { name: 'Create league', exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: 'Add penalty', exact: true }).click();
+  await page.route('**/api/v1/leagues/configuration', (route) => route.abort('failed'), {
+    times: 1,
+  });
+  const create = page.getByRole('button', { name: 'Create league', exact: true });
+  await create.click();
+  await expect(page.getByRole('alert')).toContainText('Something went wrong');
+  await expect(page.getByText(initialPenalty, { exact: true })).toBeVisible();
+  await create.click();
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
-  const lid = (await (await request(0, '/leagues')).json()).find(
+  const createdLeagues = (await (await request(0, '/leagues')).json()).filter(
     (item: { name: string }) => item.name === name,
-  ).id;
+  );
+  expect(createdLeagues).toHaveLength(1);
+  const lid = createdLeagues[0].id;
   expect((await request(2, `/leagues/${lid}`)).status).toBe(404);
+  await verifyLeaguePicturePreview(page, name);
+  await page.getByRole('button', { name: 'Back to leagues', exact: true }).click();
+  await verifyLeaguePicturePreview(page, name);
+  await page.getByRole('button', { name, exact: true }).click();
   await page.getByRole('button', { name: `View league information for ${name}` }).click();
   const imagePath = `/api/v1/leagues/${lid}/picture`;
   const configPath = `/api/v1/leagues/${lid}/configuration`;
   expect((await (await request(0, `/leagues/${lid}`)).json()).timezone).toBe(timezone);
   await expect(page.getByRole('tab', { name: 'League', exact: true })).toHaveCount(0);
   await expect(page.getByRole('img', { name: `${name} league picture` })).toBeVisible();
+  await verifyLeaguePicturePreview(page, name);
+  await expect(page.getByRole('tab', { name: 'About', exact: true })).toBeVisible();
+  expect(await (await request(0, `/leagues/${lid}/penalty-pool`)).json()).toEqual({
+    active_penalties: [initialPenalty],
+    configured_penalties: [initialPenalty],
+    takes_effect_at: null,
+  });
+  await page.getByRole('tab', { name: 'Penalties', exact: true }).click();
+  await expect(page.getByText(initialPenalty, { exact: true })).toBeVisible();
+  await page.getByRole('tab', { name: 'About', exact: true }).click();
+
+  await page.reload();
+  await signIn(page, 0);
+  await page.getByRole('tab', { name: 'League', exact: true }).click();
+  await page.getByRole('button', { name, exact: true }).click();
+  await page.getByRole('button', { name: `View league information for ${name}` }).click();
+  await page.getByRole('tab', { name: 'Penalties', exact: true }).click();
+  await expect(page.getByText(initialPenalty, { exact: true })).toBeVisible();
+  await page.getByRole('tab', { name: 'About', exact: true }).click();
 
   await page.getByRole('button', { name: 'Generate invitation' }).click();
   await expect(page.getByRole('heading', { name: 'Invitation link', exact: true })).toBeVisible();
@@ -180,6 +491,8 @@ test('private league create/join, persisted scoring, isolation and independent s
   }).format(new Date(preview.created_at));
   await expect(bob.getByText(created, { exact: true })).toBeVisible();
   await expect(bob.getByRole('img', { name: `${name} league picture`, exact: true })).toBeVisible();
+  await verifyLeaguePicturePreview(bob, name);
+  await expect(bob.getByRole('button', { name: 'Join league', exact: true })).toBeVisible();
   await bob.screenshot({ path: '.codex/artifacts/previews/league-invitation.png' });
   expect(
     (await (await request(1, '/leagues')).json()).some((item: { id: number }) => item.id === lid),
@@ -344,15 +657,15 @@ test('private league create/join, persisted scoring, isolation and independent s
       .every((entry: { calculation?: unknown }) => !entry.calculation),
   ).toBe(true);
   // Reopen, display persisted closed all-zero round, and acknowledge as A only.
-  prepare(lid, true);
+  prepare(lid, 'history');
   await page.getByRole('button', { name: 'Back to league', exact: true }).click();
   await page.getByRole('button', { name: 'Back to leagues' }).click();
   await expect(page.getByRole('tab', { name: 'League', exact: true })).toBeVisible();
   const aliceCard = page.getByRole('button', { name: `${name} renamed`, exact: true });
-  await expect(aliceCard.getByText('#1 this week', { exact: true })).toBeVisible();
+  await expect(aliceCard.getByText('#1 this round', { exact: true })).toBeVisible();
   await expect(aliceCard.getByText('2 members', { exact: true })).toBeVisible();
   await expect(
-    aliceCard.getByRole('img', { name: `${name} renamed league picture`, exact: true }),
+    page.getByRole('button', { name: `Enlarge ${name} renamed league picture`, exact: true }),
   ).toBeVisible();
   await page.screenshot({ path: '.codex/artifacts/previews/league-list.png' });
   await aliceCard.click();
@@ -420,7 +733,7 @@ test('private league create/join, persisted scoring, isolation and independent s
   await signIn(page, 0);
   await page.getByRole('tab', { name: 'League', exact: true }).click();
   const reloadedCard = page.getByRole('button', { name: `${name} renamed`, exact: true });
-  await expect(reloadedCard.getByText('#1 this week', { exact: true })).toBeVisible();
+  await expect(reloadedCard.getByText('#1 this round', { exact: true })).toBeVisible();
   await expect(reloadedCard.getByText('2 members', { exact: true })).toBeVisible();
   await reloadedCard.click();
   await expect(page.getByRole('heading', { name: 'Standings', exact: true })).toBeVisible();
@@ -507,11 +820,12 @@ test('private league create/join, persisted scoring, isolation and independent s
   await expect(page.getByRole('button', { name: 'Edit league', exact: true })).toBeVisible();
   expect((await request(0, `/leagues/${lid}/picture`)).status).toBe(404);
   expect((await (await request(0, `/leagues/${lid}`)).json()).picture_url).toBeNull();
+  await expect(page.getByRole('button', { name: /^Enlarge .* league picture$/ })).toHaveCount(0);
   await bob.reload();
   await signIn(bob, 1);
   await bob.getByRole('tab', { name: 'League', exact: true }).click();
   const bobCard = bob.getByRole('button', { name: `${name} renamed`, exact: true });
-  await expect(bobCard.getByText('#2 this week', { exact: true })).toBeVisible();
+  await expect(bobCard.getByText('#2 this round', { exact: true })).toBeVisible();
   await expect(bobCard.getByText('2 members', { exact: true })).toBeVisible();
   await bobCard.click();
   await expect(bob.getByRole('heading', { name: 'Round result', exact: true })).toBeVisible();
@@ -527,4 +841,72 @@ test('private league create/join, persisted scoring, isolation and independent s
     animations: 'disabled',
   });
   await context.close();
+});
+
+test('members can leave and admins can permanently delete a league', async ({ page, browser }) => {
+  test.setTimeout(120000);
+  page.setDefaultTimeout(15000);
+  page.setDefaultNavigationTimeout(45000);
+  await prepareAccounts();
+  const name = `Acceptance league lifecycle ${randomUUID().slice(0, 8)}`;
+  const created = await request(0, '/leagues', 'POST', { name, timezone: 'UTC' });
+  expect(created.status).toBe(201);
+  const { id } = await created.json();
+  const league = `/leagues/${id}`;
+  const invitation = await request(0, `${league}/invitations`, 'POST');
+  const { token } = await invitation.json();
+  expect((await request(1, `/league-invitations/${token}/accept`, 'POST')).status).toBe(200);
+
+  async function openAbout(view: Page, index: number) {
+    await signIn(view, index);
+    await view.getByRole('tab', { name: 'League', exact: true }).click();
+    await view.getByRole('button', { name, exact: true }).click();
+    await view.getByRole('button', { name: `View league information for ${name}` }).click();
+  }
+
+  const memberContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  try {
+    const member = await memberContext.newPage();
+    member.setDefaultTimeout(15000);
+    member.setDefaultNavigationTimeout(45000);
+    await openAbout(member, 1);
+    await expect(member.getByRole('button', { name: 'Delete league', exact: true })).toHaveCount(0);
+    expect((await request(1, league, 'DELETE')).status).toBe(403);
+    await member.getByRole('button', { name: 'Leave league', exact: true }).click();
+    await expect(member.getByText(/existing round scores will stay/)).toBeVisible();
+    await member.getByRole('button', { name: 'Cancel', exact: true }).click();
+    expect((await request(1, league)).status).toBe(200);
+    await member.getByRole('button', { name: 'Leave league', exact: true }).click();
+    await member.getByRole('button', { name: 'Confirm leaving', exact: true }).click();
+    await expect(member.getByRole('heading', { name: 'Your leagues', exact: true })).toBeVisible();
+    await expect(member.getByRole('button', { name, exact: true })).toHaveCount(0);
+    expect((await request(1, league)).status).toBe(404);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openAbout(page, 0);
+    await page.getByRole('button', { name: 'Leave league', exact: true }).click();
+    await page.getByRole('button', { name: 'Confirm leaving', exact: true }).click();
+    await expect(page.getByRole('alert')).toHaveText(
+      'Appoint another league admin before leaving.',
+    );
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await page.getByRole('button', { name: 'Delete league', exact: true }).click();
+    await expect(page.getByText(/This action cannot be undone/)).toBeVisible();
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    expect((await request(0, league)).status).toBe(200);
+
+    await page.getByRole('button', { name: 'Delete league', exact: true }).click();
+    await page.getByRole('button', { name: 'Confirm deletion', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Your leagues', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
+    await page.reload();
+    await signIn(page, 0);
+    await page.getByRole('tab', { name: 'League', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Your leagues', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
+    expect((await request(0, league)).status).toBe(404);
+    expect((await request(1, `/league-invitations/${token}`)).status).toBe(404);
+  } finally {
+    await memberContext.close();
+  }
 });

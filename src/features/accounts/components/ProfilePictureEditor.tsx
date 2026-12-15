@@ -1,9 +1,12 @@
 import { getTranslation } from '@/i18n/catalog';
-import React, { useRef, useState } from 'react';
+import React from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import * as ImagePicker from 'expo-image-picker';
+import type * as ImagePicker from 'expo-image-picker';
+import { getMaxImageUploadMb } from '@/config/environment';
+import { useSingleImagePicker } from '@/hooks/useSingleImagePicker';
 import { useLanguage, type Language } from '@/i18n/Language';
+import { mapSingleImageResult, pickSingleImage } from '@/services/imagePicker';
 import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
 import type { Account } from '../schemas';
 import { ProfileAvatar } from './ProfileAvatar';
@@ -51,62 +54,38 @@ export function ProfilePictureEditor({
 }: ProfilePictureEditorProps) {
   const p = usePalette();
   const language = useLanguage();
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState('');
-  const busy = useRef(false);
+  const t = getTranslation(language);
   const selection = draft.kind === 'select' ? draft.asset : undefined;
   const visibleAccount =
     draft.kind === 'remove'
       ? { ...account, profile: { ...account.profile, picture_url: null } }
       : account;
   const hasPicture = selection || visibleAccount.profile.picture_url;
+  const { pending, error, choose, clearError } = useSingleImagePicker({
+    disabled,
+    onBusy,
+    onSelect: (asset) => onDraftChange({ kind: 'select', asset }),
+    fallbackError: t('accountsUi.could_not_open_your_photos_try_again'),
+    pick: async () =>
+      mapSingleImageResult(
+        await pickSingleImage({
+          allowsEditing: Platform.OS !== 'web',
+          aspect: [1, 1],
+          quality: 0.9,
+        }),
+        {
+          permission_denied: t(
+            'accountsUi.photo_access_is_needed_to_choose_a_picture_allow_access_in_s',
+          ),
+          too_large: t('accountsUi.choose_a_picture_smaller_than_limit', {
+            maxMb: getMaxImageUploadMb(),
+          }),
+          unsupported_type: t('accountsUi.choose_a_supported_image'),
+          picker_failed: t('accountsUi.could_not_open_your_photos_try_again'),
+        },
+      ),
+  });
   const locked = pending || disabled;
-  function setBusy(value: boolean) {
-    busy.current = value;
-    setPending(value);
-    onBusy(value);
-  }
-  async function choose() {
-    if (busy.current || disabled) return;
-    setBusy(true);
-    setError('');
-    try {
-      if (Platform.OS !== 'web') {
-        const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-        if (!permission.granted) {
-          setError(
-            getTranslation(language)(
-              'accountsUi.photo_access_is_needed_to_choose_a_picture_allow_access_in_s',
-            ),
-          );
-          return;
-        }
-      }
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
-        allowsMultipleSelection: false,
-        allowsEditing: Platform.OS !== 'web',
-        aspect: [1, 1],
-        quality: 0.9,
-      });
-      if (result.canceled) return;
-      const asset = result.assets[0];
-      if ((asset.fileSize ?? asset.file?.size ?? 0) > 5 * 1024 * 1024) {
-        setError(getTranslation(language)('accountsUi.choose_a_picture_smaller_than_5_mb'));
-        return;
-      }
-      const type = asset.mimeType ?? asset.file?.type;
-      if (type && !['image/jpeg', 'image/png', 'image/webp'].includes(type)) {
-        setError(getTranslation(language)('accountsUi.choose_a_jpeg_png_or_webp_picture'));
-        return;
-      }
-      onDraftChange({ kind: 'select', asset });
-    } catch {
-      setError(getTranslation(language)('accountsUi.could_not_open_your_photos_try_again'));
-    } finally {
-      setBusy(false);
-    }
-  }
   return (
     <View style={{ gap: spacing['space-3'], alignItems: 'center' }}>
       <View
@@ -157,7 +136,7 @@ export function ProfilePictureEditor({
             disabled={locked}
             onPress={() => {
               onDraftChange({ kind: 'remove' });
-              setError('');
+              clearError();
             }}
             style={[
               styles.icon,
@@ -183,11 +162,6 @@ export function ProfilePictureEditor({
           {getPictureStatus(draft, account, compact, language)}
         </Text>
       )}
-      {!compact ? (
-        <Text style={[textStyles['body-sm'], { color: p['ink-muted'], textAlign: 'center' }]}>
-          {getTranslation(language)('accountsUi.jpeg_png_or_webp_up_to_5_mb')}
-        </Text>
-      ) : null}
       {error ? (
         <Text accessibilityRole="alert" style={{ color: p.danger }}>
           {error}
