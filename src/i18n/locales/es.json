@@ -478,7 +478,9 @@
     "collaboratorPage": "{{value1}} de {{value2}}: entrenamiento de {{name}}",
     "previousCollaborator": "Entrenamiento de la persona anterior",
     "nextCollaborator": "Entrenamiento de la persona siguiente",
-    "swipeToSeeEachWorkout": "Desliza para ver el entrenamiento de cada persona"
+    "swipeToSeeEachWorkout": "Desliza para ver el entrenamiento de cada persona",
+    "previousPhoto": "Foto anterior",
+    "nextPhoto": "Foto siguiente"
   },
   "friends": {
     "addFriend": "Añadir amigo",

@@ -464,6 +464,14 @@ function MediaCarousel({
   if (!total) return null;
   // Full card width in a 4:5 portrait frame, as on Instagram, so photos are barely cropped.
   const height = Math.min(Math.round(width * PHOTO_ASPECT), MAX_PHOTO_HEIGHT);
+  const gallery = post.media.map((item, position) => ({
+    path: item.url,
+    label: getTranslation(language)('socialAdditional.photoOfBy_370346', {
+      value1: position + 1,
+      value2: total,
+      value3: name,
+    }),
+  }));
   return (
     <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)} style={styles.media}>
       {width ? (
@@ -476,16 +484,14 @@ function MediaCarousel({
             setIndex(Math.round(event.nativeEvent.contentOffset.x / Math.max(width, 1)))
           }
         >
-          {post.media.map((item, position) => (
+          {gallery.map((item, position) => (
             <PostImage
-              key={item.id}
+              key={item.path}
               accountId={accountId}
-              path={item.url}
-              label={getTranslation(language)('socialAdditional.photoOfBy_370346', {
-                value1: position + 1,
-                value2: total,
-                value3: name,
-              })}
+              path={item.path}
+              label={item.label}
+              gallery={gallery}
+              index={position}
               style={{ width, height, borderRadius: radii['radius-md'] }}
             />
           ))}
