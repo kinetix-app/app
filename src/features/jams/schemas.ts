@@ -14,6 +14,11 @@ export const jamSummarySchema = z.object({
   ended_at: instant.nullable(),
   // Who ended the Jam for everyone (Kinetix-043); null while open or if it expired.
   ended_by: personSchema.nullable().optional(),
+  // Why it is closed: someone ended it, everyone finished training, or it ran out of time.
+  end_reason: z
+    .enum(['ended_by_participant', 'everyone_finished', 'expired'])
+    .nullable()
+    .optional(),
   is_open: z.boolean(),
   is_creator: z.boolean(),
   participant_count: z.number().int().nonnegative(),

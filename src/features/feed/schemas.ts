@@ -71,6 +71,17 @@ export const workoutDetailSchema = workoutSummarySchema.extend({
   ),
 });
 
+/** Each participant's own finished workout in a collaborative Jam post, author first. */
+export const collaboratorWorkoutsSchema = z.object({
+  items: z.array(
+    z.object({
+      person: postAuthorSchema,
+      is_author: z.boolean(),
+      workout: workoutDetailSchema,
+    }),
+  ),
+});
+
 export const workoutTemplateSchema = z.object({
   title: workoutTitleSchema,
   exercises: z.array(
@@ -178,6 +189,7 @@ export type Post = z.infer<typeof postSchema>;
 export type PostPage = z.infer<typeof postPageSchema>;
 export type WorkoutSummary = z.infer<typeof workoutSummarySchema>;
 export type WorkoutDetail = z.infer<typeof workoutDetailSchema>;
+export type CollaboratorWorkout = z.infer<typeof collaboratorWorkoutsSchema>['items'][number];
 export type WorkoutSet = WorkoutDetail['detailed_exercises'][number]['sets'][number];
 export type LeagueResultSummary = z.infer<typeof leagueResultSummarySchema>;
 export type LeagueResultOptions = z.infer<typeof leagueResultOptionsSchema>;

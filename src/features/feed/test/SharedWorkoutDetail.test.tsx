@@ -18,6 +18,7 @@ jest.mock('react-native-safe-area-context', () => ({
 jest.mock('../api', () => ({
   feedApi: {
     workout: jest.fn(),
+    collaboratorWorkouts: jest.fn(),
   },
 }));
 jest.mock('@/features/training/api', () => ({
@@ -90,6 +91,65 @@ afterEach(() => {
   cleanup();
   activeClient?.clear();
   activeClient = null;
+});
+
+test('a collaborative Jam post pages through each participant’s own workout', async () => {
+  const base = makePost().workout!;
+  const post = makePost({
+    is_mine: true,
+    author: { id: 1, display_name: 'Alice', has_picture: false },
+    workout: {
+      ...base,
+      jam: { id: 5, title: 'Legs', partners: [{ id: 2, display_name: 'Bob', has_picture: false }] },
+    },
+  });
+  const done = (name: string, reps: number, kg: string) => ({
+    ...base,
+    total_volume_kg: kg,
+    detailed_exercises: [
+      {
+        exercise_id: 1,
+        name,
+        image_url: null,
+        sets: [
+          { set_number: 1, reps, weight_kg: '40.00', duration_seconds: null, distance_km: null },
+        ],
+      },
+    ],
+  });
+  jest.mocked(feedApi.collaboratorWorkouts).mockResolvedValue({
+    items: [
+      { person: post.author, is_author: true, workout: done('Squat', 10, '400.00') },
+      {
+        person: { id: 2, display_name: 'Bob', has_picture: false },
+        is_author: false,
+        workout: done('Lunge', 12, '480.00'),
+      },
+    ],
+  });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  activeClient = client;
+  render(
+    <QueryClientProvider client={client}>
+      <SharedWorkoutDetail accountId={1} post={post} onBack={jest.fn()} />
+    </QueryClientProvider>,
+  );
+
+  expect(await screen.findByText('1. Squat')).toBeTruthy();
+  expect(feedApi.workout).not.toHaveBeenCalled();
+  expect(screen.getByLabelText("1 of 2: Alice's workout")).toBeTruthy();
+  // The author can edit their own workout from their post.
+  expect(screen.getByRole('button', { name: 'Edit workout' })).toBeTruthy();
+
+  fireEvent.press(screen.getByRole('button', { name: "Next person's workout" }));
+  expect(await screen.findByText('1. Lunge')).toBeTruthy();
+  expect(screen.getByLabelText("2 of 2: Bob's workout")).toBeTruthy();
+  expect(screen.queryByText('1. Squat')).toBeNull();
+  // But never someone else's.
+  expect(screen.queryByRole('button', { name: 'Edit workout' })).toBeNull();
+
+  fireEvent.press(screen.getByRole('button', { name: "Previous person's workout" }));
+  expect(await screen.findByText('1. Squat')).toBeTruthy();
 });
 
 test('does not offer editing on another user’s shared workout post', async () => {
