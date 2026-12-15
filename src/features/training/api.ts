@@ -9,7 +9,9 @@ import {
   completionInputSchema,
   completedSessionSchema,
   sessionPageSchema,
+  sessionUpdateSchema,
   type CompletionInput,
+  type SessionUpdateInput,
   type WeightUnit,
   exercisePageSchema,
   exerciseBookmarkSchema,
@@ -58,6 +60,14 @@ export const trainingApi = {
       schema: completedSessionSchema,
       signal,
     }),
+  updateSession: (id: number, input: SessionUpdateInput, unit: WeightUnit = 'kg') =>
+    apiClient.patch(
+      `/api/v1/sessions/${id}?weight_unit=${unit}`,
+      sessionUpdateSchema.parse(input),
+      {
+        schema: completedSessionSchema,
+      },
+    ),
 
   routines: (offset: number, signal?: AbortSignal, name = '') => {
     const trimmedName = name.trim();
@@ -76,6 +86,7 @@ export const trainingApi = {
     name = '',
     activityType = '',
     bookmarked?: boolean,
+    origin?: 'catalogue' | 'custom',
   ) => {
     const bodyPartParams = [...new Set(bodyParts.map((part) => part.trim()).filter(Boolean))]
       .sort((a, b) => a.localeCompare(b))
@@ -85,11 +96,17 @@ export const trainingApi = {
     const nameParam = trimmedName ? queryParameter('name', trimmedName) : '';
     const bookmarkedParam =
       bookmarked === undefined ? '' : queryParameter('bookmarked', String(bookmarked));
+    const originParam = origin ? queryParameter('origin', origin) : '';
     return apiClient.get(
-      `/api/v1/exercises?limit=20&offset=${offset}${bodyPartParams}${nameParam}${activityType ? queryParameter('activity_type', activityType) : ''}${bookmarkedParam}`,
+      `/api/v1/exercises?limit=20&offset=${offset}${bodyPartParams}${nameParam}${activityType ? queryParameter('activity_type', activityType) : ''}${bookmarkedParam}${originParam}`,
       { schema: exercisePageSchema, signal },
     );
   },
+  createExercise: (form: FormData) =>
+    apiClient.postMultipart('/api/v1/exercises', form, { schema: exerciseSchema }),
+  updateExercise: (id: number, form: FormData) =>
+    apiClient.patchMultipart(`/api/v1/exercises/${id}`, form, { schema: exerciseSchema }),
+  deleteExercise: (id: number) => apiClient.delete(`/api/v1/exercises/${id}`),
   bookmarkExercise: (id: number) =>
     apiClient.put(`/api/v1/exercises/${id}/bookmark`, undefined, {
       schema: exerciseBookmarkSchema,

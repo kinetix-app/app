@@ -82,7 +82,8 @@ export function FeedScreen({
   let view: Panel = panel;
   if (composeLeagueResult !== null) view = { kind: 'share', leagueResult: composeLeagueResult };
   else if (composeSessionId !== null) view = { kind: 'share', sessionId: composeSessionId };
-  const hidesBottomBar = view.kind === 'share' || view.kind === 'comments';
+  const hidesBottomBar =
+    view.kind === 'share' || view.kind === 'comments' || view.kind === 'workout';
   useEffect(() => {
     onComposerOpenChange?.(hidesBottomBar);
   }, [hidesBottomBar, onComposerOpenChange]);

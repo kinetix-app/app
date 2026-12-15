@@ -55,6 +55,7 @@ jest.mock('../api', () => ({
     media: jest.fn(),
     workout: jest.fn(),
     workoutTemplate: jest.fn(),
+    saveTemplateExercises: jest.fn(),
     workoutOptions: jest.fn(),
     leagueResultOptions: jest.fn(),
   },
@@ -315,9 +316,11 @@ test('tapping a shared workout shows every exercise and set', async () => {
       },
     ],
   });
-  renderFeed();
+  const onComposerOpenChange = jest.fn();
+  renderFeed({ onComposerOpenChange });
   fireEvent.press(await screen.findByRole('button', { name: 'See Bob’s workout' }));
   const bench = await screen.findByTestId('workout-exercise-0');
+  expect(onComposerOpenChange).toHaveBeenLastCalledWith(true);
   expect(screen.getByRole('header', { name: 'Workout detail' })).toBeTruthy();
   expect(screen.getByRole('header', { name: 'Exercise results' })).toBeTruthy();
   expect(screen.getByRole('header', { name: 'Strength A' })).toBeTruthy();
@@ -351,6 +354,7 @@ test('tapping a shared workout shows every exercise and set', async () => {
   expect(feedApi.workout).toHaveBeenCalledWith(10, expect.any(AbortSignal));
   fireEvent.press(screen.getByRole('button', { name: 'Back to feed' }));
   expect(await screen.findByText('Leg day done')).toBeTruthy();
+  expect(onComposerOpenChange).toHaveBeenLastCalledWith(false);
 });
 
 test('a workout that is no longer available says so', async () => {
@@ -551,6 +555,7 @@ test('a friend must confirm before starting a workout with skipped exercises', a
     title: 'Strength A',
     exercises: [{ exercise: exampleExercise, sets: [] }],
     skipped_exercises: ['Private move'],
+    unsaved_custom_exercises: [],
   };
   jest.mocked(feedApi.workoutTemplate).mockResolvedValue(seed);
   const start = jest.fn().mockResolvedValue(true);
@@ -571,6 +576,42 @@ test('a friend must confirm before starting a workout with skipped exercises', a
   fireEvent.press(screen.getByRole('button', { name: 'Start available exercises' }));
   await waitFor(() => expect(start).toHaveBeenCalledWith(seed));
   expect(feedApi.workoutTemplate).toHaveBeenCalledTimes(1);
+});
+
+test('a friend must confirm before saving and starting a workout with another user custom exercise', async () => {
+  const initialTemplate = {
+    title: 'Strength A',
+    exercises: [{ exercise: exampleExercise, sets: [] }],
+    skipped_exercises: [],
+    unsaved_custom_exercises: [{ id: 88, name: 'Zercher Squat' }],
+  };
+  const savedTemplate = {
+    ...initialTemplate,
+    unsaved_custom_exercises: [],
+  };
+  jest.mocked(feedApi.workoutTemplate).mockResolvedValue(initialTemplate);
+  jest.mocked(feedApi.saveTemplateExercises).mockResolvedValue(savedTemplate);
+  const start = jest.fn().mockResolvedValue(true);
+  renderFeed({
+    workoutActions: {
+      activeDraft: false,
+      expandedDraft: false,
+      available: true,
+      start,
+      resume: jest.fn(),
+    },
+  });
+  fireEvent.press(await screen.findByLabelText('Post options'));
+  fireEvent.press(screen.getByRole('button', { name: 'Perform workout' }));
+  expect(
+    await screen.findByText(/Starting this workout will save these custom exercises to your list/),
+  ).toBeTruthy();
+  expect(screen.getByText(/Zercher Squat/)).toBeTruthy();
+  expect(start).not.toHaveBeenCalled();
+
+  fireEvent.press(screen.getByRole('button', { name: 'Save & start workout' }));
+  await waitFor(() => expect(feedApi.saveTemplateExercises).toHaveBeenCalledWith(10));
+  await waitFor(() => expect(start).toHaveBeenCalledWith(savedTemplate));
 });
 
 test('post options offer to resume an active workout without requesting a template', async () => {
@@ -595,6 +636,7 @@ test('cannot start a shared workout when all exercises are unavailable', async (
     title: 'Strength A',
     exercises: [],
     skipped_exercises: ['Private move'],
+    unsaved_custom_exercises: [],
   });
   const start = jest.fn();
   jest.mocked(feedApi.posts).mockResolvedValue({
@@ -1147,4 +1189,39 @@ test('See more opens full post detail with header options, expandable 200+ char 
   fireEvent.press(screen.getByRole('button', { name: 'Like post by Bob' }));
   expect(await screen.findByText('2 likes')).toBeTruthy();
   expect(feedApi.like).toHaveBeenCalledWith(50, true);
+});
+
+test('opening shared workout detail hides the bottom bar', async () => {
+  const workoutPost = makePost({
+    id: 60,
+    caption: 'Morning lift',
+    workout: {
+      session_id: 7,
+      title: 'Push day',
+      activity_type: 'gym',
+      started_at: '2026-10-12T10:00:00Z',
+      ended_at: '2026-10-12T10:45:00Z',
+      duration_seconds: 2700,
+      exercise_count: 1,
+      set_count: 1,
+      total_volume_kg: '800.00',
+      total_reps: 10,
+      exercises: ['Bench press'],
+    },
+  });
+  jest.mocked(feedApi.posts).mockResolvedValue({ items: [workoutPost], next_before_id: null });
+  jest.mocked(feedApi.workout).mockResolvedValue({
+    ...workoutPost.workout!,
+    detailed_exercises: [],
+  });
+  const onComposerOpenChange = jest.fn();
+
+  renderFeed({ onComposerOpenChange });
+  fireEvent.press(await screen.findByRole('button', { name: 'See Bob’s workout' }));
+
+  expect(await screen.findByRole('header', { name: 'Workout detail' })).toBeTruthy();
+  expect(onComposerOpenChange).toHaveBeenLastCalledWith(true);
+
+  fireEvent.press(screen.getByRole('button', { name: 'Back to feed' }));
+  expect(onComposerOpenChange).toHaveBeenLastCalledWith(false);
 });
