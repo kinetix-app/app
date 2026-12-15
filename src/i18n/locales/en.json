@@ -464,7 +464,9 @@
     "justNow": "Just now",
     "minAgo": "{{minutes}} min ago",
     "hAgo": "{{hours}} h ago",
-    "dAgo": "{{days}} d ago"
+    "dAgo": "{{days}} d ago",
+    "previousPhoto": "Previous photo",
+    "nextPhoto": "Next photo"
   },
   "friends": {
     "addFriend": "Add friend",
