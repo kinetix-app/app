@@ -468,7 +468,21 @@
     "doneTogetherWith": "Hecho junto con {{names}} en una Jam",
     "showThatYouTrainedWith": "Mostrar que entrenaste con {{names}}",
     "jamPostsArePublic": "Esta publicación será pública",
-    "jamPostsArePublicHint": "Las publicaciones colaborativas de una Jam solo pueden ser públicas. Cualquier persona en Kinetix podrá verla. Desmarca la opción de arriba para elegir otra audiencia."
+    "jamPostsArePublicHint": "Las publicaciones colaborativas de una Jam solo pueden ser públicas. Cualquier persona en Kinetix podrá verla. Desmarca la opción de arriba para elegir otra audiencia.",
+    "collaborativeTwo": "{{author}} y {{partner}}",
+    "collaborativeMany_one": "{{author}} y {{count}} más",
+    "collaborativeMany_other": "{{author}} y {{count}} más",
+    "seeWhoTrainedTogether": "{{names}}, ver quién entrenó junto",
+    "trainedTogether": "Entrenaron juntos",
+    "closeParticipants": "Cerrar participantes",
+    "postedThis": "Lo publicó",
+    "trainedInTheJam": "Entrenó en la Jam",
+    "collaboratorPage": "{{value1}} de {{value2}}: entrenamiento de {{name}}",
+    "previousCollaborator": "Entrenamiento de la persona anterior",
+    "nextCollaborator": "Entrenamiento de la persona siguiente",
+    "swipeToSeeEachWorkout": "Desliza para ver el entrenamiento de cada persona",
+    "previousPhoto": "Foto anterior",
+    "nextPhoto": "Foto siguiente"
   },
   "friends": {
     "addFriend": "Añadir amigo",
@@ -1267,10 +1281,12 @@
     "resumeActiveWorkout": "Reanudar entrenamiento activo",
     "youFinishedThisJamWorkout": "Terminaste el entrenamiento de esta Jam.",
     "couldNotStartTheWorkoutTryAgain": "No se pudo empezar el entrenamiento. Inténtalo de nuevo.",
-    "endJam": "Terminar Jam",
+    "endJam": "Terminar la Jam para todos",
     "ending": "Terminando…",
+    "endJamHint": "Para terminar solo tu entrenamiento, finaliza tu entrenamiento.",
+    "endedBy": "Terminada por {{value1}}",
     "keepJamOpen": "Mantener la Jam abierta",
-    "endingStopsEveryLink": "Terminar la Jam desactiva todos los enlaces. Los amigos que ya se unieron siguen en ella.",
+    "endingStopsEveryLink": "Esto termina la Jam para todos los participantes: sus enlaces dejan de funcionar y nadie puede empezar su entrenamiento. Quien siga entrenando conserva su entrenamiento y puede terminarlo.",
     "joinAJam": "Unirse a una Jam",
     "joinJam": "Unirse a la Jam",
     "joining": "Uniéndote…",
@@ -1283,6 +1299,12 @@
     "trainingNow": "Entrenando ahora",
     "setsDone_one": "{{count}} serie hecha",
     "setsDone_other": "{{count}} series hechas",
-    "seeSets": "Ver las series de {{value1}}"
+    "seeSets": "Ver las series de {{value1}}",
+    "everyoneFinished": "Todos terminaron, así que la Jam se cerró.",
+    "peopleInThisJam": "Personas en esta Jam",
+    "seeWhatIsDoing": "Ver qué está haciendo {{value1}}",
+    "closePersonTraining": "Cerrar el entrenamiento de {{value1}}",
+    "noSetsYet": "Aún no hay series guardadas.",
+    "you": "Tú"
   }
 }

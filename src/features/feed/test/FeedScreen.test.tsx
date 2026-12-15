@@ -714,7 +714,33 @@ test('a Jam workout can be shared as done together, and the post says so', async
       expect.objectContaining({ jamId: 5, visibility: 'PUBLIC' }),
     ),
   );
-  expect(await screen.findByText('Done together with Ana in a Jam')).toBeTruthy();
+  // Shown the Instagram way: both pictures and "Bob and Ana" in the byline.
+  expect(await screen.findByText('Bob and Ana')).toBeTruthy();
+});
+
+test('a Jam post with more people says "and N others" and lists everyone in a sheet', async () => {
+  const partners = [
+    { id: 3, display_name: 'Ana', has_picture: false },
+    { id: 4, display_name: 'Carl', has_picture: false },
+  ];
+  jest.mocked(feedApi.posts).mockResolvedValue({
+    items: [
+      makePost({ workout: { ...makePost().workout!, jam: { id: 5, title: 'Legs', partners } } }),
+    ],
+    next_before_id: null,
+  });
+  renderFeed();
+  fireEvent.press(
+    await screen.findByRole('button', { name: 'Bob and 2 others, see who trained together' }),
+  );
+  expect(screen.getByTestId('post-collaborators')).toBeTruthy();
+  expect(screen.getByText('Trained together')).toBeTruthy();
+  expect(screen.getByText('Posted this')).toBeTruthy();
+  expect(screen.getByText('Ana')).toBeTruthy();
+  expect(screen.getByText('Carl')).toBeTruthy();
+  expect(screen.getAllByText('Trained in the Jam')).toHaveLength(2);
+  fireEvent.press(screen.getByRole('button', { name: 'Close participants' }));
+  expect(screen.queryByTestId('post-collaborators')).toBeNull();
 });
 
 test('unchecking the Jam option shares the workout without partners', async () => {

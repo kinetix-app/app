@@ -17,6 +17,7 @@ import { spacing, usePalette } from '@/theme/tokens';
 import { feedApi } from '../api';
 import { authorName } from '../format';
 import type { Post, WorkoutDetail as PostWorkout } from '../schemas';
+import { CollaboratorPager } from './CollaboratorPager';
 
 export function SharedWorkoutDetail({
   accountId,
@@ -28,13 +29,40 @@ export function SharedWorkoutDetail({
   const t = getTranslation(language);
   const [editing, setEditing] = useState(false);
   const [selectedExerciseId, setSelectedExerciseId] = useState<number | null>(null);
+  // A collaborative Jam post pages through each participant's own workout, author first.
+  const collaborative = Boolean(post.workout?.jam?.partners.length);
+  const [page, setPage] = useState(0);
   const detail = useQuery({
     queryKey: ['feed', accountId, 'workout', post.id],
     queryFn: ({ signal }) => feedApi.workout(post.id, signal),
     select: sharedDetail,
+    enabled: !collaborative,
   });
+  const collaborators = useQuery({
+    queryKey: ['feed', accountId, 'collaborator-workouts', post.id],
+    queryFn: ({ signal }) => feedApi.collaboratorWorkouts(post.id, signal),
+    enabled: collaborative,
+  });
+  const people = collaborators.data?.items ?? [];
+  const shown = people[Math.min(page, people.length - 1)];
+  const current = collaborative
+    ? {
+        workout: shown ? sharedDetail(shown.workout) : undefined,
+        person: shown?.person ?? post.author,
+        isAuthor: shown?.is_author ?? true,
+        error: collaborators.error,
+        retry: () => void collaborators.refetch(),
+      }
+    : {
+        workout: detail.isSuccess ? detail.data : undefined,
+        person: post.author,
+        isAuthor: true,
+        error: detail.error,
+        retry: () => void detail.refetch(),
+      };
   const sessionId = post.workout?.session_id ?? null;
-  const canEdit = Boolean(post.is_mine && sessionId !== null);
+  // Only the author's own workout on their own post can be edited here.
+  const canEdit = Boolean(post.is_mine && sessionId !== null && current.isAuthor);
   const editableSession = useQuery({
     queryKey: ['training', accountId, 'session', sessionId, 'kg'],
     queryFn: ({ signal }) => trainingApi.session(sessionId!, 'kg', signal),
@@ -80,17 +108,27 @@ export function SharedWorkoutDetail({
   return (
     <>
       <WorkoutDetail
-        workout={detail.isSuccess ? detail.data : undefined}
+        workout={current.workout}
         author={{
-          name: authorName(post.author.display_name),
-          avatar: <PersonAvatar accountId={accountId} person={post.author} />,
+          name: authorName(current.person.display_name),
+          avatar: <PersonAvatar accountId={accountId} person={current.person} />,
         }}
-        error={detail.error}
-        onRetry={() => void detail.refetch()}
+        error={current.error}
+        onRetry={current.retry}
         onBack={onBack}
         backLabel={t('feed.backToFeed')}
-        onEdit={canEdit && detail.isSuccess ? () => setEditing(true) : undefined}
+        onEdit={canEdit && current.workout ? () => setEditing(true) : undefined}
         onSelectExercise={setSelectedExerciseId}
+        pager={
+          people.length > 1 ? (
+            <CollaboratorPager
+              accountId={accountId}
+              items={people}
+              index={Math.min(page, people.length - 1)}
+              onChange={setPage}
+            />
+          ) : undefined
+        }
       />
       {selectedExerciseId !== null ? (
         <ExerciseDetails

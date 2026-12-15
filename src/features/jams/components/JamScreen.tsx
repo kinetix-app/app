@@ -13,8 +13,9 @@ import type { SharedWorkoutSeed } from '@/features/training/sessionDraft';
 import { useHardwareBack } from '@/hooks/useHardwareBack';
 import { ApiError } from '@/services/apiClient';
 import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
-import { jamKey, jamLinkUrl, jamsApi, jamsKey } from '../api';
-import type { JamDetail, JamProgress } from '../schemas';
+import { jamKey, jamLinkUrl, jamProgressKey, jamsApi, jamsKey } from '../api';
+import { useJamLive } from '../live';
+import type { JamDetail, JamProgress, JamSummary } from '../schemas';
 import { WorkoutExerciseResults } from '@/features/training/components/WorkoutExerciseResults';
 
 export type JamWorkoutActions = Readonly<{
@@ -38,6 +39,15 @@ export function jamTime(value: string, language: Language) {
   return new Date(value).toLocaleString(language, { dateStyle: 'short', timeStyle: 'short' });
 }
 
+/** Open until when, or how the Jam closed: ended by someone, or everyone finished. */
+export function jamStateText(jam: JamSummary, language: Language) {
+  const t = getTranslation(language);
+  if (jam.is_open) return t('jams.openUntil', { value1: jamTime(jam.expires_at, language) });
+  if (jam.ended_by) return t('jams.endedBy', { value1: jam.ended_by.display_name ?? '—' });
+  if (jam.end_reason === 'everyone_finished') return t('jams.everyoneFinished');
+  return t('jams.thisJamHasEnded');
+}
+
 /** A Jam: who is in it, its link for the creator to share, and its workout to start. */
 export function JamScreen({
   accountId,
@@ -51,10 +61,12 @@ export function JamScreen({
   const t = getTranslation(language);
   const p = usePalette();
   const cache = useQueryClient();
+  // Kinetix-038: updates are pushed over the Jam socket; polling is only the fallback.
+  const live = useJamLive(accountId, jamId, active);
   const jam = useQuery({
     queryKey: jamKey(accountId, jamId),
     queryFn: ({ signal }) => jamsApi.detail(jamId, signal),
-    refetchInterval: active ? 15000 : false,
+    refetchInterval: active && !live ? 15000 : false,
   });
   const [link, setLink] = useState(initialLink);
   const [error, setError] = useState('');
@@ -130,9 +142,7 @@ export function JamScreen({
         {data ? (
           <>
             <Text style={[textStyles.body, { color: p['ink-muted'] }]}>
-              {data.is_open
-                ? t('jams.openUntil', { value1: jamTime(data.expires_at, language) })
-                : t('jams.thisJamHasEnded')}
+              {jamStateText(data, language)}
               {' · '}
               {t('jams.createdBy', { value1: data.creator.display_name ?? '—' })}
             </Text>
@@ -163,9 +173,10 @@ export function JamScreen({
             <Text style={[textStyles['title-md'], { color: p.ink }]}>
               {t('jams.participants', { count: data.participant_count })}
             </Text>
-            <JamParticipants accountId={accountId} jam={data} active={active} />
+            <JamParticipants accountId={accountId} jam={data} active={active} live={live} />
 
-            {data.is_creator && data.is_open ? (
+            {/* Kinetix-043: any participant can end the Jam for everyone. */}
+            {data.is_open ? (
               confirmingEnd ? (
                 <View style={ui.gap}>
                   <Text style={{ color: p.ink }}>{t('jams.endingStopsEveryLink')}</Text>
@@ -183,12 +194,17 @@ export function JamScreen({
                   />
                 </View>
               ) : (
-                <Button
-                  title={t('jams.endJam')}
-                  secondary
-                  disabled={pending !== null}
-                  onPress={() => setConfirmingEnd(true)}
-                />
+                <View style={ui.gap}>
+                  <Button
+                    title={t('jams.endJam')}
+                    secondary
+                    disabled={pending !== null}
+                    onPress={() => setConfirmingEnd(true)}
+                  />
+                  <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+                    {t('jams.endJamHint')}
+                  </Text>
+                </View>
               )
             ) : null}
           </>
@@ -361,15 +377,16 @@ function JamParticipants({
   accountId,
   jam,
   active,
-}: Readonly<{ accountId: number; jam: JamDetail; active: boolean }>) {
+  live,
+}: Readonly<{ accountId: number; jam: JamDetail; active: boolean; live: boolean }>) {
   const language = useLanguage();
   const t = getTranslation(language);
   const p = usePalette();
   const progress = useQuery({
-    queryKey: [...jamKey(accountId, jam.id), 'progress'],
+    queryKey: jamProgressKey(accountId, jam.id),
     queryFn: ({ signal }) => jamsApi.progress(jam.id, signal),
-    // Friends' confirmed sets sync as they train; refresh while the Jam is on screen.
-    refetchInterval: active && jam.is_open ? 10000 : false,
+    // Pushed live while the socket is connected; otherwise refresh while on screen.
+    refetchInterval: active && jam.is_open && !live ? 10000 : false,
   });
   const [open, setOpen] = useState<number | null>(null);
   const rows =
