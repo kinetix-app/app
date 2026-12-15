@@ -84,8 +84,13 @@ export function ShareWorkoutScreen({
   const unresolvedSelection = requestedSessionId !== null && chosen === undefined && !workouts.data;
   const unresolvedLeagueSelection =
     requestedResultId !== null && chosenLeagueResult === undefined && !leagueResults.data;
-  const effectiveVisibility: PostVisibility =
-    visibility === 'LEAGUE' && !selectedLeagueResult ? 'FRIENDS' : visibility;
+  // Kinetix-041: a post that shows the workout was done together in a Jam is always public.
+  const jamPost = !selectedLeagueResult && together && Boolean(selected?.jam?.partners.length);
+  const effectiveVisibility: PostVisibility = jamPost
+    ? 'PUBLIC'
+    : visibility === 'LEAGUE' && !selectedLeagueResult
+      ? 'FRIENDS'
+      : visibility;
   const isPenaltyPost = Boolean(
     selectedLeagueResult?.selected_penalty &&
     (initialLeagueResult?.mode === 'penalty' || selectedLeagueResult.author_is_loser),
@@ -177,7 +182,7 @@ export function ShareWorkoutScreen({
       description,
       visibility: effectiveVisibility,
       photos,
-      jamId: together && selected?.jam?.partners.length ? selected.jam.id : null,
+      jamId: jamPost && selected?.jam ? selected.jam.id : null,
     });
     try {
       post = await feedApi.create(payload);
@@ -328,13 +333,32 @@ export function ShareWorkoutScreen({
           }}
         />
 
-        <AudiencePicker
-          visibility={effectiveVisibility}
-          leagueName={selectedLeagueResult?.league_name ?? null}
-          pending={pending}
-          onSelect={setVisibility}
-        />
-        <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>{audienceHint}</Text>
+        {jamPost ? (
+          <View
+            testID="jam-public-warning"
+            style={[styles.together, { backgroundColor: p['surface-200'] }]}
+          >
+            <Feather name="globe" size={22} color={p['brand-ink']} />
+            <View style={{ flex: 1 }}>
+              <Text style={[textStyles['title-md'], { color: p.ink }]}>
+                {t('feed.jamPostsArePublic')}
+              </Text>
+              <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+                {t('feed.jamPostsArePublicHint')}
+              </Text>
+            </View>
+          </View>
+        ) : (
+          <>
+            <AudiencePicker
+              visibility={effectiveVisibility}
+              leagueName={selectedLeagueResult?.league_name ?? null}
+              pending={pending}
+              onSelect={setVisibility}
+            />
+            <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>{audienceHint}</Text>
+          </>
+        )}
 
         {error ? (
           <Text accessibilityRole="alert" style={{ color: p.danger }}>

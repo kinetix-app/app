@@ -467,6 +467,8 @@
     "dAgo": "{{days}} d ago",
     "doneTogetherWith": "Done together with {{names}} in a Jam",
     "showThatYouTrainedWith": "Show that you trained with {{names}}",
+    "jamPostsArePublic": "This post will be public",
+    "jamPostsArePublicHint": "Collaborative Jam posts can only be public. Anyone on Kinetix can see it. Uncheck the option above to choose another audience.",
     "collaborativeTwo": "{{author}} and {{partner}}",
     "collaborativeMany_one": "{{author}} and {{count}} other",
     "collaborativeMany_other": "{{author}} and {{count}} others",
