@@ -4,7 +4,7 @@ import { radii, spacing, textStyles, usePalette } from '@/theme/tokens';
 
 type InvitationProps = Readonly<{ accountId: number; leagueId?: number }>;
 
-export function InvitePerson({}: InvitationProps) {
+export function InvitePerson(_props: InvitationProps) {
   return null;
 }
 
@@ -34,7 +34,9 @@ export function DirectInvitationDetail({
         <Text style={[textStyles['body-md'], { color: p.ink }]}>← Back</Text>
       </Pressable>
       <Text style={[textStyles['title-lg'], { color: p.ink }]}>League invitation</Text>
-      <Text style={[textStyles['body-md'], { color: p['ink-muted'] }]}>Invitation unavailable.</Text>
+      <Text style={[textStyles['body-md'], { color: p['ink-muted'] }]}>
+        Invitation unavailable.
+      </Text>
     </View>
   );
 }

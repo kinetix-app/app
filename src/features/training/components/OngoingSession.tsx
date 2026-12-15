@@ -25,7 +25,10 @@ export function OngoingSession() {
   const [discard, setDiscard] = useState(false);
   const [finishPrompt, setFinishPrompt] = useState(false);
   const [actions, setActions] = useState(false);
-  const { selected, setSelected } = session;
+  const [fallbackSelected, setFallbackSelected] = useState<string | null>(null);
+  const selected = typeof session.setSelected === 'function' ? session.selected : fallbackSelected;
+  const setSelected =
+    typeof session.setSelected === 'function' ? session.setSelected : setFallbackSelected;
   const [details, setDetails] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
   const formCheck = useOptionalFormCheck();
