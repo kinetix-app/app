@@ -30,8 +30,12 @@ export function CollaboratorPager({
   const [width, setWidth] = useState(0);
   const scroller = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const total = items.length;
+  // The page the person swiped to; the arrows scroll there instead.
+  const swiped = useRef<number | null>(null);
 
   useEffect(() => {
+    if (swiped.current === index) return;
+    swiped.current = null;
     if (width) scroller.current?.scrollTo({ x: index * width, animated: true });
   }, [index, width]);
 
@@ -40,17 +44,28 @@ export function CollaboratorPager({
 
   return (
     <View testID="collaborator-pager" style={{ gap: spacing['space-2'] }}>
-      <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+      <View
+        testID="collaborator-pages-frame"
+        onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+      >
         {width ? (
           <ScrollView
             ref={scroller}
+            testID="collaborator-pages"
             horizontal
             pagingEnabled
             showsHorizontalScrollIndicator={false}
             scrollEventThrottle={32}
-            onMomentumScrollEnd={(event) =>
-              go(Math.round(event.nativeEvent.contentOffset.x / Math.max(width, 1)))
-            }
+            // onScroll, not onMomentumScrollEnd, which browsers never fire.
+            onScroll={(event) => {
+              const next = Math.min(
+                Math.max(Math.round(event.nativeEvent.contentOffset.x / Math.max(width, 1)), 0),
+                total - 1,
+              );
+              if (next === index) return;
+              swiped.current = next;
+              onChange(next);
+            }}
           >
             {items.map((item) => (
               <View

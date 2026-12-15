@@ -150,6 +150,16 @@ test('a collaborative Jam post pages through each participant’s own workout', 
 
   fireEvent.press(screen.getByRole('button', { name: "Previous person's workout" }));
   expect(await screen.findByText('1. Squat')).toBeTruthy();
+
+  // Swiping the pages switches the workout too, as on the web where no momentum event fires.
+  fireEvent(screen.getByTestId('collaborator-pages-frame'), 'layout', {
+    nativeEvent: { layout: { width: 300, height: 80, x: 0, y: 0 } },
+  });
+  fireEvent.scroll(screen.getByTestId('collaborator-pages'), {
+    nativeEvent: { contentOffset: { x: 300, y: 0 } },
+  });
+  expect(await screen.findByText('1. Lunge')).toBeTruthy();
+  expect(screen.getByLabelText("2 of 2: Bob's workout")).toBeTruthy();
 });
 
 test('does not offer editing on another user’s shared workout post', async () => {
