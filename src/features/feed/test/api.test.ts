@@ -10,6 +10,7 @@ jest.mock('@/services/apiClient', () => ({
     post: jest.fn(),
     postMultipart: jest.fn(),
     put: jest.fn(),
+    patch: jest.fn(),
     delete: jest.fn(),
   },
 }));
@@ -45,6 +46,12 @@ test('feed writes send the expected requests', () => {
   expect(apiClient.postMultipart).toHaveBeenCalledWith(
     '/api/v1/posts',
     expect.any(FormData),
+    anything,
+  );
+  void feedApi.update(3, { caption: '  New  ', description: ' Story ' });
+  expect(apiClient.patch).toHaveBeenCalledWith(
+    '/api/v1/posts/3',
+    { caption: 'New', description: 'Story' },
     anything,
   );
   void feedApi.like(3, true);

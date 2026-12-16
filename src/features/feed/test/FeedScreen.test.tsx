@@ -47,6 +47,7 @@ jest.mock('../api', () => ({
     posts: jest.fn(),
     post: jest.fn(),
     create: jest.fn(),
+    update: jest.fn(),
     remove: jest.fn(),
     like: jest.fn(),
     comments: jest.fn(),
@@ -667,7 +668,7 @@ test('deleting your post asks first and removes it after confirmation', async ()
   jest.mocked(feedApi.remove).mockRejectedValueOnce(new Error('offline')).mockResolvedValue();
   renderFeed();
   fireEvent.press(await screen.findByLabelText('Post options'));
-  expect(screen.getByRole('button', { name: 'Edit post · Coming soon' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Edit post' })).toBeEnabled();
   fireEvent.press(screen.getByRole('button', { name: 'Delete post' }));
   expect(screen.getByText('Delete this post?')).toBeTruthy();
   fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
@@ -682,86 +683,75 @@ test('deleting your post asks first and removes it after confirmation', async ()
   expect(await screen.findByText('No posts yet')).toBeTruthy();
 });
 
-test('a Jam workout can be shared as done together, and the post says so', async () => {
-  const jam = {
-    id: 5,
-    title: 'Leg day',
-    partners: [{ id: 3, display_name: 'Ana', has_picture: false }],
-  };
-  jest.mocked(feedApi.workoutOptions).mockResolvedValue({
-    items: [{ ...workout, jam }],
-    selected: null,
-  });
-  const together = makePost({ id: 12, is_mine: true, workout: { ...workout, jam } });
-  jest.mocked(feedApi.create).mockResolvedValue(together);
+test('editing your post saves trimmed text and updates the card', async () => {
+  const mine = makePost({ is_mine: true, caption: 'Old caption' });
+  jest.mocked(feedApi.posts).mockResolvedValue({ items: [mine], next_before_id: null });
+  jest
+    .mocked(feedApi.update)
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValue({ ...mine, caption: 'New caption', description: 'Better story' });
   renderFeed();
-  await screen.findByText('Leg day done');
-  fireEvent.press(screen.getByRole('button', { name: 'New post' }));
-  await selectWorkout();
-  const option = await screen.findByRole('checkbox', { name: 'Show that you trained with Ana' });
-  expect(option.props.accessibilityState.checked).toBe(true);
-  // Kinetix-041: a collaborative Jam post warns it is public and offers no other audience.
-  expect(screen.getByText('This post will be public')).toBeTruthy();
-  expect(screen.queryByText('Audience')).toBeNull();
-  fireEvent.press(option);
-  expect(option.props.accessibilityState.checked).toBe(false);
-  expect(screen.queryByText('This post will be public')).toBeNull();
-  expect(screen.getByText('Audience')).toBeTruthy();
-  fireEvent.press(option);
-  fireEvent.press(screen.getByRole('button', { name: 'Share' }));
-  await waitFor(() =>
-    expect(feedApi.create).toHaveBeenCalledWith(
-      expect.objectContaining({ jamId: 5, visibility: 'PUBLIC' }),
-    ),
-  );
-  // Shown the Instagram way: both pictures and "Bob and Ana" in the byline.
-  expect(await screen.findByText('Bob and Ana')).toBeTruthy();
+  fireEvent.press(await screen.findByLabelText('Post options'));
+  fireEvent.press(screen.getByRole('button', { name: 'Edit post' }));
+  expect(screen.getByRole('header', { name: 'Edit post' })).toBeTruthy();
+  expect(screen.getByLabelText('Caption').props.value).toBe('Old caption');
+  expect(screen.getByLabelText('Description').props.value).toBe('Leg day done');
+  expect(screen.getByText('Photos and the shared workout stay as they were posted.')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  fireEvent.changeText(screen.getByLabelText('Caption'), '  New caption  ');
+  fireEvent.changeText(screen.getByLabelText('Description'), 'Better story');
+  fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Could not save your changes. Try again.')).toBeTruthy();
+  expect(screen.getByLabelText('Caption').props.value).toBe('  New caption  ');
+  fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByRole('header', { name: 'New caption' })).toBeTruthy();
+  expect(screen.getByText('Better story')).toBeTruthy();
+  expect(screen.queryByText('Leg day done')).toBeNull();
+  expect(feedApi.update).toHaveBeenLastCalledWith(10, {
+    caption: '  New caption  ',
+    description: 'Better story',
+  });
 });
 
-test('a Jam post with more people says "and N others" and lists everyone in a sheet', async () => {
-  const partners = [
-    { id: 3, display_name: 'Ana', has_picture: false },
-    { id: 4, display_name: 'Carl', has_picture: false },
-  ];
-  jest.mocked(feedApi.posts).mockResolvedValue({
-    items: [
-      makePost({ workout: { ...makePost().workout!, jam: { id: 5, title: 'Legs', partners } } }),
-    ],
-    next_before_id: null,
+test('a free post cannot be emptied and unsaved edits ask before closing', async () => {
+  const free = makePost({
+    is_mine: true,
+    workout: null,
+    type: 'GENERAL',
+    caption: 'Rest day',
+    description: '',
   });
+  jest.mocked(feedApi.posts).mockResolvedValue({ items: [free], next_before_id: null });
   renderFeed();
-  fireEvent.press(
-    await screen.findByRole('button', { name: 'Bob and 2 others, see who trained together' }),
-  );
-  expect(screen.getByTestId('post-collaborators')).toBeTruthy();
-  expect(screen.getByText('Trained together')).toBeTruthy();
-  expect(screen.getByText('Posted this')).toBeTruthy();
-  expect(screen.getByText('Ana')).toBeTruthy();
-  expect(screen.getByText('Carl')).toBeTruthy();
-  expect(screen.getAllByText('Trained in the Jam')).toHaveLength(2);
-  fireEvent.press(screen.getByRole('button', { name: 'Close participants' }));
-  expect(screen.queryByTestId('post-collaborators')).toBeNull();
+  fireEvent.press(await screen.findByLabelText('Post options'));
+  fireEvent.press(screen.getByRole('button', { name: 'Edit post' }));
+  expect(screen.queryByText('Photos and the shared workout stay as they were posted.')).toBeNull();
+  fireEvent.changeText(screen.getByLabelText('Caption'), '   ');
+  expect(
+    screen.getByText('A post without a workout or photos needs a caption or description.'),
+  ).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  fireEvent.press(screen.getByLabelText('Back to feed'));
+  expect(screen.getByText('Discard your changes?')).toBeTruthy();
+  fireEvent.press(screen.getByRole('button', { name: 'Keep editing' }));
+  expect(screen.getByLabelText('Caption').props.value).toBe('   ');
+  fireEvent.press(screen.getByLabelText('Back to feed'));
+  fireEvent.press(screen.getByRole('button', { name: 'Discard' }));
+  expect(await screen.findByRole('header', { name: 'Rest day' })).toBeTruthy();
+  expect(feedApi.update).not.toHaveBeenCalled();
 });
 
-test('unchecking the Jam option shares the workout without partners', async () => {
-  const jam = { id: 5, title: 'Leg day', partners: [{ id: 3, display_name: 'Ana' }] };
-  jest.mocked(feedApi.workoutOptions).mockResolvedValue({
-    items: [
-      { ...workout, jam: { ...jam, partners: [{ ...jam.partners[0], has_picture: false }] } },
-    ],
-    selected: null,
-  });
-  jest.mocked(feedApi.create).mockResolvedValue(makePost({ id: 13, is_mine: true }));
+test('a post deleted while editing is removed from the feed', async () => {
+  jest
+    .mocked(feedApi.posts)
+    .mockResolvedValue({ items: [makePost({ is_mine: true })], next_before_id: null });
+  jest.mocked(feedApi.update).mockRejectedValue(new ApiError(404));
   renderFeed();
-  await screen.findByText('Leg day done');
-  fireEvent.press(screen.getByRole('button', { name: 'New post' }));
-  await selectWorkout();
-  fireEvent.press(await screen.findByRole('checkbox', { name: 'Show that you trained with Ana' }));
-  fireEvent.press(screen.getByRole('button', { name: 'Share' }));
-  await waitFor(() => expect(feedApi.create).toHaveBeenCalled());
-  expect(jest.mocked(feedApi.create).mock.calls[0][0]).not.toHaveProperty('jamId');
-  // Without the Jam option the post keeps the audience the author picks (friends by default).
-  expect(jest.mocked(feedApi.create).mock.calls[0][0]).toMatchObject({ visibility: 'FRIENDS' });
+  fireEvent.press(await screen.findByLabelText('Post options'));
+  fireEvent.press(screen.getByRole('button', { name: 'Edit post' }));
+  fireEvent.changeText(screen.getByLabelText('Description'), 'Changed');
+  fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('No posts yet')).toBeTruthy();
 });
 
 test('without finished workouts a caption alone can be posted', async () => {
@@ -1306,4 +1296,86 @@ test('opening shared workout detail hides the bottom bar', async () => {
 
   fireEvent.press(screen.getByRole('button', { name: 'Back to feed' }));
   expect(onComposerOpenChange).toHaveBeenLastCalledWith(false);
+});
+
+test('a Jam workout can be shared as done together, and the post says so', async () => {
+  const jam = {
+    id: 5,
+    title: 'Leg day',
+    partners: [{ id: 3, display_name: 'Ana', has_picture: false }],
+  };
+  jest.mocked(feedApi.workoutOptions).mockResolvedValue({
+    items: [{ ...workout, jam }],
+    selected: null,
+  });
+  const together = makePost({ id: 12, is_mine: true, workout: { ...workout, jam } });
+  jest.mocked(feedApi.create).mockResolvedValue(together);
+  renderFeed();
+  await screen.findByText('Leg day done');
+  fireEvent.press(screen.getByRole('button', { name: 'New post' }));
+  await selectWorkout();
+  const option = await screen.findByRole('checkbox', { name: 'Show that you trained with Ana' });
+  expect(option.props.accessibilityState.checked).toBe(true);
+  // Kinetix-041: a collaborative Jam post warns it is public and offers no other audience.
+  expect(screen.getByText('This post will be public')).toBeTruthy();
+  expect(screen.queryByText('Audience')).toBeNull();
+  fireEvent.press(option);
+  expect(option.props.accessibilityState.checked).toBe(false);
+  expect(screen.queryByText('This post will be public')).toBeNull();
+  expect(screen.getByText('Audience')).toBeTruthy();
+  fireEvent.press(option);
+  fireEvent.press(screen.getByRole('button', { name: 'Share' }));
+  await waitFor(() =>
+    expect(feedApi.create).toHaveBeenCalledWith(
+      expect.objectContaining({ jamId: 5, visibility: 'PUBLIC' }),
+    ),
+  );
+  // Shown the Instagram way: both pictures and "Bob and Ana" in the byline.
+  expect(await screen.findByText('Bob and Ana')).toBeTruthy();
+});
+
+test('a Jam post with more people says "and N others" and lists everyone in a sheet', async () => {
+  const partners = [
+    { id: 3, display_name: 'Ana', has_picture: false },
+    { id: 4, display_name: 'Carl', has_picture: false },
+  ];
+  jest.mocked(feedApi.posts).mockResolvedValue({
+    items: [
+      makePost({ workout: { ...makePost().workout!, jam: { id: 5, title: 'Legs', partners } } }),
+    ],
+    next_before_id: null,
+  });
+  renderFeed();
+  fireEvent.press(
+    await screen.findByRole('button', { name: 'Bob and 2 others, see who trained together' }),
+  );
+  expect(screen.getByTestId('post-collaborators')).toBeTruthy();
+  expect(screen.getByText('Trained together')).toBeTruthy();
+  expect(screen.getByText('Posted this')).toBeTruthy();
+  expect(screen.getByText('Ana')).toBeTruthy();
+  expect(screen.getByText('Carl')).toBeTruthy();
+  expect(screen.getAllByText('Trained in the Jam')).toHaveLength(2);
+  fireEvent.press(screen.getByRole('button', { name: 'Close participants' }));
+  expect(screen.queryByTestId('post-collaborators')).toBeNull();
+});
+
+test('unchecking the Jam option shares the workout without partners', async () => {
+  const jam = { id: 5, title: 'Leg day', partners: [{ id: 3, display_name: 'Ana' }] };
+  jest.mocked(feedApi.workoutOptions).mockResolvedValue({
+    items: [
+      { ...workout, jam: { ...jam, partners: [{ ...jam.partners[0], has_picture: false }] } },
+    ],
+    selected: null,
+  });
+  jest.mocked(feedApi.create).mockResolvedValue(makePost({ id: 13, is_mine: true }));
+  renderFeed();
+  await screen.findByText('Leg day done');
+  fireEvent.press(screen.getByRole('button', { name: 'New post' }));
+  await selectWorkout();
+  fireEvent.press(await screen.findByRole('checkbox', { name: 'Show that you trained with Ana' }));
+  fireEvent.press(screen.getByRole('button', { name: 'Share' }));
+  await waitFor(() => expect(feedApi.create).toHaveBeenCalled());
+  expect(jest.mocked(feedApi.create).mock.calls[0][0]).not.toHaveProperty('jamId');
+  // Without the Jam option the post keeps the audience the author picks (friends by default).
+  expect(jest.mocked(feedApi.create).mock.calls[0][0]).toMatchObject({ visibility: 'FRIENDS' });
 });
