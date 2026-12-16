@@ -33,6 +33,8 @@ type WorkoutDetailProps = Readonly<{
   onEdit?: () => void;
   onSelectExercise?: (exerciseId: number) => void;
   closedRoundNotice?: boolean;
+  /** Shown above the summary, e.g. to switch between collaborators' workouts. */
+  pager?: React.ReactNode;
 }>;
 
 export function WorkoutDetail({
@@ -47,6 +49,7 @@ export function WorkoutDetail({
   onEdit,
   onSelectExercise,
   closedRoundNotice = false,
+  pager,
 }: WorkoutDetailProps) {
   const p = usePalette();
   const language = useLanguage();
@@ -83,6 +86,7 @@ export function WorkoutDetail({
         ListHeaderComponent={
           workout ? (
             <View style={styles.summarySection}>
+              {pager}
               <WorkoutSummary workout={workout} author={author} />
               {closedRoundNotice && canEdit ? <ClosedRoundTooltipBanner /> : null}
               <Text accessibilityRole="header" style={[ui.heading, { color: p.ink }]}>

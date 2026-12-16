@@ -10,6 +10,7 @@ jest.mock('@/services/apiClient', () => ({
     post: jest.fn(),
     postMultipart: jest.fn(),
     put: jest.fn(),
+    patch: jest.fn(),
     delete: jest.fn(),
   },
 }));
@@ -45,6 +46,12 @@ test('feed writes send the expected requests', () => {
   expect(apiClient.postMultipart).toHaveBeenCalledWith(
     '/api/v1/posts',
     expect.any(FormData),
+    anything,
+  );
+  void feedApi.update(3, { caption: '  New  ', description: ' Story ' });
+  expect(apiClient.patch).toHaveBeenCalledWith(
+    '/api/v1/posts/3',
+    { caption: 'New', description: 'Story' },
     anything,
   );
   void feedApi.like(3, true);
@@ -94,6 +101,18 @@ test('friends calls use the people and friends routes', () => {
   expect(apiClient.delete).toHaveBeenCalledWith('/api/v1/friends/4');
   expect(friendsKey(1)).toEqual(['friends', 1]);
   expect(requestsKey(1)).toEqual(['friends', 1, 'requests']);
+});
+
+test('a post form names the Jam only when one is chosen', () => {
+  const base = {
+    trainingSessionId: 7,
+    caption: '',
+    description: '',
+    visibility: 'FRIENDS',
+    photos: [],
+  } as const;
+  expect(buildPostForm({ ...base, jamId: 5 }).get('jam_id')).toBe('5');
+  expect(buildPostForm(base).get('jam_id')).toBeNull();
 });
 
 test('league result post options and multipart form carry league fields and LEAGUE visibility', () => {

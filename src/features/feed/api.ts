@@ -1,6 +1,7 @@
 import { apiClient } from '@/services/apiClient';
 import { createNativeFormDataFile } from '@/services/imagePicker';
 import {
+  collaboratorWorkoutsSchema,
   commentInputSchema,
   commentPageSchema,
   commentSchema,
@@ -34,6 +35,8 @@ export type PostInput = Readonly<{
   description: string;
   visibility: PostVisibility;
   photos: readonly PostPhoto[];
+  /** Shows on the post that the workout was done in this Jam, with its partners. */
+  jamId?: number | null;
 }>;
 
 export function buildPostForm(input: PostInput) {
@@ -46,6 +49,7 @@ export function buildPostForm(input: PostInput) {
   form.append('caption', input.caption.trim());
   form.append('description', input.description.trim());
   form.append('visibility', input.visibility);
+  if (input.jamId) form.append('jam_id', String(input.jamId));
   for (const photo of input.photos) {
     if (photo.file) form.append('files', photo.file, photo.name);
     else
@@ -56,6 +60,9 @@ export function buildPostForm(input: PostInput) {
   }
   return form;
 }
+
+/** New text for a published post; the workout and photos stay as posted. */
+export type PostEdit = Readonly<{ caption: string; description: string }>;
 
 /** Optional cursor query parameter, e.g. "&before_id=42"; empty when there is none. */
 function cursor(name: string, value: number | null) {
@@ -78,6 +85,11 @@ export const feedApi = {
     apiClient.postMultipart('/api/v1/posts', buildPostForm(input), { schema: postSchema, signal }),
   workout: (postId: number, signal?: AbortSignal) =>
     apiClient.get(`/api/v1/posts/${postId}/workout`, { schema: workoutDetailSchema, signal }),
+  collaboratorWorkouts: (postId: number, signal?: AbortSignal) =>
+    apiClient.get(`/api/v1/posts/${postId}/collaborator-workouts`, {
+      schema: collaboratorWorkoutsSchema,
+      signal,
+    }),
   workoutOptions: (selectedSessionId: number | null, signal?: AbortSignal) =>
     apiClient.get(
       '/api/v1/posts/workout-options' +
@@ -92,6 +104,12 @@ export const feedApi = {
     ),
   workoutTemplate: (postId: number) =>
     apiClient.get(`/api/v1/posts/${postId}/workout-template`, { schema: workoutTemplateSchema }),
+  update: (postId: number, edit: PostEdit) =>
+    apiClient.patch(
+      `/api/v1/posts/${postId}`,
+      { caption: edit.caption.trim(), description: edit.description.trim() },
+      { schema: postSchema },
+    ),
   saveTemplateExercises: (postId: number) =>
     apiClient.post(`/api/v1/posts/${postId}/workout-template/save-exercises`, undefined, {
       schema: workoutTemplateSchema,

@@ -38,6 +38,11 @@ export const workoutSummarySchema = z.object({
   // Decimal text in kilograms, rounded by the backend to 0.01 kg.
   total_volume_kg: z.string().regex(/^\d+(\.\d+)?$/),
   exercises: z.array(z.string()),
+  // The Jam the workout was done in; on posts only when the author chose to show it.
+  jam: z
+    .object({ id: entityId, title: z.string(), partners: z.array(postAuthorSchema) })
+    .nullable()
+    .optional(),
 });
 
 export const workoutOptionsSchema = z.object({
@@ -47,7 +52,7 @@ export const workoutOptionsSchema = z.object({
 
 const decimalText = z.string().regex(/^\d+(\.\d+)?$/);
 
-const workoutSetSchema = z.object({
+export const workoutSetSchema = z.object({
   set_number: z.number().int(),
   reps: count.nullable(),
   weight_kg: decimalText.nullable(),
@@ -62,6 +67,17 @@ export const workoutDetailSchema = workoutSummarySchema.extend({
       name: z.string(),
       image_url: z.string().nullable().optional(),
       sets: z.array(workoutSetSchema),
+    }),
+  ),
+});
+
+/** Each participant's own finished workout in a collaborative Jam post, author first. */
+export const collaboratorWorkoutsSchema = z.object({
+  items: z.array(
+    z.object({
+      person: postAuthorSchema,
+      is_author: z.boolean(),
+      workout: workoutDetailSchema,
     }),
   ),
 });
@@ -173,6 +189,7 @@ export type Post = z.infer<typeof postSchema>;
 export type PostPage = z.infer<typeof postPageSchema>;
 export type WorkoutSummary = z.infer<typeof workoutSummarySchema>;
 export type WorkoutDetail = z.infer<typeof workoutDetailSchema>;
+export type CollaboratorWorkout = z.infer<typeof collaboratorWorkoutsSchema>['items'][number];
 export type WorkoutSet = WorkoutDetail['detailed_exercises'][number]['sets'][number];
 export type LeagueResultSummary = z.infer<typeof leagueResultSummarySchema>;
 export type LeagueResultOptions = z.infer<typeof leagueResultOptionsSchema>;

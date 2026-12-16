@@ -24,18 +24,30 @@ import { pickRoutinePicture, routinePictureForm } from './routinePicture';
 import { RoutineEditor } from './RoutineEditor';
 import type { Routine, RoutineSummary } from '../schemas';
 import { Button, Failure, IconButton, Loading, ui } from './ui';
+import { JamPanels, jamKey, jamLinkUrl, jamsApi, jamsKey, type JamView } from '@/features/jams';
+import { jamErrorMessage } from '@/features/jams/components/JamScreen';
 
 export function TrainingWorkspace({
   accountId,
+  active = true,
   onEditingChange,
+  jamLink = null,
+  onJamLinkHandled,
 }: Readonly<{
   accountId: number;
+  active?: boolean;
   onEditingChange?: (editing: boolean) => void;
+  /** A Jam link token to open, e.g. from a /jam/{token} link. */
+  jamLink?: string | null;
+  onJamLinkHandled?: () => void;
 }>) {
   const p = usePalette();
   const language = useLanguage();
   const session = useSession();
   const cache = useQueryClient();
+  const [jamView, setJamView] = useState<JamView | null>(null);
+  const [jamPending, setJamPending] = useState(false);
+  const [jamError, setJamError] = useState('');
   const [editing, setEditing] = useState<number | 'new' | null>(null);
   useEffect(() => {
     onEditingChange?.(editing !== null);
@@ -206,6 +218,43 @@ export function TrainingWorkspace({
     setEditing(null);
     setSaved(true);
   }
+  async function createJam(routineId: number) {
+    if (jamPending) return;
+    setJamPending(true);
+    setJamError('');
+    try {
+      const created = await jamsApi.create(routineId);
+      cache.setQueryData(jamKey(accountId, created.jam.id), created.jam);
+      void cache.invalidateQueries({ queryKey: [...jamsKey(accountId), 'list'] });
+      setActions(null);
+      setJamView({ kind: 'detail', id: created.jam.id, link: jamLinkUrl(created.link.token) });
+    } catch (error) {
+      setJamError(jamErrorMessage(error, language));
+    } finally {
+      setJamPending(false);
+    }
+  }
+  // An opened link shows its invitation until the person moves on from it.
+  const shownJam: JamView | null = jamLink ? { kind: 'invite', token: jamLink } : jamView;
+  if (shownJam) {
+    return (
+      <JamPanels
+        accountId={accountId}
+        view={shownJam}
+        active={active && (!session.draft || session.draft.minimized)}
+        workoutActions={{
+          activeDraft: Boolean(session.draft),
+          available: session.ready && !session.pending && !session.storageError,
+          start: session.startShared,
+          resume: () => session.change((value) => ({ ...value, minimized: false })),
+        }}
+        onChange={(next) => {
+          if (jamLink) onJamLinkHandled?.();
+          setJamView(next);
+        }}
+      />
+    );
+  }
   if (editing === 'new' || (typeof editing === 'number' && detail.data)) {
     return (
       <RoutineEditor
@@ -231,6 +280,7 @@ export function TrainingWorkspace({
             search={search}
             onSearchChange={setSearch}
             onSearchSubmit={() => setName(search.trim())}
+            onJams={() => setJamView({ kind: 'list' })}
             onNewRoutine={() => {
               setSaved(false);
               setEditing('new');
@@ -267,6 +317,7 @@ export function TrainingWorkspace({
               removeRoutine.reset();
               setCoverError('');
               setFailedCover(null);
+              setJamError('');
               setActions({ item, restoreFocus });
             }}
             canStart={session.ready && !session.storageError && !session.draft && starting === null}
@@ -323,6 +374,9 @@ export function TrainingWorkspace({
             closeActions();
             void startRoutine(id);
           }}
+          onJam={() => void createJam(actions.item.id)}
+          jamPending={jamPending}
+          jamError={jamError}
         />
       ) : null}
     </SafeAreaView>
@@ -333,6 +387,7 @@ type RoutineListHeaderProps = Readonly<{
   search: string;
   onSearchChange: (value: string) => void;
   onSearchSubmit: () => void;
+  onJams: () => void;
   onNewRoutine: () => void;
   saved: boolean;
   listPending: boolean;
@@ -349,6 +404,7 @@ function RoutineListHeader({
   search,
   onSearchChange,
   onSearchSubmit,
+  onJams,
   onNewRoutine,
   saved,
   listPending,
@@ -366,17 +422,30 @@ function RoutineListHeader({
   return (
     <View style={ui.gap}>
       <ScreenHeader title={getTranslation(language)('training.workouts_263b45')}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={getTranslation(language)('training.newRoutine_128760')}
-          onPress={onNewRoutine}
-          style={({ pressed }) => [styles.create, { opacity: pressed ? 0.55 : 1 }]}
-        >
-          <Feather name="plus" size={24} color={p['brand-ink']} />
-          <Text style={[textStyles.label, { color: p['brand-ink'] }]}>
-            {getTranslation(language)('training.routine_ce7cd4')}
-          </Text>
-        </Pressable>
+        <View style={{ flexDirection: 'row', gap: spacing['space-3'] }}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={getTranslation(language)('jams.jams')}
+            onPress={onJams}
+            style={({ pressed }) => [styles.create, { opacity: pressed ? 0.55 : 1 }]}
+          >
+            <MaterialIcons name="groups" size={24} color={p['brand-ink']} />
+            <Text style={[textStyles.label, { color: p['brand-ink'] }]}>
+              {getTranslation(language)('jams.jams')}
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={getTranslation(language)('training.newRoutine_128760')}
+            onPress={onNewRoutine}
+            style={({ pressed }) => [styles.create, { opacity: pressed ? 0.55 : 1 }]}
+          >
+            <Feather name="plus" size={24} color={p['brand-ink']} />
+            <Text style={[textStyles.label, { color: p['brand-ink'] }]}>
+              {getTranslation(language)('training.routine_ce7cd4')}
+            </Text>
+          </Pressable>
+        </View>
       </ScreenHeader>
       <TextField
         accessibilityLabel={getTranslation(language)('training.searchRoutines_240da1')}
