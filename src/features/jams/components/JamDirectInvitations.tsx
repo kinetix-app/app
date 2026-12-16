@@ -12,13 +12,7 @@ import { getTranslation } from '@/i18n/catalog';
 import { useLanguage } from '@/i18n/Language';
 import { ApiError } from '@/services/apiClient';
 import { spacing, textStyles, usePalette } from '@/theme/tokens';
-import {
-  jamKey,
-  jamsApi,
-  jamsKey,
-  jamDirectInvitationsKey,
-  jamInvitableFriendsKey,
-} from '../api';
+import { jamKey, jamsApi, jamsKey, jamDirectInvitationsKey, jamInvitableFriendsKey } from '../api';
 import type { JamInvitableFriend } from '../schemas';
 import { jamErrorMessage, jamTime } from './JamScreen';
 
