@@ -1,15 +1,16 @@
 import { getTranslation } from '@/i18n/catalog';
 import { useLanguage, type Language } from '@/i18n/Language';
 import React, { useRef, useState } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { TextField } from '@/components/TextField';
 import { Button, IconButton, ui } from '@/features/training/components/ui';
 import { useHardwareBack } from '@/hooks/useHardwareBack';
 import { ApiError } from '@/services/apiClient';
-import { spacing, textStyles, usePalette } from '@/theme/tokens';
+import { textStyles, usePalette } from '@/theme/tokens';
 import { feedApi } from '../api';
 import { MAX_POST_CAPTION, MAX_POST_DESCRIPTION, type Post } from '../schemas';
+import { DiscardDialog } from './DiscardDialog';
 
 type EditPostScreenProps = Readonly<{
   post: Post;
@@ -157,25 +158,14 @@ export function EditPostScreen({ post, active, onClose, onSaved, onGone }: EditP
           }}
         />
       </ScrollView>
-      <Modal
+      <DiscardDialog
         visible={discardOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setDiscardOpen(false)}
-      >
-        <View style={[styles.scrim, { backgroundColor: p.scrim }]}>
-          <View
-            accessibilityViewIsModal
-            style={[ui.card, styles.dialog, { backgroundColor: p['surface-200'] }]}
-          >
-            <Text accessibilityRole="header" style={[ui.heading, { color: p.ink }]}>
-              {t('feed.discardYourChanges')}
-            </Text>
-            <Button title={t('feed.keepEditing')} secondary onPress={() => setDiscardOpen(false)} />
-            <Button title={t('feed.discard')} tone="danger" onPress={onClose} />
-          </View>
-        </View>
-      </Modal>
+        title={t('feed.discardYourChanges')}
+        keepLabel={t('feed.keepEditing')}
+        discardLabel={t('feed.discard')}
+        onKeep={() => setDiscardOpen(false)}
+        onDiscard={onClose}
+      />
     </SafeAreaView>
   );
 }
@@ -186,8 +176,3 @@ export function saveErrorMessage(error: unknown, language: Language = 'en') {
     return t('feed.aPostWithoutAWorkoutOrPhotosNeedsText');
   return t('feed.couldNotSaveYourChangesTryAgain');
 }
-
-const styles = StyleSheet.create({
-  scrim: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing['space-6'] },
-  dialog: { width: '100%', maxWidth: 420 },
-});

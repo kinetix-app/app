@@ -4,7 +4,7 @@ import { Feather } from '@expo/vector-icons';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import type * as ImagePicker from 'expo-image-picker';
 import React, { useRef, useState } from 'react';
-import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getMaxImageUploadMb } from '@/config/environment';
 import { useHardwareBack } from '@/hooks/useHardwareBack';
@@ -30,6 +30,7 @@ import {
   type PostVisibility,
   type WorkoutSummary,
 } from '../schemas';
+import { DiscardDialog } from './DiscardDialog';
 import { LeagueResultCard } from './LeagueResultCard';
 
 type ShareWorkoutScreenProps = Readonly<{
@@ -375,29 +376,14 @@ export function ShareWorkoutScreen({
           }}
         />
       </ScrollView>
-      <Modal
+      <DiscardDialog
         visible={discardOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setDiscardOpen(false)}
-      >
-        <View style={[styles.scrim, { backgroundColor: p.scrim }]}>
-          <View
-            accessibilityViewIsModal
-            style={[ui.card, styles.dialog, { backgroundColor: p['surface-200'] }]}
-          >
-            <Text accessibilityRole="header" style={[ui.heading, { color: p.ink }]}>
-              {t('socialAdditional.discardThisPost_8aae79')}
-            </Text>
-            <Button
-              title={t('socialAdditional.keepEditing_ba7ea4')}
-              secondary
-              onPress={() => setDiscardOpen(false)}
-            />
-            <Button title={t('socialAdditional.discard_671592')} tone="danger" onPress={onClose} />
-          </View>
-        </View>
-      </Modal>
+        title={t('socialAdditional.discardThisPost_8aae79')}
+        keepLabel={t('socialAdditional.keepEditing_ba7ea4')}
+        discardLabel={t('socialAdditional.discard_671592')}
+        onKeep={() => setDiscardOpen(false)}
+        onDiscard={onClose}
+      />
       {detailSessionId !== null ? (
         <SessionWorkoutDetailModal
           accountId={accountId}
@@ -875,8 +861,6 @@ export function shareErrorMessage(
 }
 
 const styles = StyleSheet.create({
-  scrim: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing['space-6'] },
-  dialog: { width: '100%', maxWidth: 420 },
   photos: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing['space-3'] },
   together: {
     flexDirection: 'row',
