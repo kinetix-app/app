@@ -45,6 +45,7 @@ export function Button({
         borderColor: tone === 'danger' ? p.danger : background,
         alignItems: 'center',
         justifyContent: 'center',
+        overflow: 'hidden',
         opacity: disabled || pressed ? 0.55 : 1,
       })}
     >

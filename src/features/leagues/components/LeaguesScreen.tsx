@@ -49,6 +49,7 @@ import { LeagueResults } from './LeagueResults';
 import { LeagueScoreHistory } from './LeagueScoreHistory';
 import { LeagueScoringSettings } from './LeagueScoringSettings';
 import { LeagueStandings } from './LeagueStandings';
+import { InvitePerson, IncomingLeagueInvitations } from './DirectInvitations';
 
 type LeagueListItemData = Awaited<ReturnType<typeof leaguesApi.list>>[number];
 
@@ -165,12 +166,14 @@ function handlesLeagueBack(
 export function LeaguesScreen({
   accountId,
   initialInvitation,
+  initialLeagueId,
   active = true,
   onFullScreenChange,
   onShareResult,
 }: Readonly<{
   accountId: number;
   initialInvitation?: string;
+  initialLeagueId?: number;
   active?: boolean;
   onFullScreenChange?: (open: boolean) => void;
   onShareResult?: (draft: ComposeLeagueResult) => void;
@@ -180,7 +183,7 @@ export function LeaguesScreen({
   const p = usePalette();
   const cache = useQueryClient();
   const key = ['leagues', accountId];
-  const [selected, setSelected] = useState<number | null>(null);
+  const [selected, setSelected] = useState<number | null>(initialLeagueId ?? null);
   const [mode, setMode] = useState<'list' | 'create'>('list');
   const [step, setStep] = useState(0);
   const [penalties, setPenalties] = useState<string[]>([]);
@@ -645,12 +648,15 @@ export function LeaguesScreen({
             }
             inviteAction={
               isAdmin ? (
-                <LeagueIconButton
-                  label={getTranslation(language)('socialAdditional.generateInvitation_3e4586')}
-                  icon="link-outline"
-                  disabled={pending}
-                  onPress={() => generate.mutate()}
-                />
+                <View style={{ flexDirection: 'row' }}>
+                  <InvitePerson accountId={accountId} leagueId={league.id} />
+                  <LeagueIconButton
+                    label={getTranslation(language)('socialAdditional.generateInvitation_3e4586')}
+                    icon="link-outline"
+                    disabled={pending}
+                    onPress={() => generate.mutate()}
+                  />
+                </View>
               ) : undefined
             }
           >
@@ -840,6 +846,7 @@ export function LeaguesScreen({
         <Text accessibilityRole="header" style={[textStyles['title-md'], { color: p.ink }]}>
           {getTranslation(language)('socialAdditional.yourLeagues_e4999e')}
         </Text>
+        <IncomingLeagueInvitations accountId={accountId} />
         {renderLeagueList()}
       </>
     );

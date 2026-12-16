@@ -5,7 +5,8 @@ import { Pressable, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { TextField } from '@/components/TextField';
 import { radii, spacing, sizes, textStyles, usePalette } from '@/theme/tokens';
-import { formatCardioDuration, formatCardioTime } from '../cardio';
+import { formatCardioTime } from '../cardio';
+import { setPlaceholders } from '../sessionPresentation';
 import type { ActualSet } from '../sessionDraft';
 import { displayWeight } from '../sessionDraft';
 import { validWeight, type WeightUnit } from '../schemas';
@@ -80,11 +81,7 @@ export function SetFields({
                 editable={!disabled}
                 value={displayWeight(set.value, set.unit, unit)}
                 maxLength={20}
-                placeholder={
-                  guidance?.weightKg != null
-                    ? Number(displayWeight(guidance.weightKg, 'kg', unit)).toFixed(2)
-                    : unit
-                }
+                placeholder={setPlaceholders(guidance, false, unit).first}
                 inputStyle={{ textAlign: 'center' }}
                 onChangeText={(value) => onChange({ ...set, value, unit })}
               />
@@ -98,7 +95,7 @@ export function SetFields({
                 editable={!disabled}
                 value={set.reps}
                 maxLength={10}
-                placeholder={guidance?.reps != null ? String(guidance.reps) : 'reps'}
+                placeholder={setPlaceholders(guidance, false, unit).second}
                 inputStyle={{ textAlign: 'center' }}
                 onChangeText={(reps) => onChange({ ...set, reps })}
               />
@@ -151,7 +148,7 @@ function CardioInputs({ set, label, disabled, onChange, guidance }: CardioFieldP
           keyboardType="decimal-pad"
           editable={!disabled}
           value={set.distance ?? ''}
-          placeholder={guidance?.distanceKm ?? 'km'}
+          placeholder={setPlaceholders(guidance, true).first}
           inputStyle={{ textAlign: 'center' }}
           onChangeText={(distance) => onChange({ ...set, distance })}
         />
@@ -167,11 +164,7 @@ function CardioInputs({ set, label, disabled, onChange, guidance }: CardioFieldP
           keyboardType="number-pad"
           editable={!disabled}
           value={time}
-          placeholder={
-            guidance?.durationSeconds != null
-              ? formatCardioDuration(guidance.durationSeconds)
-              : 'mm:ss'
-          }
+          placeholder={setPlaceholders(guidance, true).second}
           containerStyle={{ paddingHorizontal: spacing['space-2'] }}
           inputStyle={{
             ...textStyles['body-sm'],

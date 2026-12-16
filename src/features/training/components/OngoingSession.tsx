@@ -26,7 +26,10 @@ export function OngoingSession() {
   const [discard, setDiscard] = useState(false);
   const [finishPrompt, setFinishPrompt] = useState(false);
   const [actions, setActions] = useState(false);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [fallbackSelected, setFallbackSelected] = useState<string | null>(null);
+  const selected = typeof session.setSelected === 'function' ? session.selected : fallbackSelected;
+  const setSelected =
+    typeof session.setSelected === 'function' ? session.setSelected : setFallbackSelected;
   const [details, setDetails] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
   const formCheck = useOptionalFormCheck();
@@ -71,18 +74,11 @@ export function OngoingSession() {
       sets: value.sets.filter((old) => old.id !== setId),
     }));
   }
-  async function confirmSet(slot: SessionDraft['exercises'][number], setId: string, index: number) {
+  async function confirmSet(slot: SessionDraft['exercises'][number], setId: string) {
     if (!draft) return;
     const set = slot.sets.find((value) => value.id === setId);
     if (!set) return;
-    const completesExercise =
-      !set.saved && slot.sets.every((other) => other.id === setId || other.saved);
-    const saved = await session.saveSet(slot.id, setId);
-    if (!saved || !completesExercise) return;
-    const next = [...draft.exercises.slice(index + 1), ...draft.exercises.slice(0, index)].find(
-      (exercise) => exercise.sets.some((value) => !value.saved),
-    );
-    setSelected(next?.id ?? null);
+    await session.saveSet(slot.id, setId);
   }
   function renderSets(slot: SessionDraft['exercises'][number], index: number) {
     if (!draft) return null;
@@ -99,7 +95,7 @@ export function OngoingSession() {
               number={i + 1}
               guidance={slot.guidance[i]}
               saved={set.saved}
-              onConfirm={() => void confirmSet(slot, set.id, index)}
+              onConfirm={() => void confirmSet(slot, set.id)}
               unit="kg"
               disabled={locked}
               onChange={(next) => updateSet(slot.id, set.id, next)}

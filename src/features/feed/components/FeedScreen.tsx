@@ -5,8 +5,8 @@ import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import React, { useCallback, useEffect, useState } from 'react';
 import { FlatList, Modal, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScreenHeader, ScreenHeaderActionSlot } from '@/components/ScreenHeader';
 import { AnimatedTextSelector } from '@/components/AnimatedTextSelector';
-import { ScreenHeader } from '@/components/ScreenHeader';
 import { Button, IconButton, Loading, ui } from '@/features/training/components/ui';
 import { useHardwareBack } from '@/hooks/useHardwareBack';
 import { ApiError } from '@/services/apiClient';
@@ -404,6 +404,7 @@ function FeedHeader({
             bare
             onPress={onCreate}
           />
+          <ScreenHeaderActionSlot />
           {profileButton}
         </View>
       </ScreenHeader>

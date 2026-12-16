@@ -62,6 +62,7 @@ export function TextField({
       <TextInput
         {...input}
         editable={editable}
+        showSoftInputOnFocus
         placeholderTextColor={placeholderTextColor ?? p['ink-muted']}
         selectionColor={selectionColor ?? p.brand}
         underlineColorAndroid={underlineColorAndroid ?? 'transparent'}

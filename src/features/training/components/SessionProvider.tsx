@@ -1,5 +1,4 @@
 import { useLanguage } from '@/i18n/Language';
-import { cardioInput } from '../cardio';
 import React, {
   createContext,
   useCallback,
@@ -21,12 +20,16 @@ import {
   type SessionDraft,
   type SharedWorkoutSeed,
 } from '../sessionDraft';
+import { nextPendingExercise, resolveSetForSave } from '../sessionPresentation';
 import { sessionStorage } from '../sessionStorage';
+import { useWorkoutNotificationSync } from '../useWorkoutNotificationSync';
 import { randomUUID } from 'expo-crypto';
-import { validWeight, type Routine, type ExerciseSummary } from '../schemas';
+import { type Routine, type ExerciseSummary } from '../schemas';
 
 type Controller = {
   accountId: number;
+  selected: string | null;
+  setSelected: (id: string | null) => void;
   draft: SessionDraft | null;
   ready: boolean;
   pending: boolean;
@@ -102,6 +105,8 @@ export function SessionProvider({
     finishedListener.current = onFinished;
   }, [onFinished]);
   const [draft, setDraft] = useState<SessionDraft | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [lastCompletedSlotId, setLastCompletedSlotId] = useState<string | null>(null);
   const current = useRef<SessionDraft | null>(null);
   const [ready, setReady] = useState(false);
   const [pending, setPending] = useState(false);
@@ -116,6 +121,17 @@ export function SessionProvider({
   const install = useCallback((value: SessionDraft | null) => {
     current.current = value;
     setDraft(value);
+    if (!value) {
+      setSelected(null);
+      setLastCompletedSlotId(null);
+    } else {
+      setSelected((prev) =>
+        prev && value.exercises.some((slot) => slot.id === prev) ? prev : null,
+      );
+      setLastCompletedSlotId((prev) =>
+        prev && value.exercises.some((slot) => slot.id === prev) ? prev : null,
+      );
+    }
   }, []);
   const restore = useCallback(
     async (signal?: AbortSignal) => {
@@ -293,36 +309,10 @@ export function SessionProvider({
       if (!value || value.frozen || busy.current) return false;
       const slot = value.exercises.find((slot) => slot.id === slotId);
       const index = slot?.sets.findIndex((set) => set.id === setId) ?? -1;
-      const original = slot?.sets[index];
-      if (!original) return false;
-      const guidance = slot?.guidance[index];
-      const useSuggestedWeight =
-        slot?.exercise.activity_type !== 'cardio' &&
-        !original.saved &&
-        original.value === '' &&
-        guidance?.weightKg != null;
-      const target = original.saved
-        ? original
-        : {
-            ...original,
-            value: useSuggestedWeight ? Number(guidance.weightKg).toFixed(2) : original.value,
-            unit: useSuggestedWeight ? ('kg' as const) : original.unit,
-            reps:
-              slot?.exercise.activity_type !== 'cardio' &&
-              original.reps === '' &&
-              guidance?.reps != null
-                ? String(guidance.reps)
-                : original.reps,
-          };
-      if (
-        !target.saved &&
-        (slot?.exercise.activity_type === 'cardio'
-          ? !cardioInput(target)
-          : !validWeight(target.value, target.unit) ||
-            !/^\d+$/.test(target.reps) ||
-            Number(target.reps) < 1 ||
-            Number(target.reps) > 2147483647)
-      ) {
+      const resolution = slot && index >= 0 ? resolveSetForSave(slot, index) : null;
+      if (!slot || !resolution) return false;
+      const { original, target, valid } = resolution;
+      if (!valid) {
         setError('setValues');
         return false;
       }
@@ -336,7 +326,9 @@ export function SessionProvider({
           ),
         }));
       }
-      return await syncValue({
+      const completesExercise =
+        !original.saved && slot.sets.every((set) => set.id === setId || set.saved);
+      const saved = await syncValue({
         ...value,
         exercises: value.exercises.map((slot) =>
           slot.id !== slotId
@@ -376,6 +368,11 @@ export function SessionProvider({
               },
         ),
       });
+      if (saved && completesExercise) {
+        setLastCompletedSlotId(slotId);
+        setSelected(nextPendingExercise(value, slotId));
+      }
+      return saved;
     },
     [change, syncValue],
   );
@@ -581,9 +578,19 @@ export function SessionProvider({
       return false;
     }
   }, [accountId, onSignOut, install, showStorageError]);
+  useWorkoutNotificationSync({
+    draft,
+    selectedSlotId: selected,
+    lastCompletedSlotId,
+    language,
+    pending,
+    saveSet,
+  });
   const value = useMemo(
     () => ({
       accountId,
+      selected,
+      setSelected,
       draft,
       ready,
       pending,
@@ -603,6 +610,7 @@ export function SessionProvider({
     }),
     [
       accountId,
+      selected,
       draft,
       ready,
       pending,

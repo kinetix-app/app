@@ -33,9 +33,12 @@ import {
   SetupButton,
 } from '@/features/accounts';
 import { FeedScreen } from '@/features/feed';
+import { NotificationInbox } from '@/features/notifications/Inbox';
+import { ScreenHeaderAction } from '@/components/ScreenHeader';
 import { countLabel } from '@/features/feed/format';
 import { FriendsScreen, friendsApi, requestsKey } from '@/features/friends';
 import { LeaguesScreen } from '@/features/leagues';
+import { PushNotificationsProvider, useOptionalPushNotifications } from '@/features/notifications';
 import { clearJamLink, pendingJamLink, subscribeJamLink } from '@/features/jams';
 import type { ComposeLeagueResult } from '@/features/leagues/schemas';
 import { FormCheckProvider } from '@/features/formcheck';
@@ -106,6 +109,7 @@ function HomeNavigation({
   const loggingOut = useRef(false);
   const p = usePalette();
   const session = useSession();
+  const pushNotifications = useOptionalPushNotifications();
   const [tab, setTab] = useState<HomeTab>(initialTab);
   const [routineEditing, setRoutineEditing] = useState(false);
   // A Jam link opens on the Workout tab, which shows the invitation.
@@ -172,7 +176,10 @@ function HomeNavigation({
     setSigningOut(true);
     setSignOutError('');
     try {
-      const success = await session.signOut();
+      const pushUnregistered = pushNotifications
+        ? await pushNotifications.unregisterForSignOut()
+        : true;
+      const success = pushUnregistered ? await session.signOut() : false;
       if (!success)
         setSignOutError(getTranslation(language)('accountsUi.could_not_sign_out_please_try_again'));
     } catch {
@@ -400,7 +407,11 @@ function HomeNavigation({
             accessibilityElementsHidden={tab !== item}
             importantForAccessibility={tab !== item ? 'no-hide-descendants' : 'auto'}
           >
-            {renderTabContent(item)}
+            <ScreenHeaderAction.Provider
+              value={item === 'home' ? <NotificationInbox accountId={accountId} /> : null}
+            >
+              {renderTabContent(item)}
+            </ScreenHeaderAction.Provider>
           </View>
         ))}
       </SessionHost>
@@ -543,16 +554,18 @@ function AccountGate({
         onSignOut={onSignOut}
         onFinished={setFinishedSessionId}
       >
-        <FormCheckHost accountId={accountId}>
-          <HomeNavigation
-            account={account}
-            initialTab={initialTab}
-            initialInvitation={initialInvitation}
-            onAccount={saved}
-            finishedSessionId={finishedSessionId}
-            onDismissFinished={() => setFinishedSessionId(null)}
-          />
-        </FormCheckHost>
+        <PushNotificationsProvider accountId={accountId}>
+          <FormCheckHost accountId={accountId}>
+            <HomeNavigation
+              account={account}
+              initialTab={initialTab}
+              initialInvitation={initialInvitation}
+              onAccount={saved}
+              finishedSessionId={finishedSessionId}
+              onDismissFinished={() => setFinishedSessionId(null)}
+            />
+          </FormCheckHost>
+        </PushNotificationsProvider>
       </SessionProvider>
     </LanguageProvider>
   );

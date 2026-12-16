@@ -6,6 +6,7 @@ expo-env.d.ts
 *.tsbuildinfo
 /android/
 /ios/
+modules/*/android/build/
 .kotlin/
 .metro-health-check*
 .DS_Store
@@ -22,6 +23,8 @@ yarn-error.*
 *.key
 *.pem
 *.mobileprovision
+google-services.json
+GoogleService-Info.plist
 *.orig.*
 coverage/
 .scannerwork/

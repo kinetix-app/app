@@ -57,6 +57,7 @@
       ],
       "expo-font",
       "expo-status-bar",
+      "./plugins/withAndroidFirebasePush",
       "expo-audio",
       "expo-asset"
     ],
