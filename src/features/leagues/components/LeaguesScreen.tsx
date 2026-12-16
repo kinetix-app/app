@@ -493,6 +493,11 @@ export function LeaguesScreen({
           onBack={back}
           disabled={pending}
           onOpen={!information && detail.data ? openInformation : undefined}
+          inviteAction={
+            !information && detail.data?.role === 'admin' ? (
+              <InvitePerson accountId={accountId} leagueId={selected} />
+            ) : undefined
+          }
           enlargePicture={!editing}
           navigationLabel={navigationLabel}
           onEdit={information && !editing && detail.data?.role === 'admin' ? beginEdit : undefined}
@@ -648,8 +653,7 @@ export function LeaguesScreen({
             }
             inviteAction={
               isAdmin ? (
-                <View style={{ flexDirection: 'row' }}>
-                  <InvitePerson accountId={accountId} leagueId={league.id} />
+                <View style={{ flexDirection: 'row', gap: spacing['space-2'] }}>
                   <LeagueIconButton
                     label={getTranslation(language)('socialAdditional.generateInvitation_3e4586')}
                     icon="link-outline"
@@ -846,7 +850,7 @@ export function LeaguesScreen({
         <Text accessibilityRole="header" style={[textStyles['title-md'], { color: p.ink }]}>
           {getTranslation(language)('socialAdditional.yourLeagues_e4999e')}
         </Text>
-        <IncomingLeagueInvitations accountId={accountId} />
+        <IncomingLeagueInvitations accountId={accountId} onJoined={openInvitedLeague} />
         {renderLeagueList()}
       </>
     );

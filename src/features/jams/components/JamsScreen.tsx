@@ -8,6 +8,7 @@ import { Failure, IconButton, Loading, ui } from '@/features/training/components
 import { useHardwareBack } from '@/hooks/useHardwareBack';
 import { radii, spacing, textStyles, usePalette } from '@/theme/tokens';
 import { jamsApi, jamsKey } from '../api';
+import { IncomingJamInvitations } from './JamDirectInvitations';
 import { jamTime } from './JamScreen';
 
 /** The account's recent Jams, open ones first in time order from the server. */
@@ -50,6 +51,7 @@ export function JamsScreen({
             <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
               {t('jams.jamsExplanation')}
             </Text>
+            <IncomingJamInvitations accountId={accountId} onJoined={onOpen} />
             {jams.isPending ? <Loading /> : null}
             {jams.isError ? <Failure error={jams.error} retry={() => void jams.refetch()} /> : null}
           </View>

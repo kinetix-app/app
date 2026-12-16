@@ -11,7 +11,16 @@ import { Button, IconButton } from '@/features/training/components/ui';
 import { PersonScreen } from '@/features/friends';
 import { CommentsScreen } from '@/features/feed/components/CommentsScreen';
 import { LeaguesScreen } from '@/features/leagues';
+import { LeagueNotificationResult } from '@/features/leagues/components/LeagueNotificationResult';
 import { DirectInvitationDetail } from '@/features/leagues/components/DirectInvitations';
+import { JamDirectInvitationDetail } from '@/features/jams/components/JamDirectInvitations';
+import { JamScreen, type JamWorkoutActions } from '@/features/jams/components/JamScreen';
+import { rememberOpenJam } from '@/features/jams/pendingLink';
+import {
+  clearNotificationUrl,
+  pendingNotificationUrl,
+  subscribeNotificationUrl,
+} from './pendingNotificationLink';
 import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
 import { ScreenHeader } from '@/components/ScreenHeader';
 
@@ -31,7 +40,20 @@ const eventIcons: Record<string, React.ComponentProps<typeof Feather>['name']> =
   friend_request: 'user-plus',
   friend_accepted: 'user-check',
   league: 'award',
+  league_invitation: 'award',
+  league_accepted: 'award',
+  league_round_result: 'award',
+  league_penalty: 'flag',
   jam: 'users',
+  jam_invitation: 'users',
+  jam_ended: 'users',
+};
+
+const closedJamWorkoutActions: JamWorkoutActions = {
+  activeDraft: false,
+  available: false,
+  start: async () => false,
+  resume: () => {},
 };
 
 export function NotificationInbox({ accountId }: { accountId: number }) {
@@ -58,20 +80,28 @@ export function NotificationInbox({ accountId }: { accountId: number }) {
             'post_comment',
             'league_invitation',
             'league_accepted',
+            'league_round_result',
+            'league_penalty',
+            'jam_invitation',
+            'jam_ended',
           ].includes(kind)
         )
           return;
+        const usesEntityTarget =
+          kind.startsWith('post_') || kind.startsWith('league_') || kind.startsWith('jam_');
+        if (usesEntityTarget && (!Number.isSafeInteger(postTarget) || postTarget <= 0)) return;
+        const systemEvent = kind === 'league_round_result' || kind === 'league_penalty';
         if (
-          (kind.startsWith('post_') || kind.startsWith('league_')) &&
-          (!Number.isSafeInteger(postTarget) || postTarget <= 0)
+          recipient !== accountId ||
+          (!systemEvent && (!Number.isSafeInteger(actor) || actor <= 0))
         )
           return;
-        if (recipient !== accountId || !Number.isSafeInteger(actor) || actor <= 0) return;
+        clearNotificationUrl(url);
         setTarget({
           id: 0,
-          actor_id: actor,
+          actor_id: systemEvent ? null : actor,
           actor_name: null,
-          target_id: kind.startsWith('post_') || kind.startsWith('league_') ? postTarget : actor,
+          target_id: usesEntityTarget ? postTarget : actor,
           kind,
           created_at: new Date().toISOString(),
           read_at: null,
@@ -81,9 +111,14 @@ export function NotificationInbox({ accountId }: { accountId: number }) {
         /* Ignore unrelated or malformed links. */
       }
     };
+    open(pendingNotificationUrl());
     void Linking.getInitialURL().then(open);
     const subscription = Linking.addEventListener('url', ({ url }) => open(url));
-    return () => subscription.remove();
+    const unsubscribePending = subscribeNotificationUrl(() => open(pendingNotificationUrl()));
+    return () => {
+      subscription.remove();
+      unsubscribePending();
+    };
   }, [accountId]);
   const count = useQuery({
     queryKey: [...key, 'count'],
@@ -116,7 +151,11 @@ export function NotificationInbox({ accountId }: { accountId: number }) {
         league: 'hay novedades en tu liga',
         league_invitation: 'te ha invitado a una liga',
         league_accepted: 'ha aceptado tu invitación a la liga',
+        league_round_result: 'Ya están disponibles los resultados de la ronda',
+        league_penalty: 'Se te ha asignado una penalización',
         jam: 'hay novedades en tu Jam',
+        jam_invitation: 'te ha invitado a una Jam',
+        jam_ended: 'ha finalizado la Jam para todos',
       }
     : {
         friend_request: 'sent you a friend request',
@@ -126,7 +165,11 @@ export function NotificationInbox({ accountId }: { accountId: number }) {
         league: 'there is an update in your league',
         league_invitation: 'invited you to a league',
         league_accepted: 'accepted your league invitation',
+        league_round_result: 'Round results are available',
+        league_penalty: 'A penalty was assigned to you',
         jam: 'there is an update in your Jam',
+        jam_invitation: 'invited you to a Jam',
+        jam_ended: 'ended the Jam for everyone',
       };
   const back = () => setTarget(null);
   return (
@@ -168,7 +211,42 @@ export function NotificationInbox({ accountId }: { accountId: number }) {
           ) : target?.kind.startsWith('post_') ? (
             <CommentsScreen accountId={accountId} postId={target.target_id} onBack={back} />
           ) : target?.kind === 'league_invitation' ? (
-            <DirectInvitationDetail accountId={accountId} id={target.target_id} onBack={back} />
+            <DirectInvitationDetail
+              accountId={accountId}
+              id={target.target_id}
+              onBack={back}
+              onAccepted={(leagueId) =>
+                setTarget((current) =>
+                  current ? { ...current, kind: 'league_accepted', target_id: leagueId } : null,
+                )
+              }
+            />
+          ) : target?.kind === 'jam_invitation' ? (
+            <JamDirectInvitationDetail
+              accountId={accountId}
+              id={target.target_id}
+              onBack={back}
+              onJoined={(jamId) => {
+                setVisible(false);
+                setTarget(null);
+                rememberOpenJam(jamId);
+              }}
+            />
+          ) : target?.kind === 'jam_ended' ? (
+            <JamScreen
+              accountId={accountId}
+              jamId={target.target_id}
+              active
+              workoutActions={closedJamWorkoutActions}
+              onBack={back}
+            />
+          ) : target?.kind === 'league_round_result' || target?.kind === 'league_penalty' ? (
+            <LeagueNotificationResult
+              accountId={accountId}
+              resultId={target.target_id}
+              penalty={target.kind === 'league_penalty'}
+              onBack={back}
+            />
           ) : target?.kind === 'league' || target?.kind === 'league_accepted' ? (
             <>
               <Button title={es ? 'Volver' : 'Back'} onPress={back} />
@@ -318,7 +396,9 @@ export function NotificationInbox({ accountId }: { accountId: number }) {
                       <View style={{ flex: 1, gap: spacing['space-1'] }}>
                         <Text style={[textStyles.body, { color: p.ink }]}>
                           <Text style={{ fontWeight: '700' }}>
-                            {item.actor_name ?? (es ? 'Una persona' : 'Someone')}
+                            {item.kind === 'league_round_result' || item.kind === 'league_penalty'
+                              ? ''
+                              : (item.actor_name ?? (es ? 'Una persona' : 'Someone'))}
                           </Text>{' '}
                           {events[item.kind] ?? item.kind}
                         </Text>
