@@ -692,5 +692,62 @@
         "tip": "Count «one, two» on the way down."
       }
     ]
+  },
+  {
+    "id": "crunch",
+    "specId": "crunch",
+    "name": "Crunch",
+    "exerciseNames": ["crunch", "crunch floor", "crunches", "floor crunch"],
+    "camera": {
+      "view": "side",
+      "hint": "Place your phone on the floor 2 m to your side, with you in frame from head to feet.",
+      "checklist": ["Full body", "Side view", "Good light"]
+    },
+    "checks": [
+      {
+        "id": "range",
+        "label": "Range",
+        "title": {
+          "one": "Rep {reps} barely left the floor",
+          "other": "Reps {reps} barely left the floor"
+        },
+        "explanation": "Your shoulder blades did not lift off the floor.",
+        "repLabel": "Short",
+        "tip": "Curl up until your shoulder blades leave the floor."
+      },
+      {
+        "id": "situp",
+        "label": "Top",
+        "title": {
+          "one": "Rep {reps} became a sit-up",
+          "other": "Reps {reps} became sit-ups"
+        },
+        "explanation": "You sat almost all the way up, so your hip flexors took over.",
+        "repLabel": "Sit-up",
+        "tip": "Stop once your shoulder blades are off the floor."
+      },
+      {
+        "id": "neck",
+        "label": "Neck",
+        "title": {
+          "one": "Rep {reps} pulled the neck",
+          "other": "Reps {reps} pulled the neck"
+        },
+        "explanation": "Your chin dropped to your chest, so your neck led the movement.",
+        "repLabel": "Neck",
+        "tip": "Keep a fist between chin and chest and lift with your abs."
+      },
+      {
+        "id": "tempo",
+        "label": "Tempo",
+        "title": {
+          "one": "Rep {reps} dropped back too fast",
+          "other": "Reps {reps} dropped back too fast"
+        },
+        "explanation": "You fell back instead of lowering with control.",
+        "repLabel": "Fast",
+        "tip": "Lower slowly, without dropping back."
+      }
+    ]
   }
 ]

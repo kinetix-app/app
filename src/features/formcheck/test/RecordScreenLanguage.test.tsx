@@ -2,7 +2,7 @@ import React from 'react';
 import { render, screen } from '@testing-library/react-native';
 import { LanguageProvider } from '@/i18n/Language';
 import { RecordScreen } from '../components/RecordScreen';
-import { profileById } from '../profiles';
+import { formCheckProfiles, profileById } from '../profiles';
 
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: jest.requireActual('react-native').View,
@@ -43,3 +43,13 @@ test('a new exercise without a hard-coded hint uses its spec camera text in Span
   renderIn('es', 'triceps-dip');
   expect(screen.getByText(/a la altura del banco/)).toBeTruthy();
 });
+
+test.each(formCheckProfiles.map((profile) => [profile.id]))(
+  '%s shows every checklist chip in Spanish',
+  (profileId) => {
+    renderIn('es', profileId);
+    for (const item of profileById(profileId)!.camera.checklist) {
+      expect(screen.queryByText(item)).toBeNull();
+    }
+  },
+);

@@ -46,6 +46,7 @@ describe('profiles and engine specs', () => {
     expect(profileForExercise('Front Raise')?.id).toBe('front-raise');
     expect(profileForExercise('Lateral Raise')?.id).toBe('lateral-raise');
     expect(profileForExercise('Hip Thrusts')?.id).toBe('hip-thrust');
+    expect(profileForExercise('Crunch Floor')?.id).toBe('crunch');
   });
 
   it.each([
