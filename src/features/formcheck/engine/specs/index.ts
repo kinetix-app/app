@@ -3,6 +3,7 @@ import backSquat from './back_squat.json';
 import dumbbellRow from './dumbbell_row.json';
 import frontRaise from './front_raise.json';
 import hammerCurl from './hammer_curl.json';
+import hipThrust from './hip_thrust.json';
 import lateralRaise from './lateral_raise.json';
 import pushUp from './push_up.json';
 import seatedShoulderPress from './seated_shoulder_press.json';
@@ -30,6 +31,7 @@ const raw = {
   triceps_dip: tricepsDip,
   front_raise: frontRaise,
   lateral_raise: lateralRaise,
+  hip_thrust: hipThrust,
 };
 
 /** Variants of the specs above (model/specs/variants), keyed by their id. */
