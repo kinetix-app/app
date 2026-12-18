@@ -488,5 +488,73 @@
         "tip": "Count «one, two» on the way down."
       }
     ]
+  },
+  {
+    "id": "front-raise",
+    "specId": "front_raise",
+    "name": "Front raise",
+    "exerciseNames": ["front raise", "dumbbell front raise"],
+    "camera": {
+      "view": "side",
+      "hint": "Place your phone 2 m to your side, with your working arm toward it and you in frame from head to knees.",
+      "checklist": ["Working arm toward the phone", "Side view", "Good light"]
+    },
+    "checks": [
+      {
+        "id": "height",
+        "label": "Height",
+        "title": {
+          "one": "Rep {reps} stopped below shoulder height",
+          "other": "Reps {reps} stopped below shoulder height"
+        },
+        "explanation": "Your arm did not get up to shoulder level.",
+        "repLabel": "Low",
+        "tip": "Lift the dumbbell to shoulder height."
+      },
+      {
+        "id": "too_high",
+        "label": "Top",
+        "title": {
+          "one": "Rep {reps} went above the shoulder",
+          "other": "Reps {reps} went above the shoulder"
+        },
+        "explanation": "Your arm rose well past parallel to the floor.",
+        "repLabel": "High",
+        "tip": "Stop when your arm is parallel to the floor."
+      },
+      {
+        "id": "swing",
+        "label": "Torso",
+        "title": {
+          "one": "Rep {reps} swung the torso",
+          "other": "Reps {reps} swung the torso"
+        },
+        "explanation": "Your torso leaned back to help lift the weight.",
+        "repLabel": "Swing",
+        "tip": "Keep your torso still and use a lighter weight if needed."
+      },
+      {
+        "id": "elbow",
+        "label": "Elbow",
+        "title": {
+          "one": "Rep {reps} bent the elbow",
+          "other": "Reps {reps} bent the elbow"
+        },
+        "explanation": "Your elbow bent during the lift, turning it into a curl.",
+        "repLabel": "Bent",
+        "tip": "Keep your elbow almost straight all the way up."
+      },
+      {
+        "id": "tempo",
+        "label": "Tempo",
+        "title": {
+          "one": "Rep {reps} came down too fast",
+          "other": "Reps {reps} came down too fast"
+        },
+        "explanation": "You dropped the arm instead of lowering it with control.",
+        "repLabel": "Fast",
+        "tip": "Count «one, two» on the way down."
+      }
+    ]
   }
 ]

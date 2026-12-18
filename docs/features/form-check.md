@@ -42,6 +42,7 @@ All filmed side-on, working side toward the phone.
 | Seated shoulder press | `seated_shoulder_press` | Seated shoulder press, (Dumbbell) shoulder press, Military press    |
 | One-arm dumbbell row  | `dumbbell_row`          | Dumbbell one arm bent-over row, One arm bent-over row, Dumbbell row |
 | Triceps dip           | `triceps_dip`           | Triceps dip, Dip on floor with chair, Bench dip                     |
+| Front raise           | `front_raise`           | Front raise, Dumbbell front raise                                   |
 
 Variants of these exercises reuse the family's analysis (see [Exercise variants](#exercise-variants)):
 

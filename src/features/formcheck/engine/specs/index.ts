@@ -1,6 +1,7 @@
 import { parseSpec, resolveSpec, type ExerciseSpec } from '../spec';
 import backSquat from './back_squat.json';
 import dumbbellRow from './dumbbell_row.json';
+import frontRaise from './front_raise.json';
 import hammerCurl from './hammer_curl.json';
 import pushUp from './push_up.json';
 import seatedShoulderPress from './seated_shoulder_press.json';
@@ -26,6 +27,7 @@ const raw = {
   seated_shoulder_press: seatedShoulderPress,
   dumbbell_row: dumbbellRow,
   triceps_dip: tricepsDip,
+  front_raise: frontRaise,
 };
 
 /** Variants of the specs above (model/specs/variants), keyed by their id. */
