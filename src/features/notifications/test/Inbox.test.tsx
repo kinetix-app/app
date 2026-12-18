@@ -45,11 +45,47 @@ jest.mock('@/features/leagues', () => ({
 }));
 
 jest.mock('@/features/leagues/components/DirectInvitations', () => ({
-  DirectInvitationDetail: ({ id, onBack }: { id: number; onBack: () => void }) => {
+  DirectInvitationDetail: ({
+    id,
+    onBack,
+  }: {
+    id: number;
+    onBack: () => void;
+    onAccepted?: (leagueId: number) => void;
+  }) => {
     const { Text, Pressable } = jest.requireActual('react-native');
     return (
       <Pressable onPress={onBack}>
         <Text>{`Invite:${id}`}</Text>
+      </Pressable>
+    );
+  },
+}));
+
+jest.mock('@/features/jams/components/JamDirectInvitations', () => ({
+  JamDirectInvitationDetail: ({
+    id,
+    onBack,
+  }: {
+    id: number;
+    onBack: () => void;
+    onJoined?: (jamId: number) => void;
+  }) => {
+    const { Text, Pressable } = jest.requireActual('react-native');
+    return (
+      <Pressable onPress={onBack}>
+        <Text>{`JamInvite:${id}`}</Text>
+      </Pressable>
+    );
+  },
+}));
+
+jest.mock('@/features/jams/components/JamScreen', () => ({
+  JamScreen: ({ jamId, onBack }: { jamId: number; onBack: () => void }) => {
+    const { Text, Pressable } = jest.requireActual('react-native');
+    return (
+      <Pressable onPress={onBack}>
+        <Text>{`JamSummary:${jamId}`}</Text>
       </Pressable>
     );
   },
@@ -148,6 +184,24 @@ test('lists notifications, marks as read, navigates by kind, and handles read er
       created_at: new Date(now - 4 * 86400000).toISOString(),
       read_at: null,
     },
+    {
+      id: 6,
+      actor_id: 16,
+      actor_name: 'Frank',
+      target_id: 66,
+      kind: 'jam_invitation',
+      created_at: new Date(now - 5 * 86400000).toISOString(),
+      read_at: null,
+    },
+    {
+      id: 7,
+      actor_id: 17,
+      actor_name: 'Gina',
+      target_id: 77,
+      kind: 'jam_ended',
+      created_at: new Date(now - 6 * 86400000).toISOString(),
+      read_at: null,
+    },
   ];
   jest.mocked(inboxApi.count).mockResolvedValue(4);
   jest.mocked(inboxApi.list).mockResolvedValue(items);
@@ -178,6 +232,16 @@ test('lists notifications, marks as read, navigates by kind, and handles read er
   fireEvent.press(await screen.findByText(/there is an update in your league/));
   expect(await screen.findByText('League:44')).toBeTruthy();
   fireEvent.press(screen.getByText('Back'));
+
+  // Open jam_invitation -> JamDirectInvitationDetail, then navigate back.
+  fireEvent.press(await screen.findByText(/invited you to a Jam/));
+  expect(await screen.findByText('JamInvite:66')).toBeTruthy();
+  fireEvent.press(screen.getByText('JamInvite:66'));
+
+  // Open jam_ended -> the session summary, then navigate back.
+  fireEvent.press(await screen.findByText(/ended the Jam for everyone/));
+  expect(await screen.findByText('JamSummary:77')).toBeTruthy();
+  fireEvent.press(screen.getByText('JamSummary:77'));
 
   // Open jam -> shows unavailable fallback message.
   fireEvent.press(await screen.findByText(/there is an update in your Jam/));
@@ -214,4 +278,28 @@ test('opens deep link for recipient and supports Spanish labels', async () => {
   listeners.url?.({ url: 'kinetix://notifications?friendActor=9&friendRecipient=999' });
   listeners.url?.({ url: 'not-a-valid-url' });
   expect(screen.queryByText('Person:9')).toBeNull();
+});
+
+test.each([
+  ['jam_invitation', 'JamInvite:31'],
+  ['jam_ended', 'JamSummary:31'],
+])('a tapped %s push opens its destination and ignores other accounts', async (kind, text) => {
+  jest
+    .spyOn(Linking, 'getInitialURL')
+    .mockResolvedValue(
+      `kinetix://?friendActor=9&friendRecipient=7&notificationKind=${kind}&notificationTarget=31`,
+    );
+  renderInbox('en');
+  expect(await screen.findByText(text)).toBeTruthy();
+});
+
+test('a Jam push addressed to another account is ignored', async () => {
+  jest
+    .spyOn(Linking, 'getInitialURL')
+    .mockResolvedValue(
+      'kinetix://?friendActor=9&friendRecipient=999&notificationKind=jam_ended&notificationTarget=31',
+    );
+  renderInbox('en');
+  await waitFor(() => expect(inboxApi.count).toHaveBeenCalled());
+  expect(screen.queryByText('JamSummary:31')).toBeNull();
 });

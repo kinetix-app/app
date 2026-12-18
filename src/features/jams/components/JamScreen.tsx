@@ -17,6 +17,7 @@ import { jamKey, jamLinkUrl, jamProgressKey, jamsApi, jamsKey } from '../api';
 import { useJamLive } from '../live';
 import type { JamDetail, JamProgress, JamSummary } from '../schemas';
 import { WorkoutExerciseResults } from '@/features/training/components/WorkoutExerciseResults';
+import { InviteFriendsToJam } from './JamDirectInvitations';
 
 export type JamWorkoutActions = Readonly<{
   activeDraft: boolean;
@@ -149,6 +150,8 @@ export function JamScreen({
 
             {data.is_creator && data.is_open ? (
               <ShareLink
+                accountId={accountId}
+                jamId={data.id}
                 link={link}
                 pending={pending === 'link'}
                 onCreate={newLink}
@@ -215,11 +218,15 @@ export function JamScreen({
 }
 
 function ShareLink({
+  accountId,
+  jamId,
   link,
   pending,
   onCreate,
   onError,
 }: Readonly<{
+  accountId: number;
+  jamId: number;
   link: string | null;
   pending: boolean;
   onCreate: () => void;
@@ -256,6 +263,7 @@ function ShareLink({
       <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
         {t('jams.onlyYourFriendsCanJoin')}
       </Text>
+      <InviteFriendsToJam accountId={accountId} jamId={jamId} />
       {link ? (
         <>
           <Pressable

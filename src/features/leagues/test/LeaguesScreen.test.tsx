@@ -28,6 +28,7 @@ jest.mock('../penaltyPoolApi', () => ({
 jest.mock('../api', () => ({
   ...jest.requireActual('../api'),
   leaguesApi: {
+    incomingDirectInvitations: jest.fn().mockResolvedValue([]),
     list: jest.fn(),
     detail: jest.fn(),
     rounds: jest.fn(),

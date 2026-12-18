@@ -22,6 +22,7 @@ jest.mock('../api', () => ({
   ...jest.requireActual('../api'),
   jamLinkUrl: (token: string) => `kinetix://jam/${token}`,
   jamsApi: {
+    incomingDirectInvitations: jest.fn().mockResolvedValue([]),
     list: jest.fn(),
     detail: jest.fn(),
     progress: jest.fn(),

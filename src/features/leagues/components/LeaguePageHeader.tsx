@@ -21,6 +21,7 @@ export function LeaguePageHeader({
   onOpen,
   navigationLabel,
   onEdit,
+  inviteAction,
   disabled,
   enlargePicture,
 }: Readonly<{
@@ -35,6 +36,7 @@ export function LeaguePageHeader({
   onOpen?: () => void;
   navigationLabel: string;
   onEdit?: () => void;
+  inviteAction?: React.ReactNode;
   disabled?: boolean;
   enlargePicture?: boolean;
 }>) {
@@ -69,18 +71,26 @@ export function LeaguePageHeader({
             ? getTranslation(language)('leagues.viewLeagueInformationFor', { title })
             : undefined
         }
-        titleRight={
-          onOpen ? (
-            <View style={[actionStyle, { backgroundColor: p['surface-300'] }]}>
-              <Ionicons name="information-circle-outline" size={17} color={p.ink} />
-              <Text style={[textStyles.label, { color: p.ink }]}>
-                {getTranslation(language)('leagues.info')}
-              </Text>
-            </View>
-          ) : undefined
-        }
         actions={
-          onEdit ? (
+          onOpen ? (
+            <View style={[leagueStyles.row, { gap: spacing['space-2'] }]}>
+              {inviteAction}
+              <Pressable
+                accessibilityRole="button"
+                disabled={disabled}
+                onPress={onOpen}
+                style={({ pressed }) => [
+                  actionStyle,
+                  { backgroundColor: p['surface-300'], opacity: pressed || disabled ? 0.55 : 1 },
+                ]}
+              >
+                <Ionicons name="information-circle-outline" size={17} color={p.ink} />
+                <Text style={[textStyles.label, { color: p.ink }]}>
+                  {getTranslation(language)('leagues.info')}
+                </Text>
+              </Pressable>
+            </View>
+          ) : onEdit ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={getTranslation(language)('leagues.editLeague')}

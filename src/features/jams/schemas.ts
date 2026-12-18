@@ -81,3 +81,25 @@ export type JamProgress = z.infer<typeof jamProgressSchema>;
 export type JamLiveMessage = z.infer<typeof jamLiveMessageSchema>;
 export type JamDetail = z.infer<typeof jamDetailSchema>;
 export type JamInvitation = z.infer<typeof jamInvitationSchema>;
+
+export const jamInvitableFriendSchema = z.object({
+  user: personSchema,
+  pending_invitation: z.boolean(),
+});
+export const jamInvitableFriendListSchema = z.array(jamInvitableFriendSchema);
+export type JamInvitableFriend = z.infer<typeof jamInvitableFriendSchema>;
+
+export const directJamInvitationSchema = z.object({
+  id: entityId,
+  jam_id: entityId,
+  title: z.string(),
+  creator: personSchema,
+  participant_count: z.number().int().nonnegative(),
+  expires_at: instant,
+  is_open: z.boolean(),
+  already_joined: z.boolean(),
+  status: z.enum(['pending', 'accepted', 'declined']),
+  created_at: instant,
+});
+export const directJamInvitationListSchema = z.array(directJamInvitationSchema);
+export type DirectJamInvitation = z.infer<typeof directJamInvitationSchema>;
