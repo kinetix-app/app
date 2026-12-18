@@ -701,7 +701,7 @@
     "camera": {
       "view": "side",
       "hint": "Place your phone on the floor 2 m to your side, with you in frame from head to feet.",
-      "checklist": ["Head to feet", "Side view", "Good light"]
+      "checklist": ["Full body", "Side view", "Good light"]
     },
     "checks": [
       {
