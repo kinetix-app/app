@@ -41,6 +41,8 @@ describe('profiles and engine specs', () => {
     expect(profileForExercise('Hammer Curl')?.id).toBe('hammer-curl');
     expect(profileForExercise('Seated Shoulder Press')?.id).toBe('seated-shoulder-press');
     expect(profileForExercise('Dumbbell One Arm Bent-over Row')?.id).toBe('dumbbell-row');
+    expect(profileForExercise('Triceps Dip')?.id).toBe('triceps-dip');
+    expect(profileForExercise('Dip on Floor with Chair')?.id).toBe('triceps-dip');
   });
 
   it.each([

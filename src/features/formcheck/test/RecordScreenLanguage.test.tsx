@@ -38,3 +38,8 @@ test('a variant shows the English camera hint in English', () => {
   renderIn('en', 'diamond-push-up');
   expect(screen.getByText(profileById('diamond-push-up')!.camera.hint)).toBeTruthy();
 });
+
+test('a new exercise without a hard-coded hint uses its spec camera text in Spanish', () => {
+  renderIn('es', 'triceps-dip');
+  expect(screen.getByText(/a la altura del banco/)).toBeTruthy();
+});
