@@ -1,0 +1,10 @@
+{
+  "id": "wide_push_up",
+  "extends": "push_up",
+  "version": 1,
+  "catalog": "wide-hand-push-up",
+  "name": {
+    "es": "Flexiones con agarre ancho",
+    "en": "Wide push-ups"
+  }
+}

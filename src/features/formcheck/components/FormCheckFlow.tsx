@@ -15,6 +15,8 @@ import { RecordingPlayer } from './RecordingPlayer';
 import { ResultScreen } from './ResultScreen';
 import { AnalysisFailedScreen, AnalyzingScreen } from './StatusScreens';
 
+const familyProfiles = formCheckProfiles.filter((profile) => !profile.baseProfileId);
+
 type Step = 'record' | 'analyzing' | 'result' | 'video' | 'failed';
 
 /**
@@ -71,7 +73,8 @@ export function FormCheckFlow({
       if (!permission.granted)
         return (
           <ConsentScreen
-            supportedNames={formCheckProfiles.map((value) =>
+            // Families only: a variant (diamond push-up…) is covered by its family's name.
+            supportedNames={familyProfiles.map((value) =>
               language === 'es'
                 ? (bundledSpecs[value.specId]?.name.es ?? value.name).toLowerCase()
                 : value.name.toLowerCase(),

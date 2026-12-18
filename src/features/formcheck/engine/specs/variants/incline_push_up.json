@@ -1,0 +1,24 @@
+{
+  "id": "incline_push_up",
+  "extends": "push_up",
+  "version": 1,
+  "catalog": "incline-push-up",
+  "name": {
+    "es": "Flexiones inclinadas",
+    "en": "Incline push-ups"
+  },
+  "override": {
+    "cues": {
+      "depth": {
+        "live": {
+          "es": "Pecho al banco",
+          "en": "Chest to the bench"
+        },
+        "fix": {
+          "es": "Baja hasta que el pecho casi toque el banco.",
+          "en": "Lower until your chest nearly touches the bench."
+        }
+      }
+    }
+  }
+}

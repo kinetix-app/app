@@ -81,6 +81,8 @@ describe('bundled specs', () => {
       const bundled = bundledSpecs[spec.id as keyof typeof bundledSpecs];
       // Synthetic fixtures may use the hand-written bands; everything else must be identical.
       expect({ ...bundled, criteria: [] }).toEqual({ ...spec, criteria: [] });
+      // A variant is resolved the same way in both languages, criteria included.
+      if (spec.base) expect(bundled).toEqual(spec);
     }
   });
 });

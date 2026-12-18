@@ -42,6 +42,36 @@ describe('profiles and engine specs', () => {
     expect(profileForExercise('Seated Shoulder Press')?.id).toBe('seated-shoulder-press');
     expect(profileForExercise('Dumbbell One Arm Bent-over Row')?.id).toBe('dumbbell-row');
   });
+
+  it.each([
+    ['Diamond Push up ', 'diamond-push-up', 'diamond_push_up'],
+    ['Diamond Push-up', 'diamond-push-up', 'diamond_push_up'],
+    ['Close-grip Push-up', 'close-grip-push-up', 'close_grip_push_up'],
+    ['Wide Hand Push up', 'wide-push-up', 'wide_push_up'],
+    ['Incline Push-up', 'incline-push-up', 'incline_push_up'],
+    ['Elevanted Push-Up', 'incline-push-up', 'incline_push_up'],
+    ['Decline Push-Up', 'decline-push-up', 'decline_push_up'],
+    ['Goblet Squat', 'goblet-squat', 'goblet_squat'],
+    ['Sumo Squat', 'sumo-squat', 'sumo_squat'],
+    ['Cross Body Hammer Curl', 'cross-body-hammer-curl', 'cross_body_hammer_curl'],
+    ['Arnold Press', 'arnold-press', 'arnold_press'],
+  ])('matches the catalogue variant "%s"', (name, id, specId) => {
+    const profile = profileForExercise(name);
+    expect(profile).toMatchObject({ id, specId });
+    expect(bundledSpecs[profile!.specId].base?.id).toBe(
+      profileById(profile!.baseProfileId!)?.specId,
+    );
+  });
+
+  it('gives each exercise name to one profile only', () => {
+    const normalize = (n: string) =>
+      n
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim();
+    const names = formCheckProfiles.flatMap((p) => [...new Set(p.exerciseNames.map(normalize))]);
+    expect(names.filter((n, i) => names.indexOf(n) !== i)).toEqual([]);
+  });
 });
 
 describe('toFormAnalysis', () => {

@@ -166,7 +166,7 @@ export function RecordScreen({
                       'dumbbell-row':
                         'Coloca el teléfono a 2 m de lado, con el brazo que trabaja hacia él y todo el cuerpo en el encuadre.',
                     } as Record<string, string>
-                  )[profile.id] ?? profile.camera.hint)
+                  )[profile.baseProfileId ?? profile.id] ?? profile.camera.hint)
                 : profile.camera.hint}
             </Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing['space-2'] }}>

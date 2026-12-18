@@ -1,0 +1,10 @@
+{
+  "id": "goblet_squat",
+  "extends": "back_squat",
+  "version": 1,
+  "catalog": "goblet-squat",
+  "name": {
+    "es": "Sentadilla goblet",
+    "en": "Goblet squat"
+  }
+}
