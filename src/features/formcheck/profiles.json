@@ -644,7 +644,7 @@
     "camera": {
       "view": "side",
       "hint": "Place your phone 2 m to your side at bench height, with you in frame from shoulders to feet.",
-      "checklist": ["Shoulders to feet", "Side view", "Good light"]
+      "checklist": ["Full body", "Side view", "Good light"]
     },
     "checks": [
       {
