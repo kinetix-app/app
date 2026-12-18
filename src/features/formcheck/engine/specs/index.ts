@@ -1,5 +1,6 @@
 import { parseSpec, resolveSpec, type ExerciseSpec } from '../spec';
 import backSquat from './back_squat.json';
+import crunch from './crunch.json';
 import dumbbellRow from './dumbbell_row.json';
 import frontRaise from './front_raise.json';
 import hammerCurl from './hammer_curl.json';
@@ -32,6 +33,7 @@ const raw = {
   front_raise: frontRaise,
   lateral_raise: lateralRaise,
   hip_thrust: hipThrust,
+  crunch,
 };
 
 /** Variants of the specs above (model/specs/variants), keyed by their id. */

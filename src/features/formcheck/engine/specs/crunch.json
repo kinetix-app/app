@@ -1,0 +1,208 @@
+{
+  "id": "crunch",
+  "catalog": "crunch-floor",
+  "version": 1,
+  "name": {
+    "es": "Crunch",
+    "en": "Crunch"
+  },
+  "view": "side",
+  "camera": {
+    "es": "De lado, con el móvil en el suelo a un par de metros y de la cabeza a los pies en el encuadre.",
+    "en": "Side-on, phone on the floor about 2 m away, head to feet in frame."
+  },
+  "required": ["ear", "shoulder", "hip", "knee"],
+  "signals": {
+    "curl": {
+      "type": "relative_height",
+      "points": ["hip", "shoulder"],
+      "scale": ["shoulder", "hip"]
+    },
+    "neck": {
+      "type": "angle",
+      "points": ["ear", "shoulder", "hip"]
+    }
+  },
+  "rep": {
+    "signal": "curl",
+    "rest": "low",
+    "start_delta": 0.08,
+    "end_delta": 0.06,
+    "min_rom": 0.15,
+    "min_duration": 0.5,
+    "max_duration": 6.0
+  },
+  "metrics": {
+    "curl": {
+      "signal": "curl",
+      "phase": "rep",
+      "agg": "max"
+    },
+    "neck": {
+      "signal": "neck",
+      "phase": "rep",
+      "agg": "min"
+    },
+    "lower_time": {
+      "type": "recovery_time",
+      "signal": "curl",
+      "fraction": 0.8
+    },
+    "lift_speed": {
+      "type": "mean_speed",
+      "signal": "curl",
+      "phase": "out"
+    }
+  },
+  "criteria": [
+    {
+      "id": "range",
+      "metric": "curl",
+      "ideal_min": 0.4,
+      "tolerance": 0.2,
+      "weight": 0.4,
+      "severity": "invalidates",
+      "points": ["hip", "shoulder"],
+      "unit": "scale",
+      "scale": ["shoulder", "hip"]
+    },
+    {
+      "id": "situp",
+      "metric": "curl",
+      "ideal_max": 0.75,
+      "tolerance": 0.25,
+      "weight": 0.15,
+      "severity": "technique",
+      "points": ["hip", "shoulder"],
+      "unit": "scale",
+      "scale": ["shoulder", "hip"]
+    },
+    {
+      "id": "neck",
+      "metric": "neck",
+      "ideal_min": 140.0,
+      "tolerance": 25.0,
+      "weight": 0.25,
+      "severity": "technique",
+      "points": ["ear", "shoulder", "hip"],
+      "unit": "deg"
+    },
+    {
+      "id": "tempo",
+      "metric": "lower_time",
+      "ideal_min": 0.6,
+      "tolerance": 0.5,
+      "weight": 0.2,
+      "severity": "detail",
+      "points": ["hip", "shoulder"],
+      "unit": "s"
+    }
+  ],
+  "effort_metric": "lift_speed",
+  "cues": {
+    "range": {
+      "label": {
+        "es": "el recorrido",
+        "en": "range"
+      },
+      "trend": {
+        "es": "dejaste de despegar los hombros",
+        "en": "you stopped lifting your shoulders"
+      },
+      "live": {
+        "es": "Despega los hombros",
+        "en": "Lift your shoulders"
+      },
+      "fix": {
+        "es": "Sube hasta despegar los omóplatos del suelo.",
+        "en": "Curl up until your shoulder blades leave the floor."
+      },
+      "finding": {
+        "es": "En {n} de {total} repeticiones los hombros apenas subieron ~{value} cm.",
+        "en": "In {n} of {total} reps your shoulders only rose ~{value} cm."
+      },
+      "good": {
+        "es": "Despegaste los omóplatos en todas las repeticiones.",
+        "en": "You lifted your shoulder blades on every rep."
+      }
+    },
+    "situp": {
+      "label": {
+        "es": "la altura",
+        "en": "the top"
+      },
+      "trend": {
+        "es": "empezaste a subir hasta sentarte",
+        "en": "you started sitting all the way up"
+      },
+      "live": {
+        "es": "Solo los hombros",
+        "en": "Just the shoulders"
+      },
+      "fix": {
+        "es": "Para cuando los omóplatos se despeguen; no hace falta sentarse.",
+        "en": "Stop once your shoulder blades are off the floor; no need to sit up."
+      },
+      "finding": {
+        "es": "En {n} de {total} repeticiones subiste hasta casi sentarte.",
+        "en": "In {n} of {total} reps you almost sat up."
+      },
+      "good": {
+        "es": "Te quedaste en un crunch en todas las repeticiones.",
+        "en": "You kept it a crunch on every rep."
+      }
+    },
+    "neck": {
+      "label": {
+        "es": "el cuello",
+        "en": "your neck"
+      },
+      "trend": {
+        "es": "empezaste a tirar del cuello",
+        "en": "you started pulling your neck"
+      },
+      "live": {
+        "es": "Mirada arriba",
+        "en": "Eyes up"
+      },
+      "fix": {
+        "es": "Deja un puño entre la barbilla y el pecho y sube con el abdomen.",
+        "en": "Keep a fist between chin and chest and lift with your abs."
+      },
+      "finding": {
+        "es": "Tiraste del cuello en {n} de {total} repeticiones.",
+        "en": "You pulled your neck in {n} of {total} reps."
+      },
+      "good": {
+        "es": "Mantuviste el cuello relajado en todas las repeticiones.",
+        "en": "You kept your neck relaxed on every rep."
+      }
+    },
+    "tempo": {
+      "label": {
+        "es": "el ritmo de bajada",
+        "en": "your lowering"
+      },
+      "trend": {
+        "es": "bajaste más rápido",
+        "en": "you lowered faster"
+      },
+      "live": {
+        "es": "Baja despacio",
+        "en": "Lower slowly"
+      },
+      "fix": {
+        "es": "Baja despacio, sin dejarte caer.",
+        "en": "Lower slowly, without dropping back."
+      },
+      "finding": {
+        "es": "En {n} de {total} repeticiones bajaste en ~{value} s.",
+        "en": "In {n} of {total} reps you lowered in ~{value} s."
+      },
+      "good": {
+        "es": "Bajaste con control en todas las repeticiones.",
+        "en": "You lowered with control on every rep."
+      }
+    }
+  }
+}

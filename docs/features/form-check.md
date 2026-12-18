@@ -45,6 +45,7 @@ All filmed side-on, working side toward the phone, except the lateral raise, whi
 | Front raise                | `front_raise`           | Front raise, Dumbbell front raise                                   |
 | Lateral raise (front view) | `lateral_raise`         | Lateral raise, Dumbbell lateral raise                               |
 | Hip thrust                 | `hip_thrust`            | Hip thrusts, Barbell hip thrust                                     |
+| Crunch                     | `crunch`                | Crunch floor, Crunch                                                |
 
 Variants of these exercises reuse the family's analysis (see [Exercise variants](#exercise-variants)):
 
