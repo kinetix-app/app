@@ -44,6 +44,7 @@ describe('profiles and engine specs', () => {
     expect(profileForExercise('Triceps Dip')?.id).toBe('triceps-dip');
     expect(profileForExercise('Dip on Floor with Chair')?.id).toBe('triceps-dip');
     expect(profileForExercise('Front Raise')?.id).toBe('front-raise');
+    expect(profileForExercise('Lateral Raise')?.id).toBe('lateral-raise');
   });
 
   it.each([
@@ -136,6 +137,15 @@ describe('toFormAnalysis', () => {
       reasons: ['low_confidence'],
     });
     expect(genericReasons.low_confidence.fixes.length).toBeGreaterThan(0);
+  });
+
+  it('asks to film a front-view exercise from the front', () => {
+    const result = analyzeFixture('unassessable-not_front_view');
+    expect(result).toMatchObject({ assessable: false, reason: 'not_front_view' });
+    expect(toFormAnalysis(result, profileById('lateral-raise')!, recording)).toMatchObject({
+      reasons: ['wrong_angle_front'],
+    });
+    expect(genericReasons.wrong_angle_front.fixes[0]).toMatch(/in front of you/);
   });
 });
 

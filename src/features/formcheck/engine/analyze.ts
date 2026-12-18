@@ -9,7 +9,14 @@ import {
 } from './feedback';
 import { metricValue } from './metrics';
 import { isNum, nanmax, nanmedian, nanpercentile, roundTo, type Series } from './numeric';
-import { MAX_SIDE_RATIO, prepare, type PoseSeries, type Prepared, type Side } from './prepare';
+import {
+  MAX_SIDE_RATIO,
+  MIN_FRONT_RATIO,
+  prepare,
+  type PoseSeries,
+  type Prepared,
+  type Side,
+} from './prepare';
 import { detectReps, type Rep } from './reps';
 import { findBreakdown, scoreRep, type RepCriteria } from './scoring';
 import { computeSignals, type Signals } from './signals';
@@ -21,7 +28,12 @@ const MIN_COVERAGE = 0.6; // fraction of frames in which every required joint mu
 const MIN_SET_SECONDS = 1.0;
 
 export type UnassessableReason =
-  'too_short' | 'not_side_view' | 'missing_joints' | 'low_confidence' | 'no_reps';
+  | 'too_short'
+  | 'not_side_view'
+  | 'not_front_view'
+  | 'missing_joints'
+  | 'low_confidence'
+  | 'no_reps';
 
 export type Unassessable = {
   exercise: string;
@@ -77,6 +89,10 @@ const UNASSESSABLE: Record<UnassessableReason, Record<Locale, string>> = {
   not_side_view: {
     es: 'La cámara no está de lado. Gírala para que te vea de perfil, con el lado que trabaja hacia el móvil.',
     en: 'The camera is not side-on. Turn it so it sees you in profile, working side toward the phone.',
+  },
+  not_front_view: {
+    es: 'La cámara no está de frente. Colócala delante de ti, con los dos brazos en el encuadre.',
+    en: 'The camera is not facing you. Place it in front of you, with both arms in frame.',
   },
   missing_joints: {
     es: 'Fuera de plano o poco visible: {joints}. Aleja o sube el móvil hasta que entre en el encuadre.',
@@ -156,6 +172,11 @@ function checkInput(
     (Number.isNaN(prep.sideViewRatio) || prep.sideViewRatio > MAX_SIDE_RATIO)
   ) {
     return unassessable('not_side_view', spec, locale, prep.warnings, {
+      side_view_ratio: roundTo(prep.sideViewRatio, 2),
+    });
+  }
+  if (spec.view === 'front' && !(prep.sideViewRatio >= MIN_FRONT_RATIO)) {
+    return unassessable('not_front_view', spec, locale, prep.warnings, {
       side_view_ratio: roundTo(prep.sideViewRatio, 2),
     });
   }

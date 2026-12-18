@@ -83,6 +83,8 @@ export const IDX: Record<string, number> = Object.fromEntries(LANDMARKS.map((n, 
 export const MIN_VISIBILITY = 0.5;
 export const MAX_GAP_S = 0.17;
 export const MAX_SIDE_RATIO = 0.35;
+/** Below this ratio a front-view exercise is not filmed from the front. */
+export const MIN_FRONT_RATIO = 0.5;
 const DEFAULT_SIDE_JOINTS: Joint[] = ['shoulder', 'hip', 'knee', 'ankle'];
 
 export function sideJoints(spec?: ExerciseSpec): Joint[] {
@@ -299,7 +301,8 @@ export function prepare(series: PoseSeries, spec?: ExerciseSpec): Prepared {
     torso.push(norm2(s[0] - h[0], s[1] - h[1]));
   }
   const sideViewRatio = nanmedian(shoulders) / nanmedian(torso);
-  if (sideViewRatio > MAX_SIDE_RATIO) warnings.push('The camera does not look like a side view.');
+  if ((spec?.view ?? 'side') === 'side' && sideViewRatio > MAX_SIDE_RATIO)
+    warnings.push('The camera does not look like a side view.');
 
   const dt = median(diff(series.t));
   const maxGap = Math.max(1, roundHalfEven(MAX_GAP_S / dt));
