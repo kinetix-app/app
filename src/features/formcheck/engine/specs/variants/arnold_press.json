@@ -1,0 +1,18 @@
+{
+  "id": "arnold_press",
+  "extends": "seated_shoulder_press",
+  "version": 1,
+  "catalog": "arnold-press",
+  "name": {
+    "es": "Press Arnold",
+    "en": "Arnold press"
+  },
+  "override": {
+    "criteria": [
+      {
+        "id": "stack",
+        "disabled": true
+      }
+    ]
+  }
+}

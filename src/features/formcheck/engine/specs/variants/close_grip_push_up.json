@@ -1,0 +1,20 @@
+{
+  "id": "close_grip_push_up",
+  "extends": "push_up",
+  "version": 1,
+  "catalog": "close-grip-push-up",
+  "name": {
+    "es": "Flexiones con agarre estrecho",
+    "en": "Close-grip push-ups"
+  },
+  "override": {
+    "cues": {
+      "depth": {
+        "fix": {
+          "es": "Baja con los codos pegados a las costillas hasta que el pecho quede a un puño del suelo.",
+          "en": "Lower with your elbows close to your ribs until your chest is a fist away from the floor."
+        }
+      }
+    }
+  }
+}

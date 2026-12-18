@@ -4,6 +4,15 @@ import dumbbellRow from './dumbbell_row.json';
 import hammerCurl from './hammer_curl.json';
 import pushUp from './push_up.json';
 import seatedShoulderPress from './seated_shoulder_press.json';
+import arnoldPress from './variants/arnold_press.json';
+import closeGripPushUp from './variants/close_grip_push_up.json';
+import crossBodyHammerCurl from './variants/cross_body_hammer_curl.json';
+import declinePushUp from './variants/decline_push_up.json';
+import diamondPushUp from './variants/diamond_push_up.json';
+import gobletSquat from './variants/goblet_squat.json';
+import inclinePushUp from './variants/incline_push_up.json';
+import sumoSquat from './variants/sumo_squat.json';
+import widePushUp from './variants/wide_push_up.json';
 
 /**
  * Bundled exercise specs, same content as the Python reference (model/specs) so parity
@@ -18,7 +27,17 @@ const raw = {
 };
 
 /** Variants of the specs above (model/specs/variants), keyed by their id. */
-const rawVariants = {};
+const rawVariants = {
+  arnold_press: arnoldPress,
+  close_grip_push_up: closeGripPushUp,
+  cross_body_hammer_curl: crossBodyHammerCurl,
+  decline_push_up: declinePushUp,
+  diamond_push_up: diamondPushUp,
+  goblet_squat: gobletSquat,
+  incline_push_up: inclinePushUp,
+  sumo_squat: sumoSquat,
+  wide_push_up: widePushUp,
+};
 
 type BaseSpecId = keyof typeof raw;
 export type SpecId = BaseSpecId | keyof typeof rawVariants;

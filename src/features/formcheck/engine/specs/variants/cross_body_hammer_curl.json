@@ -1,0 +1,10 @@
+{
+  "id": "cross_body_hammer_curl",
+  "extends": "hammer_curl",
+  "version": 1,
+  "catalog": "cross-body-hammer-curl",
+  "name": {
+    "es": "Curl martillo cruzado",
+    "en": "Cross-body hammer curl"
+  }
+}

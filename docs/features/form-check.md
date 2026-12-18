@@ -42,6 +42,20 @@ All filmed side-on, working side toward the phone.
 | Seated shoulder press | `seated_shoulder_press` | Seated shoulder press, (Dumbbell) shoulder press, Military press    |
 | One-arm dumbbell row  | `dumbbell_row`          | Dumbbell one arm bent-over row, One arm bent-over row, Dumbbell row |
 
+Variants of these exercises reuse the family's analysis (see [Exercise variants](#exercise-variants)):
+
+| Family                | Variants (catalogue names)                                                                |
+| --------------------- | ----------------------------------------------------------------------------------------- |
+| Push-up               | Diamond, Close-grip, Wide hand, Incline (and "Elevanted"), Decline push-up                |
+| Back squat            | Goblet squat, Sumo squat                                                                  |
+| Hammer curl           | Cross body hammer curl                                                                    |
+| Seated shoulder press | Arnold press (the "dumbbells in front" check is off: the press starts with them in front) |
+
+The consent screen lists the families only. Variants keep the family's bands until they are
+checked against side-view recordings of the variant itself; the catalogue demonstration videos are
+three-quarter-view animations and are rejected as not side-on. Validation notes are in the model
+repository (`docs/EVALUATION.md`, section 8).
+
 Bands were calibrated on a public dataset of real gym videos; see the evaluation write-up in the
 model repository (`docs/EVALUATION.md`). They separate good from bad sets only modestly and still
 need review with a coach.

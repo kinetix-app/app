@@ -1,0 +1,10 @@
+{
+  "id": "decline_push_up",
+  "extends": "push_up",
+  "version": 1,
+  "catalog": "decline-push-up",
+  "name": {
+    "es": "Flexiones declinadas",
+    "en": "Decline push-ups"
+  }
+}

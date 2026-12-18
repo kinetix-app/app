@@ -72,7 +72,21 @@
         "explanation": "We need your hips and knees in view to check squat depth.",
         "fixes": ["Film from the side at hip height", "Move racks or people out of the way"]
       }
-    }
+    },
+    "variants": [
+      {
+        "id": "goblet-squat",
+        "specId": "goblet_squat",
+        "name": "Goblet squat",
+        "exerciseNames": ["goblet squat", "dumbbell goblet squat"]
+      },
+      {
+        "id": "sumo-squat",
+        "specId": "sumo_squat",
+        "name": "Sumo squat",
+        "exerciseNames": ["sumo squat"]
+      }
+    ]
   },
   {
     "id": "push-up",
@@ -140,6 +154,56 @@
         "repLabel": "Fast",
         "tip": "Count «one, two» on the way down."
       }
+    ],
+    "variants": [
+      {
+        "id": "diamond-push-up",
+        "specId": "diamond_push_up",
+        "name": "Diamond push-up",
+        "exerciseNames": ["diamond push up", "diamond push-up"],
+        "checks": [
+          {
+            "id": "depth",
+            "tip": "Lower until your chest brushes your hands."
+          }
+        ]
+      },
+      {
+        "id": "close-grip-push-up",
+        "specId": "close_grip_push_up",
+        "name": "Close-grip push-up",
+        "exerciseNames": ["close grip push up", "close-grip push-up"],
+        "checks": [
+          {
+            "id": "depth",
+            "tip": "Keep your elbows close to your ribs and lower until your chest is a fist from the floor."
+          }
+        ]
+      },
+      {
+        "id": "wide-push-up",
+        "specId": "wide_push_up",
+        "name": "Wide push-up",
+        "exerciseNames": ["wide hand push up", "wide push up", "wide grip push up"]
+      },
+      {
+        "id": "incline-push-up",
+        "specId": "incline_push_up",
+        "name": "Incline push-up",
+        "exerciseNames": ["incline push up", "elevanted push up", "elevated push up"],
+        "checks": [
+          {
+            "id": "depth",
+            "tip": "Lower until your chest nearly touches the bench."
+          }
+        ]
+      },
+      {
+        "id": "decline-push-up",
+        "specId": "decline_push_up",
+        "name": "Decline push-up",
+        "exerciseNames": ["decline push up"]
+      }
     ]
   },
   {
@@ -196,6 +260,14 @@
         "explanation": "You lowered the weight too fast.",
         "repLabel": "Fast",
         "tip": "Count «one, two» on the way down."
+      }
+    ],
+    "variants": [
+      {
+        "id": "cross-body-hammer-curl",
+        "specId": "cross_body_hammer_curl",
+        "name": "Cross-body hammer curl",
+        "exerciseNames": ["cross body hammer curl", "cross-body hammer curl"]
       }
     ]
   },
@@ -269,6 +341,14 @@
         "explanation": "You lowered the weight too fast.",
         "repLabel": "Fast",
         "tip": "Count «one, two» on the way down."
+      }
+    ],
+    "variants": [
+      {
+        "id": "arnold-press",
+        "specId": "arnold_press",
+        "name": "Arnold press",
+        "exerciseNames": ["arnold press", "dumbbell arnold press"]
       }
     ]
   },

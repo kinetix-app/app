@@ -1,0 +1,20 @@
+{
+  "id": "diamond_push_up",
+  "extends": "push_up",
+  "version": 1,
+  "catalog": "diamond-push-up",
+  "name": {
+    "es": "Flexiones diamante",
+    "en": "Diamond push-ups"
+  },
+  "override": {
+    "cues": {
+      "depth": {
+        "fix": {
+          "es": "Baja hasta que el pecho roce las manos.",
+          "en": "Lower until your chest brushes your hands."
+        }
+      }
+    }
+  }
+}

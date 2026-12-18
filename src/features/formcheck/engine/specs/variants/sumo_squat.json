@@ -1,0 +1,10 @@
+{
+  "id": "sumo_squat",
+  "extends": "back_squat",
+  "version": 1,
+  "catalog": "sumo-squat",
+  "name": {
+    "es": "Sentadilla sumo",
+    "en": "Sumo squat"
+  }
+}
