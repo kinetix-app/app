@@ -413,5 +413,80 @@
         "tip": "Lower the dumbbell over a second; don't drop it."
       }
     ]
+  },
+  {
+    "id": "triceps-dip",
+    "specId": "triceps_dip",
+    "name": "Triceps dip",
+    "exerciseNames": [
+      "triceps dip",
+      "triceps dips",
+      "tricep dip",
+      "bench dip",
+      "dip on floor with chair",
+      "chair dip"
+    ],
+    "camera": {
+      "view": "side",
+      "hint": "Place your phone at bench height, 2 m to your side, so your whole body fits in the frame.",
+      "checklist": ["Full body", "Side view", "Good light"]
+    },
+    "checks": [
+      {
+        "id": "depth",
+        "label": "Depth",
+        "title": {
+          "one": "Rep {reps} did not go low enough",
+          "other": "Reps {reps} did not go low enough"
+        },
+        "explanation": "Your elbows stayed well above a right angle at the bottom.",
+        "repLabel": "High",
+        "tip": "Lower until your elbows reach a right angle."
+      },
+      {
+        "id": "too_deep",
+        "label": "Shoulders",
+        "title": {
+          "one": "Rep {reps} sank too low",
+          "other": "Reps {reps} sank too low"
+        },
+        "explanation": "Your elbows closed far past a right angle, which loads the front of your shoulders.",
+        "repLabel": "Deep",
+        "tip": "Stop when your elbows reach 90°."
+      },
+      {
+        "id": "hips",
+        "label": "Hips",
+        "title": {
+          "one": "Rep {reps} let the hips drift away",
+          "other": "Reps {reps} let the hips drift away"
+        },
+        "explanation": "Your hips moved away from the bench as you went down.",
+        "repLabel": "Away",
+        "tip": "Go straight down, with your back close to the bench."
+      },
+      {
+        "id": "lockout",
+        "label": "Lockout",
+        "title": {
+          "one": "Rep {reps} did not straighten the arms",
+          "other": "Reps {reps} did not straighten the arms"
+        },
+        "explanation": "Your elbows stayed bent at the top.",
+        "repLabel": "Short",
+        "tip": "Fully straighten your arms at the top."
+      },
+      {
+        "id": "tempo",
+        "label": "Tempo",
+        "title": {
+          "one": "Rep {reps} went down too fast",
+          "other": "Reps {reps} went down too fast"
+        },
+        "explanation": "You dropped into the bottom instead of lowering with control.",
+        "repLabel": "Fast",
+        "tip": "Count «one, two» on the way down."
+      }
+    ]
   }
 ]

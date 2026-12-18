@@ -8,6 +8,7 @@ import { Feather } from '@expo/vector-icons';
 import { useLanguage } from '@/i18n/Language';
 import { radii, spacing, textStyles, usePalette } from '@/theme/tokens';
 import { Button, ui } from '@/features/training/components/ui';
+import { bundledSpecs } from '../engine';
 import type { FormCheckProfile } from '../profiles';
 import type { Recording } from '../schemas';
 import { createCameraRecorder, type CameraRecorder } from '../webRecorder';
@@ -166,7 +167,9 @@ export function RecordScreen({
                       'dumbbell-row':
                         'Coloca el teléfono a 2 m de lado, con el brazo que trabaja hacia él y todo el cuerpo en el encuadre.',
                     } as Record<string, string>
-                  )[profile.baseProfileId ?? profile.id] ?? profile.camera.hint)
+                  )[profile.baseProfileId ?? profile.id] ??
+                  bundledSpecs[profile.specId].camera?.es ??
+                  profile.camera.hint)
                 : profile.camera.hint}
             </Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing['space-2'] }}>

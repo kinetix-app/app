@@ -4,6 +4,7 @@ import dumbbellRow from './dumbbell_row.json';
 import hammerCurl from './hammer_curl.json';
 import pushUp from './push_up.json';
 import seatedShoulderPress from './seated_shoulder_press.json';
+import tricepsDip from './triceps_dip.json';
 import arnoldPress from './variants/arnold_press.json';
 import closeGripPushUp from './variants/close_grip_push_up.json';
 import crossBodyHammerCurl from './variants/cross_body_hammer_curl.json';
@@ -24,6 +25,7 @@ const raw = {
   hammer_curl: hammerCurl,
   seated_shoulder_press: seatedShoulderPress,
   dumbbell_row: dumbbellRow,
+  triceps_dip: tricepsDip,
 };
 
 /** Variants of the specs above (model/specs/variants), keyed by their id. */
