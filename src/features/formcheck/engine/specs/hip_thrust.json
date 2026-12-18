@@ -1,0 +1,221 @@
+{
+  "id": "hip_thrust",
+  "catalog": "hip-thrusts",
+  "version": 1,
+  "name": {
+    "es": "Hip thrust",
+    "en": "Hip thrust"
+  },
+  "view": "side",
+  "camera": {
+    "es": "De lado, con el móvil a la altura del banco y de los hombros a los pies en el encuadre.",
+    "en": "Side-on, phone at bench height, shoulders to feet in frame."
+  },
+  "required": ["shoulder", "hip", "knee", "ankle"],
+  "signals": {
+    "hip": {
+      "type": "angle",
+      "points": ["shoulder", "hip", "knee"]
+    },
+    "arch": {
+      "type": "line_offset",
+      "points": ["hip", "shoulder", "knee"]
+    },
+    "hip_height": {
+      "type": "height",
+      "point": "hip",
+      "scale": ["shoulder", "hip"]
+    },
+    "shin": {
+      "type": "inclination",
+      "points": ["ankle", "knee"]
+    }
+  },
+  "rep": {
+    "signal": "hip_height",
+    "rest": "low",
+    "start_delta": 0.15,
+    "end_delta": 0.1,
+    "min_rom": 0.25,
+    "min_duration": 0.6,
+    "max_duration": 8.0
+  },
+  "metrics": {
+    "extension": {
+      "signal": "hip",
+      "phase": "rep",
+      "agg": "max"
+    },
+    "arch": {
+      "signal": "arch",
+      "phase": "rep",
+      "agg": "max"
+    },
+    "lower_time": {
+      "type": "recovery_time",
+      "signal": "hip_height",
+      "fraction": 0.8
+    },
+    "lift_speed": {
+      "type": "mean_speed",
+      "signal": "hip_height",
+      "phase": "out"
+    },
+    "shin": {
+      "signal": "shin",
+      "phase": "extreme",
+      "agg": "value"
+    }
+  },
+  "criteria": [
+    {
+      "id": "extension",
+      "metric": "extension",
+      "ideal_min": 165.0,
+      "tolerance": 25.0,
+      "weight": 0.4,
+      "severity": "invalidates",
+      "points": ["shoulder", "hip", "knee"],
+      "unit": "deg"
+    },
+    {
+      "id": "arch",
+      "metric": "arch",
+      "tolerance": 0.1,
+      "weight": 0.25,
+      "severity": "technique",
+      "points": ["hip", "shoulder", "knee"],
+      "unit": "scale",
+      "scale": ["shoulder", "knee"],
+      "ideal_max": 0.04
+    },
+    {
+      "id": "shins",
+      "metric": "shin",
+      "ideal_min": -15.0,
+      "ideal_max": 15.0,
+      "tolerance": 20.0,
+      "weight": 0.15,
+      "severity": "technique",
+      "points": ["knee", "ankle"],
+      "unit": "deg"
+    },
+    {
+      "id": "tempo",
+      "metric": "lower_time",
+      "ideal_min": 0.7,
+      "tolerance": 0.5,
+      "weight": 0.2,
+      "severity": "detail",
+      "points": ["shoulder", "hip", "knee"],
+      "unit": "s"
+    }
+  ],
+  "effort_metric": "lift_speed",
+  "cues": {
+    "extension": {
+      "label": {
+        "es": "la extensión de cadera",
+        "en": "hip extension"
+      },
+      "trend": {
+        "es": "dejaste de subir la cadera del todo",
+        "en": "you stopped reaching full extension"
+      },
+      "live": {
+        "es": "Cadera arriba",
+        "en": "Hips up"
+      },
+      "fix": {
+        "es": "Sube hasta que hombros, cadera y rodillas queden en línea.",
+        "en": "Drive up until shoulders, hips and knees are in line."
+      },
+      "finding": {
+        "es": "En {n} de {total} repeticiones la cadera solo se abrió hasta ~{value}°.",
+        "en": "In {n} of {total} reps your hips only opened to ~{value}°."
+      },
+      "good": {
+        "es": "Llegaste a la extensión completa en todas las repeticiones.",
+        "en": "You reached full extension on every rep."
+      }
+    },
+    "arch": {
+      "label": {
+        "es": "la zona lumbar",
+        "en": "your lower back"
+      },
+      "trend": {
+        "es": "empezaste a arquear la espalda",
+        "en": "you started arching your back"
+      },
+      "live": {
+        "es": "Costillas abajo",
+        "en": "Ribs down"
+      },
+      "fix": {
+        "es": "Para arriba con la barbilla recogida y las costillas abajo, sin arquear la espalda.",
+        "en": "Stop at the top with your chin tucked and ribs down, without arching your back."
+      },
+      "finding": {
+        "es": "La cadera pasó ~{mag} cm por encima de la línea hombros–rodillas en {n} de {total} repeticiones.",
+        "en": "Your hips went ~{mag} cm above the shoulder–knee line in {n} of {total} reps."
+      },
+      "good": {
+        "es": "No arqueaste la espalda en ninguna repetición.",
+        "en": "You never arched your back."
+      }
+    },
+    "shins": {
+      "label": {
+        "es": "los pies",
+        "en": "your feet"
+      },
+      "trend": {
+        "es": "los pies quedaron mal colocados",
+        "en": "your feet ended up out of place"
+      },
+      "live": {
+        "es": "Tibias verticales",
+        "en": "Shins vertical"
+      },
+      "fix": {
+        "es": "Coloca los pies para que arriba las tibias queden verticales.",
+        "en": "Place your feet so your shins are vertical at the top."
+      },
+      "finding": {
+        "es": "Arriba la tibia quedó inclinada ~{mag}° en {n} de {total} repeticiones.",
+        "en": "At the top your shin was tilted ~{mag}° in {n} of {total} reps."
+      },
+      "good": {
+        "es": "Las tibias quedaron verticales arriba en todas las repeticiones.",
+        "en": "Your shins were vertical at the top on every rep."
+      }
+    },
+    "tempo": {
+      "label": {
+        "es": "el ritmo de bajada",
+        "en": "your lowering"
+      },
+      "trend": {
+        "es": "bajaste más rápido",
+        "en": "you lowered faster"
+      },
+      "live": {
+        "es": "Baja en dos",
+        "en": "Two counts down"
+      },
+      "fix": {
+        "es": "Cuenta «uno, dos» mientras bajas.",
+        "en": "Count «one, two» on the way down."
+      },
+      "finding": {
+        "es": "En {n} de {total} repeticiones bajaste en ~{value} s.",
+        "en": "In {n} of {total} reps you lowered in ~{value} s."
+      },
+      "good": {
+        "es": "Bajaste con control en todas las repeticiones.",
+        "en": "You lowered with control on every rep."
+      }
+    }
+  }
+}

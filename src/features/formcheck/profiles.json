@@ -635,5 +635,62 @@
         "tip": "Count «one, two» on the way down."
       }
     ]
+  },
+  {
+    "id": "hip-thrust",
+    "specId": "hip_thrust",
+    "name": "Hip thrust",
+    "exerciseNames": ["hip thrust", "hip thrusts", "barbell hip thrust"],
+    "camera": {
+      "view": "side",
+      "hint": "Place your phone 2 m to your side at bench height, with you in frame from shoulders to feet.",
+      "checklist": ["Shoulders to feet", "Side view", "Good light"]
+    },
+    "checks": [
+      {
+        "id": "extension",
+        "label": "Lockout",
+        "title": {
+          "one": "Rep {reps} stopped short of full extension",
+          "other": "Reps {reps} stopped short of full extension"
+        },
+        "explanation": "Your hips did not rise until shoulders, hips and knees were in line.",
+        "repLabel": "Short",
+        "tip": "Drive up until shoulders, hips and knees are in line."
+      },
+      {
+        "id": "arch",
+        "label": "Lower back",
+        "title": {
+          "one": "Rep {reps} arched the lower back",
+          "other": "Reps {reps} arched the lower back"
+        },
+        "explanation": "Your hips went past the line from shoulders to knees, so your lower back took over.",
+        "repLabel": "Arch",
+        "tip": "Stop at the top with your chin tucked and ribs down."
+      },
+      {
+        "id": "shins",
+        "label": "Feet",
+        "title": {
+          "one": "Rep {reps} had the feet out of place",
+          "other": "Reps {reps} had the feet out of place"
+        },
+        "explanation": "At the top your shins were not vertical, so your feet were too far or too close.",
+        "repLabel": "Feet",
+        "tip": "Place your feet so your shins are vertical at the top."
+      },
+      {
+        "id": "tempo",
+        "label": "Tempo",
+        "title": {
+          "one": "Rep {reps} came down too fast",
+          "other": "Reps {reps} came down too fast"
+        },
+        "explanation": "You dropped your hips instead of lowering them with control.",
+        "repLabel": "Fast",
+        "tip": "Count «one, two» on the way down."
+      }
+    ]
   }
 ]

@@ -44,6 +44,7 @@ All filmed side-on, working side toward the phone, except the lateral raise, whi
 | Triceps dip                | `triceps_dip`           | Triceps dip, Dip on floor with chair, Bench dip                     |
 | Front raise                | `front_raise`           | Front raise, Dumbbell front raise                                   |
 | Lateral raise (front view) | `lateral_raise`         | Lateral raise, Dumbbell lateral raise                               |
+| Hip thrust                 | `hip_thrust`            | Hip thrusts, Barbell hip thrust                                     |
 
 Variants of these exercises reuse the family's analysis (see [Exercise variants](#exercise-variants)):
 
