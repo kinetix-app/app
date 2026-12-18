@@ -556,5 +556,84 @@
         "tip": "Count «one, two» on the way down."
       }
     ]
+  },
+  {
+    "id": "lateral-raise",
+    "specId": "lateral_raise",
+    "name": "Lateral raise",
+    "exerciseNames": ["lateral raise", "dumbbell lateral raise", "side lateral raise"],
+    "camera": {
+      "view": "front",
+      "hint": "Place your phone in front of you at chest height, 2–3 m away, so both arms fit in the frame when spread out.",
+      "checklist": ["Arms in the frame", "Front view", "Good light"]
+    },
+    "checks": [
+      {
+        "id": "height",
+        "label": "Height",
+        "title": {
+          "one": "Rep {reps} stopped below shoulder height",
+          "other": "Reps {reps} stopped below shoulder height"
+        },
+        "explanation": "Your arms did not get up to shoulder level.",
+        "repLabel": "Low",
+        "tip": "Raise your arms out to shoulder height."
+      },
+      {
+        "id": "too_high",
+        "label": "Top",
+        "title": {
+          "one": "Rep {reps} went above the shoulders",
+          "other": "Reps {reps} went above the shoulders"
+        },
+        "explanation": "Your arms rose well past parallel to the floor.",
+        "repLabel": "High",
+        "tip": "Stop when your arms are parallel to the floor."
+      },
+      {
+        "id": "shrug",
+        "label": "Shoulders",
+        "title": {
+          "one": "Rep {reps} shrugged the shoulders",
+          "other": "Reps {reps} shrugged the shoulders"
+        },
+        "explanation": "Your shoulders rose toward your ears, so your traps did the work.",
+        "repLabel": "Shrug",
+        "tip": "Keep your shoulders away from your ears as you lift."
+      },
+      {
+        "id": "swing",
+        "label": "Torso",
+        "title": {
+          "one": "Rep {reps} swayed the torso",
+          "other": "Reps {reps} swayed the torso"
+        },
+        "explanation": "Your torso moved to help lift the weight.",
+        "repLabel": "Sway",
+        "tip": "Keep your torso still and use a lighter weight if needed."
+      },
+      {
+        "id": "elbow",
+        "label": "Elbow",
+        "title": {
+          "one": "Rep {reps} bent the elbows",
+          "other": "Reps {reps} bent the elbows"
+        },
+        "explanation": "Your elbows bent during the lift instead of staying fixed.",
+        "repLabel": "Bent",
+        "tip": "Keep a slight, fixed bend in your elbows all the way up."
+      },
+      {
+        "id": "tempo",
+        "label": "Tempo",
+        "title": {
+          "one": "Rep {reps} came down too fast",
+          "other": "Reps {reps} came down too fast"
+        },
+        "explanation": "You dropped the arms instead of lowering them with control.",
+        "repLabel": "Fast",
+        "tip": "Count «one, two» on the way down."
+      }
+    ]
   }
 ]

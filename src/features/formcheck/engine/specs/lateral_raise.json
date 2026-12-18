@@ -1,0 +1,305 @@
+{
+  "id": "lateral_raise",
+  "catalog": "lateral-raise",
+  "version": 1,
+  "name": {
+    "es": "Elevación lateral",
+    "en": "Lateral raise"
+  },
+  "view": "front",
+  "camera": {
+    "es": "De frente, con el móvil a la altura del pecho y los dos brazos abiertos dentro del encuadre.",
+    "en": "Facing the phone at chest height, both arms spread out still in frame."
+  },
+  "side_joints": ["shoulder", "elbow", "wrist", "hip"],
+  "required": ["shoulder", "elbow", "wrist", "hip"],
+  "signals": {
+    "raise": {
+      "type": "angle",
+      "points": ["hip", "shoulder", "elbow"]
+    },
+    "elbow": {
+      "type": "angle",
+      "points": ["shoulder", "elbow", "wrist"]
+    },
+    "trunk": {
+      "type": "inclination",
+      "points": ["hip", "shoulder"]
+    },
+    "shrug": {
+      "type": "height",
+      "point": "shoulder",
+      "scale": ["shoulder", "hip"],
+      "baseline": "rest"
+    },
+    "wrist_height": {
+      "type": "height",
+      "point": "wrist",
+      "scale": ["hip", "shoulder"]
+    }
+  },
+  "rep": {
+    "signal": "raise",
+    "rest": "low",
+    "start_delta": 25,
+    "end_delta": 20,
+    "min_rom": 40,
+    "min_duration": 0.6,
+    "max_duration": 8.0,
+    "idle_end_s": 6.0
+  },
+  "metrics": {
+    "height": {
+      "signal": "raise",
+      "phase": "rep",
+      "agg": "max"
+    },
+    "shrug": {
+      "signal": "shrug",
+      "phase": "rep",
+      "agg": "max"
+    },
+    "swing": {
+      "signal": "trunk",
+      "phase": "rep",
+      "agg": "range"
+    },
+    "elbow": {
+      "signal": "elbow",
+      "phase": "rep",
+      "agg": "min"
+    },
+    "lower_time": {
+      "type": "recovery_time",
+      "signal": "raise",
+      "fraction": 0.8
+    },
+    "lift_speed": {
+      "type": "mean_speed",
+      "signal": "wrist_height",
+      "phase": "out"
+    }
+  },
+  "criteria": [
+    {
+      "id": "height",
+      "metric": "height",
+      "ideal_min": 75.0,
+      "tolerance": 30.0,
+      "weight": 0.35,
+      "severity": "invalidates",
+      "points": ["hip", "shoulder", "elbow"],
+      "unit": "deg"
+    },
+    {
+      "id": "too_high",
+      "metric": "height",
+      "ideal_max": 110.0,
+      "tolerance": 25.0,
+      "weight": 0.1,
+      "severity": "technique",
+      "points": ["hip", "shoulder", "elbow"],
+      "unit": "deg"
+    },
+    {
+      "id": "shrug",
+      "metric": "shrug",
+      "ideal_max": 0.08,
+      "tolerance": 0.1,
+      "weight": 0.2,
+      "severity": "technique",
+      "points": ["shoulder", "ear"],
+      "unit": "scale",
+      "scale": ["shoulder", "hip"]
+    },
+    {
+      "id": "swing",
+      "metric": "swing",
+      "ideal_max": 8.0,
+      "tolerance": 10.0,
+      "weight": 0.15,
+      "severity": "technique",
+      "points": ["hip", "shoulder"],
+      "unit": "deg"
+    },
+    {
+      "id": "elbow",
+      "metric": "elbow",
+      "ideal_min": 140.0,
+      "tolerance": 25.0,
+      "weight": 0.05,
+      "severity": "detail",
+      "points": ["shoulder", "elbow", "wrist"],
+      "unit": "deg"
+    },
+    {
+      "id": "tempo",
+      "metric": "lower_time",
+      "ideal_min": 0.8,
+      "tolerance": 0.6,
+      "weight": 0.15,
+      "severity": "detail",
+      "points": ["hip", "shoulder", "elbow"],
+      "unit": "s"
+    }
+  ],
+  "effort_metric": "lift_speed",
+  "cues": {
+    "height": {
+      "label": {
+        "es": "la altura",
+        "en": "height"
+      },
+      "trend": {
+        "es": "dejaste de subir hasta los hombros",
+        "en": "you stopped reaching shoulder height"
+      },
+      "live": {
+        "es": "Hasta los hombros",
+        "en": "Up to shoulders"
+      },
+      "fix": {
+        "es": "Abre los brazos hasta la altura de los hombros.",
+        "en": "Raise your arms out to shoulder height."
+      },
+      "finding": {
+        "es": "En {n} de {total} repeticiones el brazo solo se abrió hasta ~{value}°.",
+        "en": "In {n} of {total} reps your arm only rose to ~{value}°."
+      },
+      "good": {
+        "es": "Llegaste a la altura de los hombros en todas las repeticiones.",
+        "en": "You reached shoulder height on every rep."
+      }
+    },
+    "too_high": {
+      "label": {
+        "es": "la altura máxima",
+        "en": "the top"
+      },
+      "trend": {
+        "es": "empezaste a subir de más",
+        "en": "you started lifting too high"
+      },
+      "live": {
+        "es": "Para en el hombro",
+        "en": "Stop at shoulders"
+      },
+      "fix": {
+        "es": "Para cuando los brazos queden paralelos al suelo.",
+        "en": "Stop when your arms are parallel to the floor."
+      },
+      "finding": {
+        "es": "En {n} de {total} repeticiones el brazo pasó de ~{value}°, por encima del hombro.",
+        "en": "In {n} of {total} reps your arm went to ~{value}°, above your shoulder."
+      },
+      "good": {
+        "es": "No subiste de más en ninguna repetición.",
+        "en": "You never lifted past your shoulders."
+      }
+    },
+    "shrug": {
+      "label": {
+        "es": "los hombros",
+        "en": "your shoulders"
+      },
+      "trend": {
+        "es": "empezaste a encoger los hombros",
+        "en": "you started shrugging"
+      },
+      "live": {
+        "es": "Hombros abajo",
+        "en": "Shoulders down"
+      },
+      "fix": {
+        "es": "Aleja los hombros de las orejas mientras subes.",
+        "en": "Keep your shoulders away from your ears as you lift."
+      },
+      "finding": {
+        "es": "Encogiste los hombros en {n} de {total} repeticiones.",
+        "en": "You shrugged in {n} of {total} reps."
+      },
+      "good": {
+        "es": "Mantuviste los hombros abajo en todas las repeticiones.",
+        "en": "You kept your shoulders down on every rep."
+      }
+    },
+    "swing": {
+      "label": {
+        "es": "el balanceo",
+        "en": "swinging"
+      },
+      "trend": {
+        "es": "empezaste a balancear el cuerpo",
+        "en": "you started swinging"
+      },
+      "live": {
+        "es": "Tronco quieto",
+        "en": "Still torso"
+      },
+      "fix": {
+        "es": "Mantén el tronco quieto y baja el peso si hace falta.",
+        "en": "Keep your torso still and use a lighter weight if needed."
+      },
+      "finding": {
+        "es": "El tronco se movió ~{value}° en {n} de {total} repeticiones.",
+        "en": "Your torso swayed ~{value}° in {n} of {total} reps."
+      },
+      "good": {
+        "es": "Mantuviste el tronco quieto en todas las repeticiones.",
+        "en": "You kept your torso still on every rep."
+      }
+    },
+    "elbow": {
+      "label": {
+        "es": "el codo",
+        "en": "your elbow"
+      },
+      "trend": {
+        "es": "empezaste a doblar el codo",
+        "en": "you started bending your elbow"
+      },
+      "live": {
+        "es": "Brazo largo",
+        "en": "Long arm"
+      },
+      "fix": {
+        "es": "Mantén el codo apenas flexionado y fijo durante toda la subida.",
+        "en": "Keep a slight, fixed bend in your elbow all the way up."
+      },
+      "finding": {
+        "es": "En {n} de {total} repeticiones el codo se dobló hasta ~{value}°.",
+        "en": "In {n} of {total} reps your elbow bent to ~{value}°."
+      },
+      "good": {
+        "es": "Mantuviste el brazo largo en todas las repeticiones.",
+        "en": "You kept a long arm on every rep."
+      }
+    },
+    "tempo": {
+      "label": {
+        "es": "el ritmo de bajada",
+        "en": "your lowering"
+      },
+      "trend": {
+        "es": "bajaste más rápido",
+        "en": "you lowered faster"
+      },
+      "live": {
+        "es": "Baja en dos",
+        "en": "Two counts down"
+      },
+      "fix": {
+        "es": "Cuenta «uno, dos» mientras bajas.",
+        "en": "Count «one, two» on the way down."
+      },
+      "finding": {
+        "es": "En {n} de {total} repeticiones bajaste en ~{value} s.",
+        "en": "In {n} of {total} reps you lowered in ~{value} s."
+      },
+      "good": {
+        "es": "Bajaste con control en todas las repeticiones.",
+        "en": "You lowered with control on every rep."
+      }
+    }
+  }
+}

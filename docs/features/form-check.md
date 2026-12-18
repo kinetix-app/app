@@ -32,17 +32,18 @@ Record (expo-camera; MediaRecorder on the web)
 
 ## Supported exercises
 
-All filmed side-on, working side toward the phone.
+All filmed side-on, working side toward the phone, except the lateral raise, which is filmed from the front. A front-view exercise filmed side-on is rejected with the `wrong_angle_front` reason.
 
-| Profile               | Spec                    | Catalogue names matched                                             |
-| --------------------- | ----------------------- | ------------------------------------------------------------------- |
-| Back squat            | `back_squat`            | Squat, Back squat, Barbell (back) squat                             |
-| Push-up               | `push_up`               | Push-up                                                             |
-| Hammer curl           | `hammer_curl`           | Hammer curl, Dumbbell (hammer) curl, Biceps curl                    |
-| Seated shoulder press | `seated_shoulder_press` | Seated shoulder press, (Dumbbell) shoulder press, Military press    |
-| One-arm dumbbell row  | `dumbbell_row`          | Dumbbell one arm bent-over row, One arm bent-over row, Dumbbell row |
-| Triceps dip           | `triceps_dip`           | Triceps dip, Dip on floor with chair, Bench dip                     |
-| Front raise           | `front_raise`           | Front raise, Dumbbell front raise                                   |
+| Profile                    | Spec                    | Catalogue names matched                                             |
+| -------------------------- | ----------------------- | ------------------------------------------------------------------- |
+| Back squat                 | `back_squat`            | Squat, Back squat, Barbell (back) squat                             |
+| Push-up                    | `push_up`               | Push-up                                                             |
+| Hammer curl                | `hammer_curl`           | Hammer curl, Dumbbell (hammer) curl, Biceps curl                    |
+| Seated shoulder press      | `seated_shoulder_press` | Seated shoulder press, (Dumbbell) shoulder press, Military press    |
+| One-arm dumbbell row       | `dumbbell_row`          | Dumbbell one arm bent-over row, One arm bent-over row, Dumbbell row |
+| Triceps dip                | `triceps_dip`           | Triceps dip, Dip on floor with chair, Bench dip                     |
+| Front raise                | `front_raise`           | Front raise, Dumbbell front raise                                   |
+| Lateral raise (front view) | `lateral_raise`         | Lateral raise, Dumbbell lateral raise                               |
 
 Variants of these exercises reuse the family's analysis (see [Exercise variants](#exercise-variants)):
 

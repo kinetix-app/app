@@ -22,6 +22,11 @@ export const genericReasons: Record<string, NotAssessableReason> = {
     explanation: 'This exercise is checked from a different side than the one filmed.',
     fixes: ['Turn the phone so it films you from the side'],
   },
+  wrong_angle_front: {
+    title: 'The camera angle does not fit this exercise',
+    explanation: 'This exercise is checked from the front, so both arms can be seen.',
+    fixes: ['Place the phone in front of you, at chest height'],
+  },
   low_light: {
     title: 'The picture is too dark',
     explanation: 'There was not enough light to follow your movement.',
@@ -77,6 +82,11 @@ export const spanishReasons: Record<string, NotAssessableReason> = {
     title: 'El ángulo de cámara no sirve para este ejercicio',
     explanation: 'Este ejercicio se evalúa desde otro ángulo.',
     fixes: ['Coloca el teléfono para grabar de lado'],
+  },
+  wrong_angle_front: {
+    title: 'El ángulo de cámara no sirve para este ejercicio',
+    explanation: 'Este ejercicio se evalúa de frente, para ver los dos brazos.',
+    fixes: ['Coloca el teléfono delante de ti, a la altura del pecho'],
   },
   low_light: {
     title: 'La imagen está demasiado oscura',

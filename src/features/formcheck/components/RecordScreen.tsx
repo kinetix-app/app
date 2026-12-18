@@ -181,6 +181,7 @@ export function RecordScreen({
                           {
                             'Full body': 'Cuerpo entero',
                             'Side view': 'Vista lateral',
+                            'Front view': 'Vista frontal',
                             'Good light': 'Buena luz',
                             'Working arm toward the phone': 'Brazo que trabaja hacia el teléfono',
                             'Arms in the frame': 'Brazos en el encuadre',

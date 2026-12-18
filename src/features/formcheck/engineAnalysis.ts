@@ -8,6 +8,7 @@ function reasonIds(result: Extract<EngineResult, { assessable: false }>): string
   const map: Record<UnassessableReason, string> = {
     too_short: 'too_short',
     not_side_view: 'wrong_angle',
+    not_front_view: 'wrong_angle_front',
     missing_joints: 'body_not_visible',
     low_confidence: 'low_confidence',
     no_reps: 'no_reps_detected',
