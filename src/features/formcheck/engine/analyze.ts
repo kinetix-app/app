@@ -47,6 +47,8 @@ export type RepReport = {
 export type Assessed = {
   exercise: string;
   spec_version: number;
+  /** `id@version` of the spec a variant extends; absent for a base spec. */
+  base_spec?: string;
   engine_version: string;
   assessable: true;
   side: Side;
@@ -247,6 +249,7 @@ export function analyze(
   return {
     exercise: spec.id,
     spec_version: spec.version,
+    ...(spec.base ? { base_spec: `${spec.base.id}@${spec.base.version}` } : {}),
     engine_version: ENGINE_VERSION,
     assessable: true,
     side: prep.side,

@@ -46,7 +46,12 @@ export function toFormAnalysis(
   if (!result.assessable) return { ...base, status: 'not_assessable', reasons: reasonIds(result) };
   return {
     ...base,
-    source: { engine: ENGINE_VERSION, spec: result.exercise, specVersion: result.spec_version },
+    source: {
+      engine: ENGINE_VERSION,
+      spec: result.exercise,
+      specVersion: result.spec_version,
+      ...(result.base_spec ? { baseSpec: result.base_spec } : {}),
+    },
     status: 'assessed',
     score: result.feedback.score,
     strengths: strengths(result),

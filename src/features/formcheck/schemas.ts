@@ -35,7 +35,13 @@ const analysisBase = {
   durationSeconds: z.number().nonnegative(),
   /** Which engine and spec produced the result, so old results can be told apart. */
   source: z
-    .object({ engine: z.string(), spec: z.string(), specVersion: z.number().int() })
+    .object({
+      engine: z.string(),
+      spec: z.string(),
+      specVersion: z.number().int(),
+      /** `id@version` of the base spec when the spec is a variant. */
+      baseSpec: z.string().optional(),
+    })
     .optional(),
   /** Absent in demo and older results. */
   pose: poseTrackSchema.optional(),

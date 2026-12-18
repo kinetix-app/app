@@ -1,4 +1,4 @@
-import { parseSpec, type ExerciseSpec } from '../spec';
+import { parseSpec, resolveSpec, type ExerciseSpec } from '../spec';
 import backSquat from './back_squat.json';
 import dumbbellRow from './dumbbell_row.json';
 import hammerCurl from './hammer_curl.json';
@@ -17,12 +17,19 @@ const raw = {
   dumbbell_row: dumbbellRow,
 };
 
-export type SpecId = keyof typeof raw;
+/** Variants of the specs above (model/specs/variants), keyed by their id. */
+const rawVariants = {};
 
-export const bundledSpecs: Record<SpecId, ExerciseSpec> = {
-  back_squat: parseSpec(raw.back_squat),
-  push_up: parseSpec(raw.push_up),
-  hammer_curl: parseSpec(raw.hammer_curl),
-  seated_shoulder_press: parseSpec(raw.seated_shoulder_press),
-  dumbbell_row: parseSpec(raw.dumbbell_row),
-};
+type BaseSpecId = keyof typeof raw;
+export type SpecId = BaseSpecId | keyof typeof rawVariants;
+
+const baseSpecs = Object.fromEntries(
+  Object.entries(raw).map(([id, spec]) => [id, parseSpec(spec)]),
+) as Record<BaseSpecId, ExerciseSpec>;
+
+export const bundledSpecs = {
+  ...baseSpecs,
+  ...Object.fromEntries(
+    Object.entries(rawVariants).map(([id, variant]) => [id, resolveSpec(variant, baseSpecs)]),
+  ),
+} as Record<SpecId, ExerciseSpec>;
