@@ -46,6 +46,35 @@ Bands were calibrated on a public dataset of real gym videos; see the evaluation
 model repository (`docs/EVALUATION.md`). They separate good from bad sets only modestly and still
 need review with a coach.
 
+## Exercise variants
+
+A variant reuses the analysis of a supported exercise and changes only what its geometry needs,
+for example a diamond push-up. Adding one takes two small pieces of data and no engine code:
+
+1. **Spec** in `model/specs/variants/<id>.json`, copied to `engine/specs/variants/` and listed in
+   `rawVariants` in `engine/specs/index.ts`:
+
+   ```json
+   {
+     "id": "diamond_push_up",
+     "extends": "push_up",
+     "version": 1,
+     "catalog": "diamond-push-up",
+     "name": { "es": "Flexiones diamante", "en": "Diamond push-ups" },
+     "override": { "criteria": [{ "id": "depth", "ideal_max": 100 }] }
+   }
+   ```
+
+   `override` follows the same rules in Python and TypeScript: objects merge by key, `criteria`
+   merge by `id` (a patch may only touch criteria the base has, and `"disabled": true` turns one
+   off), and any other value, arrays included, is replaced. A variant cannot extend another
+   variant. The base's calibration record is not inherited. Results record the base as
+   `source.baseSpec`, for example `push_up@2`.
+
+2. **Profile** in the family's `variants` list in `profiles.json`: `id`, `specId`, `name`,
+   `exerciseNames`, and optionally the `camera` fields and `checks` (by `id`) whose wording differs.
+   Everything else comes from the family profile. Checks of criteria the variant disables are dropped.
+
 ## Engine parity
 
 `engine/test/parity.test.ts` runs the TypeScript engine on fixtures exported by the Python

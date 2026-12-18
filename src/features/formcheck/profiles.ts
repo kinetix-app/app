@@ -1,4 +1,5 @@
 import { z } from 'zod/v4';
+import type { ExerciseSpec } from './engine/spec';
 import { bundledSpecs, type SpecId } from './engine/specs';
 import profilesJson from './profiles.json';
 import type { NotAssessableReason } from './reasons';
@@ -32,35 +33,100 @@ export type FormCheckProfile = {
   checks: FormCheck[];
   /** Replaces the generic wording of a not-assessable reason for this exercise. */
   reasonOverrides?: Record<string, NotAssessableReason>;
+  /** Set on a variant profile: the family profile it inherits its wording from. */
+  baseProfileId?: string;
 };
 
 const plural = z.object({ one: z.string(), other: z.string() });
 const reason = z.object({ title: z.string(), explanation: z.string(), fixes: z.array(z.string()) });
-const profileSchema = z.object({
+const specId = z.enum(Object.keys(bundledSpecs) as [SpecId, ...SpecId[]]);
+const camera = z.object({ view: z.string(), hint: z.string(), checklist: z.array(z.string()) });
+const check = z.object({
   id: z.string(),
-  specId: z.enum(Object.keys(bundledSpecs) as [SpecId, ...SpecId[]]),
+  label: z.string(),
+  title: plural,
+  explanation: z.string(),
+  repLabel: z.string(),
+  tip: z.string(),
+  praise: z.string().optional(),
+});
+/** A variant exercise of a family: its own spec, names and only the wording that differs. */
+const variantSchema = z.object({
+  id: z.string(),
+  specId,
   name: z.string(),
   exerciseNames: z.array(z.string()).min(1),
-  camera: z.object({ view: z.string(), hint: z.string(), checklist: z.array(z.string()) }),
-  checks: z.array(
-    z.object({
-      id: z.string(),
-      label: z.string(),
-      title: plural,
-      explanation: z.string(),
-      repLabel: z.string(),
-      tip: z.string(),
-      praise: z.string().optional(),
-    }),
-  ),
-  reasonOverrides: z.record(z.string(), reason).optional(),
+  camera: camera.partial().optional(),
+  checks: z.array(check.partial().required({ id: true })).optional(),
 });
+const profileSchema = z.object({
+  id: z.string(),
+  specId,
+  name: z.string(),
+  exerciseNames: z.array(z.string()).min(1),
+  camera,
+  checks: z.array(check),
+  reasonOverrides: z.record(z.string(), reason).optional(),
+  variants: z.array(variantSchema).optional(),
+});
+export type ProfileEntry = z.infer<typeof profileSchema>;
+type VariantEntry = z.infer<typeof variantSchema>;
+
+type Specs = Record<string, ExerciseSpec>;
+
+function variantProfile(
+  family: FormCheckProfile,
+  variant: VariantEntry,
+  specs: Specs,
+): FormCheckProfile {
+  const spec = specs[variant.specId];
+  if (spec?.base?.id !== family.specId) {
+    throw new Error(`${variant.id}: spec ${variant.specId} does not extend ${family.specId}`);
+  }
+  const patches = variant.checks ?? [];
+  const unknown = patches.filter((p) => !family.checks.some((c) => c.id === p.id));
+  if (unknown.length) {
+    throw new Error(
+      `${variant.id}: checks not in ${family.id}: ${unknown.map((p) => p.id).join(', ')}`,
+    );
+  }
+  return {
+    ...family,
+    id: variant.id,
+    specId: variant.specId,
+    name: variant.name,
+    exerciseNames: variant.exerciseNames,
+    camera: { ...family.camera, ...variant.camera },
+    // A criterion the variant disables is never scored, so it has no wording either.
+    checks: family.checks
+      .filter((c) => !spec.criteria.find((k) => k.id === c.id)?.disabled)
+      .map((c) => ({ ...c, ...patches.find((p) => p.id === c.id) })),
+    baseProfileId: family.id,
+  };
+}
+
+/** Family profiles followed by their variants, each a complete profile. */
+export function resolveProfiles(
+  entries: ProfileEntry[],
+  specs: Specs = bundledSpecs,
+): FormCheckProfile[] {
+  const resolved = entries.flatMap(({ variants = [], ...family }) => [
+    family,
+    ...variants.map((v) => variantProfile(family, v, specs)),
+  ]);
+  const ids = resolved.map((p) => p.id);
+  const repeated = ids.filter((id, i) => ids.indexOf(id) !== i);
+  if (repeated.length) throw new Error(`repeated form-check profile ids: ${repeated.join(', ')}`);
+  return resolved;
+}
 
 /**
  * The app's copy per exercise lives in profiles.json (data, like the engine specs); it is
  * validated on load so a malformed entry fails fast instead of showing broken text.
  */
-export const formCheckProfiles: FormCheckProfile[] = z.array(profileSchema).parse(profilesJson);
+export const formCheckProfiles: FormCheckProfile[] = resolveProfiles(
+  z.array(profileSchema).parse(profilesJson),
+);
 
 const normalize = (name: string) =>
   name
