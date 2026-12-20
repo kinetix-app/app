@@ -19,16 +19,20 @@ export const typography = source.type.groups.flatMap((group) => group.styles);
 export const textStyles: Record<string, TextStyle> = Object.fromEntries(
   typography.map((token) => {
     const fontSize = Number.parseFloat(token.fontSize);
+    const display = /^(display|title|metric)-/.test(token.name);
+    const family = display ? 'SpaceGrotesk' : 'Inter';
     return [
       token.name,
       {
         fontSize,
         lineHeight: Number.parseFloat(token.lineHeight),
-        fontWeight: String(token.fontWeight) as TextStyle['fontWeight'],
+        fontFamily: `${family}${token.fontWeight}`,
         ...(typeof token.letterSpacing === 'string'
           ? { letterSpacing: Number.parseFloat(token.letterSpacing) * fontSize }
           : {}),
-        ...(token.name.startsWith('metric-') ? { fontVariant: ['tabular-nums'] } : {}),
+        ...(token.name.startsWith('metric-')
+          ? { fontVariant: ['tabular-nums'] as TextStyle['fontVariant'] }
+          : {}),
       },
     ];
   }),

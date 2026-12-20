@@ -365,6 +365,7 @@ export function OngoingSession() {
             />
             <AppAction
               variant="primary"
+              icon="checkmark-outline"
               label={finishButtonTitle(false, Boolean(draft.frozen), language)}
               disabled={session.storageError}
               onPress={() => {
@@ -384,6 +385,7 @@ export function OngoingSession() {
             />
             <AppAction
               variant="neutral"
+              icon="close-outline"
               label={getTranslation(language)('training.cancel_a25d0b')}
               onPress={() => setActions(false)}
             />
@@ -444,6 +446,7 @@ export function OngoingSession() {
             </Text>
             <AppAction
               variant="neutral"
+              icon="checkmark-outline"
               label={getTranslation(language)('training.keepRoutine_c9f850')}
               onPress={() => {
                 setFinishPrompt(false);
@@ -452,6 +455,7 @@ export function OngoingSession() {
             />
             <AppAction
               variant="primary"
+              icon="refresh-outline"
               label={getTranslation(language)('training.updateRoutine_6be511')}
               disabled={!draft.exercises.length}
               onPress={() => {
@@ -461,6 +465,7 @@ export function OngoingSession() {
             />
             <AppAction
               variant="neutral"
+              icon="close-outline"
               label={getTranslation(language)('training.cancel_a25d0b')}
               onPress={() => setFinishPrompt(false)}
             />
@@ -503,11 +508,13 @@ export function OngoingSession() {
             </Text>
             <AppAction
               variant="neutral"
+              icon="arrow-back-outline"
               label={getTranslation(language)('training.keepRecording_97af35')}
               onPress={() => setDiscard(false)}
             />
             <AppAction
               variant="danger"
+              icon="trash-outline"
               label={getTranslation(language)('training.discard_671592')}
               onPress={() => {
                 setDiscard(false);

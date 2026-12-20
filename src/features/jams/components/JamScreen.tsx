@@ -225,12 +225,14 @@ export function JamScreen({
           <View style={styles.dialogActions}>
             <AppAction
               variant="neutral"
+              icon="close-outline"
               label={t('jams.keepJamOpen')}
               disabled={pending === 'end'}
               onPress={() => setConfirmingEnd(false)}
             />
             <AppAction
               variant="danger"
+              icon="stop-circle-outline"
               label={pending === 'end' ? t('jams.ending') : t('jams.endJam')}
               disabled={pending === 'end'}
               onPress={end}

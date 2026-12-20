@@ -93,7 +93,25 @@ test('keeps instructions with numbered badges and metadata chips, supports heade
   expect(screen.getByText('Lower, then press.')).toBeTruthy();
 });
 
-test('retries history and loads the next page with tabular sets, summary badge and inline view link', async () => {
+test('trims long exercise overviews to 100 chars with View more and View less toggle', async () => {
+  const longOverview =
+    'A foundational compound pushing exercise that targets the pectoralis major, anterior deltoids, and triceps across a controlled full range of motion.';
+  jest.mocked(trainingApi.exercise).mockResolvedValue({
+    ...exampleExercise,
+    overview: longOverview,
+  });
+  open();
+  const viewMore = await screen.findByRole('button', { name: 'View more' });
+  expect(viewMore).toBeTruthy();
+  expect(screen.queryByText(/full range of motion/)).toBeNull();
+  fireEvent.press(viewMore);
+  expect(screen.getByRole('button', { name: 'View less' })).toBeTruthy();
+  expect(screen.getByText(/full range of motion/)).toBeTruthy();
+  fireEvent.press(screen.getByRole('button', { name: 'View less' }));
+  expect(screen.getByRole('button', { name: 'View more' })).toBeTruthy();
+});
+
+test('retries history and loads the next page with tabular sets, inline top set marker and view link', async () => {
   const set = {
     set_number: 1,
     reps: 12,
@@ -129,7 +147,7 @@ test('retries history and loads the next page with tabular sets, summary badge a
   open();
   fireEvent.press(await screen.findByRole('tab', { name: 'History' }));
   fireEvent.press(await screen.findByText('Retry'));
-  expect(await screen.findByText('3 sets · Top 40 kg × 12')).toBeTruthy();
+  expect(await screen.findByText('TOP')).toBeTruthy();
   expect(screen.getAllByText('12 reps')).toHaveLength(2);
   expect(screen.getAllByText('40 kg')).toHaveLength(2);
   expect(screen.getByText('00:12:30')).toBeTruthy();

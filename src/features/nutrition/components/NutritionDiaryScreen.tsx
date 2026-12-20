@@ -344,30 +344,37 @@ export function NutritionDiaryScreen({
           <View
             style={[styles.summaryCard, { backgroundColor: p['surface-200'], borderColor: p.line }]}
           >
-            <View style={styles.calorieRow}>
-              <View style={styles.calorieCopy}>
+            <View style={styles.calorieHeader}>
+              <View style={styles.calorieRow}>
                 <Text style={[textStyles['metric-md'], styles.tabular, { color: p.ink }]}>
                   {formatNumber(consumed.calories)} kcal
                 </Text>
-                <Text style={[textStyles.body, styles.tabular, { color: p['ink-muted'] }]}>
-                  {getTranslation(language)('nutrition.NutritionDiaryScreen.of')}{' '}
-                  {goal.data ? formatNumber(goal.data.calories) : '—'} kcal
-                  {goal.data?.objective
-                    ? ` ${objectivePurpose(goal.data.objective, language)}`
-                    : ''}
-                </Text>
+                {onEditGoal ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={getTranslation(language)(
+                      'nutrition.NutritionDiaryScreen.editNutritionGoal',
+                    )}
+                    hitSlop={spacing['space-2']}
+                    onPress={onEditGoal}
+                    style={({ pressed }) => ({ opacity: pressed ? 0.65 : 1 })}
+                  >
+                    <Text style={[textStyles.label, { color: p['brand-ink'] }]}>
+                      {getTranslation(language)('nutrition.NutritionDiaryScreen.editGoal')}
+                    </Text>
+                  </Pressable>
+                ) : null}
               </View>
-              {onEditGoal ? (
-                <AppAction
-                  variant="positive"
-                  compact
-                  label={getTranslation(language)('nutrition.NutritionDiaryScreen.editGoal')}
-                  accessibilityLabel={getTranslation(language)(
-                    'nutrition.NutritionDiaryScreen.editNutritionGoal',
-                  )}
-                  onPress={onEditGoal}
-                />
-              ) : null}
+              <Text
+                numberOfLines={1}
+                style={[textStyles['body-sm'], styles.tabular, { color: p['ink-muted'] }]}
+              >
+                {getTranslation(language)('nutrition.NutritionDiaryScreen.of')}{' '}
+                {goal.data ? formatNumber(goal.data.calories) : '—'} kcal
+                {goal.data?.objective
+                  ? ` ${objectivePurpose(goal.data.objective, language)}`
+                  : ''}
+              </Text>
             </View>
             {macroProgress.map((macro) => (
               <View key={macro.label} style={styles.macro}>
@@ -763,13 +770,15 @@ const styles = StyleSheet.create({
     padding: spacing['space-4'],
     gap: spacing['space-3'],
   },
+  calorieHeader: {
+    gap: spacing['space-1'],
+  },
   calorieRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: spacing['space-3'],
   },
-  calorieCopy: { gap: spacing['space-1'], flex: 1, minWidth: 0 },
   dateButton: {
     flexDirection: 'row',
     alignItems: 'center',

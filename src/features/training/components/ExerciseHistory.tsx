@@ -67,7 +67,7 @@ function HistoryCard({
   const language = useLanguage();
   const es = language === 'es';
   const sets = keyedSets(item.sets);
-  const summary = historySummary(item.sets, es);
+  const bestIndex = topSetIndex(item.sets);
   const dateLabel = new Date(item.ended_at).toLocaleString(es ? 'es' : undefined, {
     month: 'short',
     day: 'numeric',
@@ -107,19 +107,6 @@ function HistoryCard({
         </Pressable>
       </View>
 
-      {summary ? (
-        <View
-          style={[
-            styles.summaryBadge,
-            { backgroundColor: p['surface-300'], borderColor: p.line },
-          ]}
-        >
-          <Text style={[textStyles['label-sm'], styles.tabular, { color: p['ink-muted'] }]}>
-            {summary}
-          </Text>
-        </View>
-      ) : null}
-
       {sets.length > 0 ? (
         <View role="table" style={styles.table}>
           <View role="row" style={styles.tableHeader}>
@@ -147,38 +134,70 @@ function HistoryCard({
               {secondaryHeader}
             </Text>
           </View>
-          {sets.map(({ key, primary, secondary }, index) => (
-            <View
-              key={key}
-              role="row"
-              style={[styles.tableRow, { borderTopColor: p.line }]}
-            >
-              <Text
-                role="cell"
-                style={[textStyles['body-sm'], styles.colIndex, styles.tabular, { color: p['ink-muted'] }]}
-              >
-                {index + 1}
-              </Text>
-              <Text
-                role="cell"
-                style={[textStyles.body, styles.colMetric, styles.tabular, { color: p.ink }]}
-              >
-                {primary}
-              </Text>
-              <Text
-                role="cell"
+          {sets.map(({ key, primary, secondary }, index) => {
+            const isTop = index === bestIndex;
+            return (
+              <View
+                key={key}
+                role="row"
                 style={[
-                  textStyles.body,
-                  styles.colMetric,
-                  styles.colRight,
-                  styles.tabular,
-                  { color: p.ink },
+                  styles.tableRow,
+                  { borderTopColor: p.line },
+                  isTop && [
+                    styles.topSetRow,
+                    { backgroundColor: p['brand-soft'], borderLeftColor: p.brand },
+                  ],
                 ]}
               >
-                {secondary}
-              </Text>
-            </View>
-          ))}
+                <Text
+                  role="cell"
+                  style={[
+                    textStyles['body-sm'],
+                    styles.colIndex,
+                    styles.tabular,
+                    { color: isTop ? p['brand-ink'] : p['ink-muted'] },
+                  ]}
+                >
+                  {index + 1}
+                </Text>
+                <View role="cell" style={[styles.colMetric, styles.primaryCell]}>
+                  <Text
+                    style={[
+                      isTop ? textStyles.label : textStyles.body,
+                      styles.tabular,
+                      { color: isTop ? p['brand-ink'] : p.ink },
+                    ]}
+                  >
+                    {primary}
+                  </Text>
+                  {isTop ? (
+                    <View
+                      style={[
+                        styles.topPill,
+                        { backgroundColor: p['surface-200'], borderColor: p.brand },
+                      ]}
+                    >
+                      <Text style={[textStyles.overline, { color: p['brand-ink'] }]}>
+                        {es ? 'MEJOR' : 'TOP'}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+                <Text
+                  role="cell"
+                  style={[
+                    isTop ? textStyles.label : textStyles.body,
+                    styles.colMetric,
+                    styles.colRight,
+                    styles.tabular,
+                    { color: isTop ? p['brand-ink'] : p.ink },
+                  ]}
+                >
+                  {secondary}
+                </Text>
+              </View>
+            );
+          })}
         </View>
       ) : (
         <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
@@ -224,48 +243,36 @@ function formatSetCells(set: ExerciseHistoryItem['sets'][number]) {
   };
 }
 
-function historySummary(sets: ExerciseHistoryItem['sets'], es: boolean): string | null {
-  if (!sets.length) return null;
-  const count = sets.length;
-  const setsText = es
-    ? `${count} ${count === 1 ? 'serie' : 'series'}`
-    : `${count} ${count === 1 ? 'set' : 'sets'}`;
-
-  let bestWeight: { value: number; display: string; reps: number | null } | null = null;
-  for (const s of sets) {
+function topSetIndex(sets: ExerciseHistoryItem['sets']): number {
+  let bestWeight: { index: number; value: number; reps: number } | null = null;
+  for (let i = 0; i < sets.length; i += 1) {
+    const s = sets[i];
     const raw = s.weight?.value ?? s.weight_kg;
-    const unit = s.weight?.unit ?? 'kg';
     if (raw !== null && Number.isFinite(Number(raw))) {
       const numeric = Number(raw);
+      const reps = s.reps ?? 0;
       if (
         !bestWeight ||
         numeric > bestWeight.value ||
-        (numeric === bestWeight.value && (s.reps ?? 0) > (bestWeight.reps ?? 0))
+        (numeric === bestWeight.value && reps > bestWeight.reps)
       ) {
-        bestWeight = { value: numeric, display: `${raw} ${unit}`, reps: s.reps };
+        bestWeight = { index: i, value: numeric, reps };
       }
     }
   }
-  if (bestWeight) {
-    const topText =
-      bestWeight.reps !== null ? `${bestWeight.display} × ${bestWeight.reps}` : bestWeight.display;
-    return `${setsText} · ${es ? 'Mejor' : 'Top'} ${topText}`;
-  }
+  if (bestWeight) return bestWeight.index;
 
-  let bestDistance: { value: number; raw: string } | null = null;
-  for (const s of sets) {
+  let bestDistance: { index: number; value: number } | null = null;
+  for (let i = 0; i < sets.length; i += 1) {
+    const s = sets[i];
     if (s.distance_km !== null && Number.isFinite(Number(s.distance_km))) {
       const numeric = Number(s.distance_km);
       if (!bestDistance || numeric > bestDistance.value) {
-        bestDistance = { value: numeric, raw: s.distance_km };
+        bestDistance = { index: i, value: numeric };
       }
     }
   }
-  if (bestDistance) {
-    return `${setsText} · ${es ? 'Mejor' : 'Top'} ${bestDistance.raw} km`;
-  }
-
-  return setsText;
+  return bestDistance ? bestDistance.index : -1;
 }
 
 function keyedSets(sets: ExerciseHistoryItem['sets']) {
@@ -294,13 +301,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: spacing['space-1'],
   },
-  summaryBadge: {
-    alignSelf: 'flex-start',
-    borderWidth: 1,
-    borderRadius: radii['radius-sm'],
-    paddingHorizontal: spacing['space-2'],
-    paddingVertical: spacing['space-1'],
-  },
   table: { gap: 0 },
   tableHeader: {
     flexDirection: 'row',
@@ -314,6 +314,24 @@ const styles = StyleSheet.create({
     gap: spacing['space-2'],
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingVertical: spacing['space-2'],
+  },
+  topSetRow: {
+    borderLeftWidth: 2,
+    borderRadius: radii['radius-sm'],
+    paddingHorizontal: spacing['space-2'],
+    marginHorizontal: -spacing['space-2'],
+  },
+  primaryCell: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: spacing['space-2'],
+  },
+  topPill: {
+    borderWidth: 1,
+    borderRadius: radii['radius-xs'],
+    paddingHorizontal: spacing['space-1'],
+    paddingVertical: 1,
   },
   colIndex: { width: 28 },
   colMetric: { flex: 1, minWidth: 0 },

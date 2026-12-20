@@ -284,7 +284,8 @@ function SetPosition({
         >
           <View style={ui.gap}>
             <AppAction
-              variant="neutral"
+              variant="danger"
+              icon="trash-outline"
               label={getTranslation(language)('training.removeSet_00ca32')}
               onPress={() => {
                 setOpen(false);
@@ -293,6 +294,7 @@ function SetPosition({
             />
             <AppAction
               variant="neutral"
+              icon="close-outline"
               label={getTranslation(language)('training.cancel_a25d0b')}
               onPress={() => setOpen(false)}
             />

@@ -441,7 +441,6 @@ function NumericProfileRows({
             step={1}
             unit={unit}
           />
-          {unit === 'metric' ? <View style={wizard.twoColItem} /> : null}
         </View>
       ) : null}
     </>
@@ -845,15 +844,7 @@ export function ProfileEditor({
             </Text>
           ) : null}
           <View style={s.footerRow}>
-            {step > 0 ? (
-              <AppAction
-                label={es ? 'Anterior' : 'Previous'}
-                variant="neutral"
-                fill
-                disabled={disabled}
-                onPress={back}
-              />
-            ) : onCancel ? (
+            {step === 0 && onCancel ? (
               <AppAction
                 label={t('accountsUi.cancel')}
                 variant="neutral"
@@ -927,40 +918,41 @@ function ProfileEditForm({
           backLabel={onBack ? t('accountsUi.back_to_profile') : undefined}
           navigationLabel={onBack ? t('accountsUi.profile') : undefined}
           disabled={disabled}
-          actions={
-            <AppAction
-              variant="primary"
-              compact
-              label={pending ? t('accountsUi.saving') : t('accountsUi.save')}
-              accessibilityLabel={t('accountsUi.save_profile')}
-              disabled={disabled}
-              onPress={onSave}
-            />
-          }
         />
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
-          <SurfaceCard>
-            <ProfilePictureEditor
-              compact
-              account={photoAccount}
-              draft={photoDraft}
-              onDraftChange={setPhotoDraft}
-              disabled={pending}
-              onBusy={setPhotoBusy}
-            />
-            <LanguageFields form={form} disabled={disabled} />
-            <ProfileFields disabled={disabled} errors={errors} form={form} step={0} unit={unit} />
-          </SurfaceCard>
-          <SurfaceCard>
-            <UnitsAndSexRow account={account} disabled={disabled} errors={errors} form={form} />
-            <NumericProfileRows disabled={disabled} errors={errors} form={form} unit={unit} />
-          </SurfaceCard>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={[s.content, { gap: spacing['space-4'] }]}
+        >
+          <ProfilePictureEditor
+            compact
+            account={photoAccount}
+            draft={photoDraft}
+            onDraftChange={setPhotoDraft}
+            disabled={pending}
+            onBusy={setPhotoBusy}
+          />
+          <LanguageFields form={form} disabled={disabled} />
+          <ProfileFields disabled={disabled} errors={errors} form={form} step={0} unit={unit} />
+          <UnitsAndSexRow account={account} disabled={disabled} errors={errors} form={form} />
+          <NumericProfileRows disabled={disabled} errors={errors} form={form} unit={unit} />
           {failure ? (
             <Text accessibilityRole="alert" style={[textStyles['body-sm'], { color: p.danger }]}>
               {t('accountsUi.could_not_save_your_profile')}
             </Text>
           ) : null}
         </ScrollView>
+        <View style={[s.footer, { backgroundColor: p['surface-100'], borderTopColor: p.line }]}>
+          <View style={s.footerRow}>
+            <AppAction
+              variant="primary"
+              fill
+              label={pending ? t('accountsUi.saving') : t('accountsUi.save_profile')}
+              accessibilityLabel={t('accountsUi.save_profile')}
+              disabled={disabled}
+              onPress={onSave}
+            />
+          </View>
+        </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

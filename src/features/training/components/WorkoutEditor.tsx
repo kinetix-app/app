@@ -346,6 +346,7 @@ export function WorkoutExerciseCard({
             />
             <AppAction
               variant="neutral"
+              icon="close-outline"
               label={getTranslation(language)('training.cancel_a25d0b')}
               onPress={() => setActions(false)}
             />

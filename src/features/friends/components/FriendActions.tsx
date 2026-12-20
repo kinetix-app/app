@@ -164,12 +164,14 @@ export function FriendActions({
             <AppAction
               label={getTranslation(language)('friends.cancel')}
               variant="neutral"
+              icon="close-outline"
               disabled={busy}
               onPress={() => setConfirmRemove(false)}
             />
             <AppAction
               label={actionTitle('remove', pending, language)}
               variant="danger"
+              icon="person-remove-outline"
               disabled={busy}
               onPress={() => void run('remove')}
             />

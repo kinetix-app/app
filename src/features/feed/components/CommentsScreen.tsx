@@ -16,7 +16,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { PersonAvatar } from '@/features/friends/components/PersonAvatar';
 import { TextField } from '@/components/TextField';
 import { IconButton, Loading, ui } from '@/features/training/components/ui';
-import { spacing, textStyles, usePalette } from '@/theme/tokens';
+import { radii, spacing, textStyles, usePalette } from '@/theme/tokens';
 import { ApiError } from '@/services/apiClient';
 import { PostCard } from './PostCard';
 import { feedApi } from '../api';
@@ -321,7 +321,6 @@ function CommentsList({
   onRemove: (comment: Comment) => void;
 }>) {
   const language = useLanguage();
-  const p = usePalette();
   let footer: React.ReactElement | null = null;
   if (fetchingNextPage) footer = <Loading />;
   else if (nextPageError) footer = <CommentsPageError language={language} onRetry={onNextPage} />;
@@ -348,15 +347,11 @@ function CommentsList({
         </View>
       }
       ListEmptyComponent={hasData ? <CommentsEmpty language={language} /> : undefined}
-      ItemSeparatorComponent={() => (
-        <View style={[styles.commentThreadItem, { borderLeftColor: p.line }]}>
-          <View style={[styles.commentSeparator, { backgroundColor: p.line }]} />
-        </View>
-      )}
-      renderItem={({ item }) => (
+      renderItem={({ item, index }) => (
         <CommentRow
           accountId={accountId}
           item={item}
+          isLast={index === items.length - 1}
           postIsMine={post.is_mine}
           language={language}
           removing={removing}
@@ -413,10 +408,15 @@ function CommentsLoadError({
 function CommentsEmpty({ language }: Readonly<{ language: 'en' | 'es' }>) {
   const p = usePalette();
   return (
-    <View style={[styles.commentThreadItem, { borderLeftColor: p.line }]}>
-      <Text style={{ color: p['ink-muted'] }}>
-        {getTranslation(language)('feed.noCommentsYetStartTheConversation')}
-      </Text>
+    <View style={styles.commentRowWrap}>
+      <View style={styles.treeGutter}>
+        <View style={[styles.treeElbow, { borderColor: p['line-strong'] }]} />
+      </View>
+      <View style={styles.commentEmptyBody}>
+        <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+          {getTranslation(language)('feed.noCommentsYetStartTheConversation')}
+        </Text>
+      </View>
     </View>
   );
 }
@@ -424,6 +424,7 @@ function CommentsEmpty({ language }: Readonly<{ language: 'en' | 'es' }>) {
 function CommentRow({
   accountId,
   item,
+  isLast,
   postIsMine,
   language,
   removing,
@@ -431,6 +432,7 @@ function CommentRow({
 }: Readonly<{
   accountId: number;
   item: Comment;
+  isLast: boolean;
   postIsMine: boolean;
   language: 'en' | 'es';
   removing: number | null;
@@ -439,24 +441,37 @@ function CommentRow({
   const p = usePalette();
   const author = authorName(item.author.display_name);
   return (
-    <View style={[styles.commentThreadItem, styles.comment, { borderLeftColor: p.line }]}>
-      <PersonAvatar accountId={accountId} person={item.author} size={36} />
-      <View style={{ flex: 1, gap: spacing['space-1'] }}>
-        <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
-          <Text style={[textStyles.label, { color: p.ink }]}>{author}</Text>
-          {' · '}
-          {relativeTime(item.created_at, undefined, language)}
-        </Text>
-        <Text style={[textStyles.body, { color: p.ink }]}>{item.comment}</Text>
+    <View style={styles.commentRowWrap}>
+      <View style={styles.treeGutter}>
+        {!isLast ? <View style={[styles.treeTrunk, { backgroundColor: p['line-strong'] }]} /> : null}
+        <View style={[styles.treeElbow, { borderColor: p['line-strong'] }]} />
       </View>
-      {item.is_mine || postIsMine ? (
-        <IconButton
-          icon="trash-2"
-          label={getTranslation(language)('feed.deleteCommentBy', { author })}
-          disabled={removing !== null}
-          onPress={() => onRemove(item)}
-        />
-      ) : null}
+      <View
+        style={[
+          styles.commentBodyWrap,
+          !isLast && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: p.line },
+        ]}
+      >
+        <View style={styles.comment}>
+          <PersonAvatar accountId={accountId} person={item.author} size={36} />
+          <View style={{ flex: 1, gap: spacing['space-1'] }}>
+            <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+              <Text style={[textStyles.label, { color: p.ink }]}>{author}</Text>
+              {' · '}
+              {relativeTime(item.created_at, undefined, language)}
+            </Text>
+            <Text style={[textStyles.body, { color: p.ink }]}>{item.comment}</Text>
+          </View>
+          {item.is_mine || postIsMine ? (
+            <IconButton
+              icon="trash-2"
+              label={getTranslation(language)('feed.deleteCommentBy', { author })}
+              disabled={removing !== null}
+              onPress={() => onRemove(item)}
+            />
+          ) : null}
+        </View>
+      </View>
     </View>
   );
 }
@@ -635,16 +650,42 @@ const styles = StyleSheet.create({
     gap: 0,
   },
   listHeader: {
-    paddingBottom: spacing['space-4'],
+    paddingBottom: spacing['space-1'],
   },
-  commentThreadItem: {
-    borderLeftWidth: 2,
+  commentRowWrap: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
     paddingLeft: spacing['space-3'],
-    marginLeft: spacing['space-2'],
   },
-  commentSeparator: {
-    height: 1,
-    width: '100%',
+  treeGutter: {
+    width: 22,
+    position: 'relative',
+  },
+  treeTrunk: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    bottom: 0,
+    width: 2,
+  },
+  treeElbow: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    width: 16,
+    height: 30,
+    borderLeftWidth: 2,
+    borderBottomWidth: 2,
+    borderBottomLeftRadius: radii['radius-md'],
+  },
+  commentBodyWrap: {
+    flex: 1,
+    minWidth: 0,
+  },
+  commentEmptyBody: {
+    flex: 1,
+    paddingTop: spacing['space-4'],
+    paddingBottom: spacing['space-2'],
   },
   comment: {
     flexDirection: 'row',

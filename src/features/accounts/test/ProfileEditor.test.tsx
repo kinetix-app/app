@@ -93,7 +93,7 @@ test('activity step requires a category and saves it with the profile', async ()
   );
 });
 
-test('step validation requires explicit units and back/previous retains values', async () => {
+test('step validation requires explicit units and header back retains values without bottom previous button', async () => {
   show(incompleteAccount);
   expect(screen.queryByRole('button', { name: 'Previous' })).toBeNull();
   next();
@@ -101,7 +101,8 @@ test('step validation requires explicit units and back/previous retains values',
   fireEvent.changeText(screen.getByLabelText('Name'), 'Updated name');
   next();
   expect(screen.queryByLabelText('Name')).toBeNull();
-  expect(screen.getByRole('button', { name: 'Previous' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Previous' })).toBeNull();
+  expect(screen.getByLabelText('Back')).toBeTruthy();
   next();
   expect(screen.getByText('Enter an age from 1 to 120.')).toBeTruthy();
   fireEvent.changeText(screen.getByLabelText('Age (years)'), '25');
@@ -115,10 +116,11 @@ test('step validation requires explicit units and back/previous retains values',
   fireEvent.press(screen.getByRole('radio', { name: /^Moderate\b/ }));
   next();
   expect(screen.getByText('Confirmation')).toBeTruthy();
-  fireEvent.press(screen.getByRole('button', { name: 'Previous' }));
+  expect(screen.queryByRole('button', { name: 'Previous' })).toBeNull();
+  fireEvent.press(screen.getByLabelText('Back'));
   fireEvent.press(screen.getByLabelText('Back'));
   expect(screen.getByLabelText('Age (years)').props.value).toBe('25');
-  fireEvent.press(screen.getByRole('button', { name: 'Previous' }));
+  fireEvent.press(screen.getByLabelText('Back'));
   expect(screen.getByLabelText('Name').props.value).toBe('Updated name');
   expect(updateProfile).not.toHaveBeenCalled();
 });

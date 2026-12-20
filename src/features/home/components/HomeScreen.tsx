@@ -513,6 +513,7 @@ function AccountGate({
     cache.setQueryData(queryKey, initialAccount);
   }, [accountId, cache, initialAccount]);
   const [finishedSessionId, setFinishedSessionId] = useState<number | null>(null);
+  const [nutritionSetupPending, setNutritionSetupPending] = useState(false);
   function saved(account: Account) {
     cache.setQueryData(['accounts', accountId, 'me'], account);
   }
@@ -553,7 +554,23 @@ function AccountGate({
       </LanguageProvider>
     ) : (
       <LanguageProvider language={account.profile.language ?? 'en'}>
-        <ObjectiveEditor accountId={accountId} onSaved={saved} />
+        <ObjectiveEditor
+          accountId={accountId}
+          onSaved={(next) => {
+            saved(next);
+            setNutritionSetupPending(true);
+          }}
+        />
+      </LanguageProvider>
+    );
+  if (nutritionSetupPending)
+    return (
+      <LanguageProvider language={account.profile.language ?? 'en'}>
+        <NutritionGoalEditor
+          accountId={accountId}
+          onboarding
+          onClose={() => setNutritionSetupPending(false)}
+        />
       </LanguageProvider>
     );
   return (

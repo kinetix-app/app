@@ -25,7 +25,6 @@ import { TabBar } from '@/components/TabBar';
 import { useHardwareBack } from '@/hooks/useHardwareBack';
 import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
 import { nutritionApi } from '../api';
-import { MacroDistribution } from './MacroDistribution';
 import { NutritionGoalEditor } from './NutritionGoalEditor';
 
 const objectiveLabels = {
@@ -211,42 +210,101 @@ function RecommendationContent({
     );
   }
 
+  const macroRows = [
+    {
+      key: 'protein' as const,
+      label: selectCopy(language === 'es', 'Proteínas', 'Protein'),
+      grams: goal.protein,
+      percent: Math.round(macroPercent(goal.protein, 4, goal.calories)),
+      color: p['macro-protein'],
+    },
+    {
+      key: 'carbohydrates' as const,
+      label: selectCopy(language === 'es', 'Carbohidratos', 'Carbohydrates'),
+      grams: goal.carbohydrates,
+      percent: Math.round(macroPercent(goal.carbohydrates, 4, goal.calories)),
+      color: p['macro-carbs'],
+    },
+    {
+      key: 'fats' as const,
+      label: selectCopy(language === 'es', 'Grasas', 'Fat'),
+      grams: goal.fats,
+      percent: Math.round(macroPercent(goal.fats, 9, goal.calories)),
+      color: p['macro-fat'],
+    },
+  ];
+
   return (
     <View style={styles.stack}>
       <SurfaceCard style={styles.heroCard}>
-        <View style={styles.heroTop}>
-          <View style={styles.calorieHeadline}>
-            <Text style={[textStyles['metric-lg'], { color: p['brand-ink'] }]}>
-              {formatKcal(goal.calories)}
-            </Text>
-            <Text style={[textStyles.label, { color: p['ink-muted'] }]}>
-              {getTranslation(language)('nutrition.NutritionGoalRecommendation.kcalDay')}
-            </Text>
-          </View>
+        <View style={{ gap: spacing['space-1'] }}>
+          <Text style={[textStyles.overline, { color: p['ink-muted'] }]}>
+            {selectCopy(language === 'es', 'OBJETIVO DIARIO', 'DAILY TARGET')}
+          </Text>
           <View style={styles.pillsRow}>
-            <Badge
-              tone="brand"
-              icon="flag-outline"
-              label={objectiveLabel(data.objective, language)}
-            />
+            <Text style={[textStyles['title-md'], { color: p.ink, flex: 1 }]}>
+              {objectiveLabel(data.objective, language)}
+            </Text>
             <Badge tone="neutral" icon="flash-outline" label={deltaChipLabel(data, language)} />
           </View>
+          <Text style={[textStyles['metric-lg'], { color: p['brand-ink'] }]}>
+            {formatKcal(goal.calories)}{' '}
+            {getTranslation(language)('nutrition.NutritionGoalRecommendation.kcalDay')}
+          </Text>
         </View>
 
-        <MacroDistribution
-          protein={{
-            grams: goal.protein,
-            percent: macroPercent(goal.protein, 4, goal.calories),
+        <View
+          testID="macro-distribution-bar"
+          accessibilityLabel={selectCopy(
+            language === 'es',
+            'Distribución de macronutrientes',
+            'Macronutrient distribution',
+          )}
+          style={{
+            height: spacing['space-2'],
+            backgroundColor: p['surface-300'],
+            flexDirection: 'row',
+            overflow: 'hidden',
+            borderRadius: radii['radius-pill'],
           }}
-          carbohydrates={{
-            grams: goal.carbohydrates,
-            percent: macroPercent(goal.carbohydrates, 4, goal.calories),
-          }}
-          fats={{
-            grams: goal.fats,
-            percent: macroPercent(goal.fats, 9, goal.calories),
-          }}
-        />
+        >
+          {macroRows.map((m) =>
+            m.percent > 0 ? (
+              <View key={m.key} style={{ flex: m.percent, backgroundColor: m.color }} />
+            ) : null,
+          )}
+        </View>
+
+        <View style={{ gap: spacing['space-2'] }}>
+          {macroRows.map((m) => (
+            <View
+              key={m.key}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: spacing['space-2'] }}
+            >
+              <View
+                style={{
+                  width: spacing['space-2'],
+                  height: spacing['space-2'],
+                  borderRadius: radii['radius-pill'],
+                  backgroundColor: m.color,
+                }}
+              />
+              <Text style={[textStyles.body, { color: p.ink, flex: 1 }]}>{m.label}</Text>
+              <Text style={[textStyles.label, styles.tabular, { color: p.ink }]}>
+                {m.grams} g
+              </Text>
+              <Text
+                style={[
+                  textStyles.label,
+                  styles.tabular,
+                  { color: p['ink-muted'], width: 48, textAlign: 'right' },
+                ]}
+              >
+                {goal.calories > 0 ? `${m.percent}%` : '—'}
+              </Text>
+            </View>
+          ))}
+        </View>
 
         {saved ? (
           <View
@@ -315,6 +373,7 @@ export function NutritionGoalRecommendation(
     accountId: number;
     onClose: () => void;
     active?: boolean;
+    onboarding?: boolean;
   }>,
 ) {
   return <Recommendation key={props.accountId} {...props} />;
@@ -324,10 +383,12 @@ function Recommendation({
   accountId,
   onClose,
   active = true,
+  onboarding = false,
 }: Readonly<{
   accountId: number;
   onClose: () => void;
   active?: boolean;
+  onboarding?: boolean;
 }>) {
   const p = usePalette();
   const language = useLanguage();
@@ -385,15 +446,21 @@ function Recommendation({
       >
         <PageHeader
           sticky
-          title={getTranslation(language)(
-            'nutrition.NutritionGoalRecommendation.yourNutritionPlan',
-          )}
+          title={
+            onboarding
+              ? selectCopy(
+                  language === 'es',
+                  'Configura tu plan nutricional',
+                  'Set up your nutrition plan',
+                )
+              : getTranslation(language)('nutrition.NutritionGoalRecommendation.yourNutritionPlan')
+          }
           subtitle={getTranslation(language)(
             'nutrition.NutritionGoalRecommendation.yourSuggestedDailyCaloriesAndMacros',
           )}
-          onBack={onClose}
-          backLabel={backLabel}
-          navigationLabel={backLabel}
+          onBack={onboarding ? undefined : onClose}
+          backLabel={onboarding ? undefined : backLabel}
+          navigationLabel={onboarding ? undefined : backLabel}
           disabled={accept.isPending}
         />
         <View style={[styles.tabWrapper, { backgroundColor: p['surface-100'] }]}>
@@ -490,6 +557,24 @@ function Recommendation({
             )}
           </ScrollView>
         </KeyboardAvoidingView>
+        {onboarding ? (
+          <View
+            style={[
+              styles.onboardingFooter,
+              { backgroundColor: p['surface-100'], borderTopColor: p.line },
+            ]}
+          >
+            <View style={styles.onboardingFooterInner}>
+              <AppAction
+                variant="neutral"
+                fill
+                label={selectCopy(language === 'es', 'Configurar más tarde', 'Set up later')}
+                disabled={accept.isPending}
+                onPress={onClose}
+              />
+            </View>
+          </View>
+        ) : null}
       </View>
 
       {disclaimerOpen && data ? (
@@ -579,5 +664,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   dialogBody: { gap: spacing['space-3'] },
+  onboardingFooter: {
+    borderTopWidth: 1,
+    paddingHorizontal: spacing['space-4'],
+    paddingVertical: spacing['space-3'],
+  },
+  onboardingFooterInner: {
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
+  },
   tabular: { fontVariant: ['tabular-nums'] },
 });

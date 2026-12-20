@@ -93,7 +93,7 @@ test('existing targets are updated only on acceptance and failed saves keep the 
     .mockResolvedValue({ ...goal, id: 1, user_id: 1, objective: 'lose_fat' });
   jest.mocked(nutritionApi.updateGoal).mockRejectedValue(new Error('Offline'));
   const close = open();
-  await screen.findByText('2,400');
+  await screen.findByText('2,400 kcal/day');
   expect(nutritionApi.updateGoal).not.toHaveBeenCalled();
   fireEvent(
     screen.getByLabelText('This adult estimate is appropriate for me'),
@@ -111,10 +111,10 @@ test('preview is read-only until explicit acceptance, opens health disclaimer mo
     .mocked(nutritionApi.createGoal)
     .mockResolvedValue({ ...goal, id: 1, user_id: 1, objective: 'build_muscle' });
   const close = open();
-  expect(await screen.findByText('2,400')).toBeTruthy();
-  expect(screen.getByText('128g')).toBeTruthy();
-  expect(screen.getByText('292g')).toBeTruthy();
-  expect(screen.getByText('80g')).toBeTruthy();
+  expect(await screen.findByText('2,400 kcal/day')).toBeTruthy();
+  expect(screen.getByText('128 g')).toBeTruthy();
+  expect(screen.getByText('292 g')).toBeTruthy();
+  expect(screen.getByText('80 g')).toBeTruthy();
   expect(screen.getByText('Build muscle')).toBeTruthy();
   expect(screen.getByText('Sedentary · +10% TDEE')).toBeTruthy();
   expect(nutritionApi.createGoal).not.toHaveBeenCalled();
@@ -137,11 +137,11 @@ test('preview is read-only until explicit acceptance, opens health disclaimer mo
 
 test('switches cleanly between Recommended and Custom tabs without nested headers', async () => {
   open();
-  await screen.findByText('2,400');
+  await screen.findByText('2,400 kcal/day');
   fireEvent.press(screen.getByRole('tab', { name: 'Custom' }));
   expect(await screen.findByText('Custom editor embedded')).toBeTruthy();
   fireEvent.press(screen.getByRole('tab', { name: 'Recommended' }));
-  expect(await screen.findByText('2,400')).toBeTruthy();
+  expect(await screen.findByText('2,400 kcal/day')).toBeTruthy();
 });
 
 test('unavailable estimates explain missing inputs and allow switching to Custom tab', async () => {
@@ -187,8 +187,7 @@ test('shows a Spanish load failure and recovers through retry', async () => {
 
   fireEvent.press(screen.getByRole('button', { name: 'Reintentar' }));
 
-  expect(await screen.findByText('2,400')).toBeTruthy();
-  expect(screen.getByText('kcal/día')).toBeTruthy();
+  expect(await screen.findByText('2,400 kcal/día')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Aceptar sugerencia' })).toBeTruthy();
   expect(nutritionApi.recommendation).toHaveBeenCalledTimes(2);
 });

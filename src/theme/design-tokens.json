@@ -124,8 +124,8 @@
   "type": {
     "fonts": [],
     "families": {
-      "display": "\"Bricolage Grotesque\", \"Figtree\", system-ui, sans-serif",
-      "sans": "\"Figtree\", system-ui, -apple-system, \"Segoe UI\", sans-serif"
+      "display": "\"Space Grotesk\", \"Inter\", system-ui, sans-serif",
+      "sans": "\"Inter\", system-ui, -apple-system, \"Segoe UI\", sans-serif"
     },
     "groups": [
       {

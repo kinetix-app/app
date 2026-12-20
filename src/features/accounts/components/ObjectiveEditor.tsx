@@ -5,15 +5,22 @@ import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppAction } from '@/components/AppAction';
 import { PageHeader } from '@/components/PageHeader';
+import { SelectableOption } from '@/components/SelectableOption';
 import { useHardwareBack } from '@/hooks/useHardwareBack';
 import { useLanguage } from '@/i18n/Language';
-import { textStyles, usePalette } from '@/theme/tokens';
+import { spacing, textStyles, usePalette } from '@/theme/tokens';
 import { getAccount, getObjective, setObjective } from '../api';
 import type { Account, Objective } from '../schemas';
-import { GoalCarousel, type GoalCarouselOption } from './GoalCarousel';
+import { GoalPreview } from './GoalPreview';
 import { setupStyles as s } from './SetupUI';
 
-export const objectiveOptions: GoalCarouselOption[] = [
+export const objectiveOptions: {
+  value: Objective;
+  label: string;
+  description: string;
+  labelEs: string;
+  descriptionEs: string;
+}[] = [
   {
     value: 'build_muscle',
     label: 'Build muscle',
@@ -59,6 +66,7 @@ export function ObjectiveEditor({
 }: ObjectiveEditorProps) {
   const p = usePalette();
   const language = useLanguage();
+  const es = language === 'es';
   const t = getTranslation(language);
   const cache = useQueryClient();
   const [selected, setSelected] = useState<Objective | null>(null);
@@ -98,6 +106,16 @@ export function ObjectiveEditor({
     }
   }
 
+  const current = objectiveOptions.find((option) => option.value === choice);
+  function swipe(direction: 1 | -1) {
+    if (mutation.isPending) return;
+    const index = current ? objectiveOptions.indexOf(current) : direction === 1 ? -1 : 0;
+    setSelected(
+      objectiveOptions[(index + direction + objectiveOptions.length) % objectiveOptions.length]
+        .value,
+    );
+  }
+
   function renderObjectiveChoices() {
     if (query.isPending)
       return (
@@ -105,7 +123,7 @@ export function ObjectiveEditor({
       );
     if (query.isError)
       return (
-        <View style={{ gap: 12 }}>
+        <View style={{ gap: spacing['space-3'] }}>
           <Text accessibilityRole="alert" style={[textStyles.body, { color: p.danger }]}>
             {t('accountsUi.could_not_load_your_objective')}
           </Text>
@@ -119,12 +137,21 @@ export function ObjectiveEditor({
         </View>
       );
     return (
-      <GoalCarousel
-        options={objectiveOptions}
-        selected={choice}
-        onSelect={setSelected}
-        disabled={mutation.isPending}
-      />
+      <View
+        accessibilityRole="radiogroup"
+        accessibilityLabel={t('accountsUi.objective')}
+        style={{ gap: spacing['space-2'] }}
+      >
+        {objectiveOptions.map((option) => (
+          <SelectableOption
+            key={option.value}
+            title={es ? option.labelEs : option.label}
+            selected={choice === option.value}
+            disabled={mutation.isPending}
+            onPress={() => setSelected(option.value)}
+          />
+        ))}
+      </View>
     );
   }
 
@@ -133,16 +160,39 @@ export function ObjectiveEditor({
       edges={onCancel ? ['top', 'left', 'right'] : ['top', 'bottom', 'left', 'right']}
       style={[s.screen, { backgroundColor: p['surface-100'] }]}
     >
-      <PageHeader
-        sticky
-        title={t('accountsUi.what_s_your_goal')}
-        subtitle={t('accountsUi.choose_your_objective_you_can_change_it_anytime_a_numerical_')}
-        onBack={onCancel}
-        backLabel={onCancel ? t('accountsUi.back_to_profile') : undefined}
-        navigationLabel={onCancel ? t('accountsUi.profile') : undefined}
-        disabled={mutation.isPending}
-      />
-      <ScrollView contentContainerStyle={s.content}>{renderObjectiveChoices()}</ScrollView>
+      <PageHeader sticky title={t('accountsUi.what_s_your_goal')} disabled={mutation.isPending} />
+      <ScrollView contentContainerStyle={[s.content, { gap: spacing['space-4'] }]}>
+        {!query.isPending && !query.isError ? (
+          <GoalPreview
+            value={choice}
+            onSwipe={swipe}
+            title={
+              current
+                ? es
+                  ? current.labelEs
+                  : current.label
+                : es
+                  ? 'Elige tu rumbo'
+                  : 'Find your focus'
+            }
+            description={
+              current
+                ? es
+                  ? current.descriptionEs
+                  : current.description
+                : es
+                  ? 'Toca una opción o desliza para explorar.'
+                  : 'Tap an option or swipe to explore.'
+            }
+          />
+        ) : null}
+        {renderObjectiveChoices()}
+        <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+          {es
+            ? 'Puedes cambiar tu objetivo cuando quieras y definir tu plan nutricional más adelante.'
+            : 'You can change your goal anytime and set nutrition targets later.'}
+        </Text>
+      </ScrollView>
       <View style={[s.footer, { backgroundColor: p['surface-100'], borderTopColor: p.line }]}>
         {mutation.isError ? (
           <Text
@@ -158,7 +208,7 @@ export function ObjectiveEditor({
         <View style={s.footerRow}>
           {onCancel ? (
             <AppAction
-              label={t('accountsUi.cancel')}
+              label={es ? 'Configurar más tarde' : 'Set up later'}
               variant="neutral"
               fill
               disabled={mutation.isPending}

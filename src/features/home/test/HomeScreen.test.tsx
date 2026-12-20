@@ -286,9 +286,10 @@ test('returning incomplete users must save their profile and explicitly select a
   fireEvent.press(screen.getByRole('radio', { name: 'Maintain weight' }));
   jest.mocked(getAccount).mockResolvedValue(completeAccount);
   fireEvent.press(screen.getByText('Save objective'));
-  await screen.findByLabelText('Main navigation');
+  await screen.findByText('Set up your nutrition plan');
   expect(setObjective).toHaveBeenCalledWith('maintain_weight');
-  expect(nutritionApi.goal).not.toHaveBeenCalled();
+  fireEvent.press(screen.getByRole('button', { name: 'Set up later' }));
+  await screen.findByLabelText('Main navigation');
 });
 
 test('account switches reset navigation/forms and cancel all private feature queries', async () => {

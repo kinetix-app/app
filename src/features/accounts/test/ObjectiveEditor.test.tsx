@@ -46,7 +46,7 @@ test.each(objectiveOptions)(
       screen.getByRole('button', { name: 'Save objective' }).props.accessibilityState.disabled,
     ).toBe(true);
     fireEvent.press(screen.getByRole('radio', { name: label }));
-    expect(screen.getByTestId(`goal-check-${value}`)).toBeTruthy();
+    expect(screen.getByRole('radio', { name: label }).props.accessibilityState.checked).toBe(true);
     fireEvent.press(screen.getByText('Save objective'));
     await waitFor(() => expect(saved).toHaveBeenCalledWith(completeAccount));
     expect(setObjective).toHaveBeenCalledTimes(1);
@@ -54,30 +54,14 @@ test.each(objectiveOptions)(
   },
 );
 
-test('pagination dots and carousel snap select the corresponding objective', async () => {
-  jest.mocked(setObjective).mockResolvedValue({ objective: 'gain_weight' });
-  const saved = jest.fn();
-  mount(saved);
-  await screen.findByTestId('goal-carousel-scroll');
-
-  fireEvent.press(screen.getByTestId('goal-dot-lose_fat'));
-  expect(screen.getByRole('radio', { name: 'Lose fat' }).props.accessibilityState.checked).toBe(
-    true,
-  );
-  expect(screen.getByTestId('goal-check-lose_fat')).toBeTruthy();
-
-  const scroll = screen.getByTestId('goal-carousel-scroll');
-  const snapInterval = scroll.props.snapToInterval as number;
-  fireEvent(scroll, 'momentumScrollEnd', {
-    nativeEvent: { contentOffset: { x: snapInterval * 2, y: 0 } },
-  });
-  expect(screen.getByRole('radio', { name: 'Gain weight' }).props.accessibilityState.checked).toBe(
-    true,
-  );
-
-  fireEvent.press(screen.getByRole('button', { name: 'Save objective' }));
-  await waitFor(() => expect(saved).toHaveBeenCalledWith(completeAccount));
-  expect(setObjective).toHaveBeenCalledWith('gain_weight');
+test('shows Set up later without a header back button when dismissible', async () => {
+  const onCancel = jest.fn();
+  mount(jest.fn(), onCancel);
+  await screen.findByRole('radio', { name: 'Build muscle' });
+  expect(screen.queryByRole('button', { name: 'Back to profile' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+  fireEvent.press(screen.getByRole('button', { name: 'Set up later' }));
+  expect(onCancel).toHaveBeenCalledTimes(1);
 });
 
 test('an objective save failure keeps its selection and retries only on explicit action', async () => {

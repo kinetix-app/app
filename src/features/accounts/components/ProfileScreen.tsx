@@ -1,7 +1,7 @@
 import { getTranslation } from '@/i18n/catalog';
 import { useQuery } from '@tanstack/react-query';
 import React from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLanguage, type Language } from '@/i18n/Language';
 import { PageHeader } from '@/components/PageHeader';
@@ -232,8 +232,22 @@ export function ProfileScreen({
   );
 }
 
+function flattenGroupChildren(children: React.ReactNode): React.ReactNode[] {
+  const result: React.ReactNode[] = [];
+  React.Children.forEach(children, (child) => {
+    if (child === null || child === undefined || typeof child === 'boolean') return;
+    if (React.isValidElement<{ children?: React.ReactNode }>(child) && child.type === React.Fragment) {
+      result.push(...flattenGroupChildren(child.props.children));
+      return;
+    }
+    result.push(child);
+  });
+  return result;
+}
+
 function ProfileGroup({ title, children }: React.PropsWithChildren<{ title: string }>) {
   const p = usePalette();
+  const items = flattenGroupChildren(children);
   return (
     <View style={{ gap: spacing['space-2'] }}>
       <Text accessibilityRole="header" style={[textStyles.label, { color: p['ink-muted'] }]}>
@@ -248,7 +262,20 @@ function ProfileGroup({ title, children }: React.PropsWithChildren<{ title: stri
           overflow: 'hidden',
         }}
       >
-        {children}
+        {items.map((child, index) => (
+          <React.Fragment key={React.isValidElement(child) && child.key != null ? child.key : index}>
+            {index > 0 ? (
+              <View
+                style={{
+                  height: StyleSheet.hairlineWidth,
+                  backgroundColor: p.line,
+                  marginHorizontal: spacing['space-4'],
+                }}
+              />
+            ) : null}
+            {child}
+          </React.Fragment>
+        ))}
       </View>
     </View>
   );

@@ -377,9 +377,7 @@ function ExerciseInstructions({
         videoUrl={exercise.video_url}
         imageUrl={exercise.image_url}
       />
-      {exercise.overview ? (
-        <Text style={[textStyles.body, { color: p.ink }]}>{exercise.overview}</Text>
-      ) : null}
+      {exercise.overview ? <ExpandableOverview text={exercise.overview} /> : null}
       {bodyParts.length > 0 || equipments.length > 0 ? (
         <View style={styles.metaGroups}>
           {bodyParts.length > 0 ? (
@@ -430,6 +428,32 @@ function ExerciseInstructions({
         )}
       </View>
     </>
+  );
+}
+
+const OVERVIEW_CHAR_LIMIT = 100;
+
+function ExpandableOverview({ text }: Readonly<{ text: string }>) {
+  const p = usePalette();
+  const es = useLanguage() === 'es';
+  const [expanded, setExpanded] = useState(false);
+
+  if (text.length <= OVERVIEW_CHAR_LIMIT) {
+    return <Text style={[textStyles.body, { color: p.ink }]}>{text}</Text>;
+  }
+
+  const trimmed = text.slice(0, OVERVIEW_CHAR_LIMIT).trimEnd();
+  return (
+    <Text style={[textStyles.body, { color: p.ink }]}>
+      {expanded ? `${text} ` : `${trimmed}... `}
+      <Text
+        accessibilityRole="button"
+        onPress={() => setExpanded((value) => !value)}
+        style={[textStyles.label, { color: p['brand-ink'] }]}
+      >
+        {expanded ? (es ? 'Ver menos' : 'View less') : es ? 'Ver más' : 'View more'}
+      </Text>
+    </Text>
   );
 }
 
