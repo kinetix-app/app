@@ -19,6 +19,7 @@ jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: jest.requireActual('react-native').View,
 }));
 jest.mock('@expo/vector-icons', () => ({ Feather: 'Icon' }));
+jest.mock('@expo/vector-icons/Ionicons', () => 'Icon');
 jest.mock('../api', () => ({
   nutritionApi: {
     foodPage: jest.fn(),

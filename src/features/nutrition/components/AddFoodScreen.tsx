@@ -20,9 +20,10 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { useLanguage } from '@/i18n/Language';
-import { AnimatedTextSelector } from '@/components/AnimatedTextSelector';
-import { Button } from '@/components/Button';
+import { selectCopy, useLanguage } from '@/i18n/Language';
+import { AppAction } from '@/components/AppAction';
+import { PageHeader } from '@/components/PageHeader';
+import { TabBar } from '@/components/TabBar';
 import { TextField } from '@/components/TextField';
 import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
 import { nutritionApi } from '../api';
@@ -221,74 +222,63 @@ function CatalogueHeader({
 }>) {
   const p = usePalette();
   const language = useLanguage();
+  const mealTitle =
+    language === 'es'
+      ? ((
+          {
+            Breakfast: 'Desayuno',
+            Lunch: 'Comida',
+            Dinner: 'Cena',
+            Snacks: 'Tentempiés',
+          } as Record<string, string>
+        )[meal] ?? meal)
+      : meal;
   return (
     <>
-      <View style={styles.header}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={
-            reviewingEntries
-              ? getTranslation(language)('nutrition.AddFoodScreen.backToSelection')
-              : getTranslation(language)('nutrition.AddFoodScreen.backToNutrition')
-          }
-          disabled={pending}
-          onPress={() => {
-            onBack();
-          }}
-          style={[styles.back, !reviewingEntries && { backgroundColor: p['surface-300'] }]}
-        >
-          <Feather name="arrow-left" size={24} color={p.ink} />
-        </Pressable>
-        <View style={styles.heading}>
-          <Text accessibilityRole="header" style={[textStyles['title-lg'], { color: p.ink }]}>
-            {reviewingEntries
-              ? getTranslation(language)('nutrition.AddFoodScreen.reviewEntries')
-              : getTranslation(language)('nutrition.AddFoodScreen.addFood')}
-          </Text>
-          <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
-            {language === 'es'
-              ? ((
-                  {
-                    Breakfast: 'Desayuno',
-                    Lunch: 'Comida',
-                    Dinner: 'Cena',
-                    Snacks: 'Tentempiés',
-                  } as Record<string, string>
-                )[meal] ?? meal)
-              : meal}
-          </Text>
-        </View>
-        {!reviewingEntries ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={getTranslation(language)('nutrition.AddFoodScreen.create')}
-            onPress={() => onCreate()}
-            style={[styles.createButton, { backgroundColor: p['brand-soft'] }]}
-          >
-            <Feather name="plus" size={20} color={p['brand-ink']} />
-            <Text style={[textStyles.label, { color: p['brand-ink'] }]}>
-              {getTranslation(language)('nutrition.AddFoodScreen.create')}
-            </Text>
-          </Pressable>
-        ) : null}
-      </View>
-      {!reviewingEntries ? (
-        <View
-          accessibilityRole="tablist"
-          accessibilityLabel={getTranslation(language)('nutrition.AddFoodScreen.catalogueType')}
-          style={styles.header}
-        >
-          {entityTypes.map((label) => (
-            <AnimatedTextSelector
-              key={label}
-              label={catalogueTypeLabel(label, language)}
-              selected={tab === label}
-              role="tab"
-              reduceMotion={reduceMotion}
-              onPress={() => onTabChange(label)}
-              equalWidth
+      <PageHeader
+        sticky
+        title={
+          reviewingEntries
+            ? getTranslation(language)('nutrition.AddFoodScreen.reviewEntries')
+            : getTranslation(language)('nutrition.AddFoodScreen.addFood')
+        }
+        subtitle={mealTitle}
+        onBack={onBack}
+        disabled={pending}
+        backLabel={
+          reviewingEntries
+            ? getTranslation(language)('nutrition.AddFoodScreen.backToSelection')
+            : getTranslation(language)('nutrition.AddFoodScreen.backToNutrition')
+        }
+        navigationLabel={
+          reviewingEntries
+            ? selectCopy(language === 'es', 'Selección', 'Selection')
+            : getTranslation(language)('nutrition.NutritionDiaryScreen.nutrition')
+        }
+        actions={
+          !reviewingEntries ? (
+            <AppAction
+              variant="positive"
+              compact
+              icon="add"
+              label={getTranslation(language)('nutrition.AddFoodScreen.create')}
+              onPress={onCreate}
             />
-          ))}
+          ) : undefined
+        }
+      />
+      {!reviewingEntries ? (
+        <View style={[styles.tabContainer, { backgroundColor: p['surface-100'] }]}>
+          <TabBar
+            accessibilityLabel={getTranslation(language)('nutrition.AddFoodScreen.catalogueType')}
+            options={entityTypes.map((label) => ({
+              value: label,
+              label: catalogueTypeLabel(label, language),
+            }))}
+            value={tab}
+            reduceMotion={reduceMotion}
+            onChange={onTabChange}
+          />
         </View>
       ) : null}
     </>
@@ -441,22 +431,22 @@ export function AddFoodScreen({
         importantForAccessibility={modalOpen ? 'no-hide-descendants' : 'auto'}
         style={styles.screen}
       >
+        <CatalogueHeader
+          meal={meal}
+          reviewingEntries={reviewingEntries}
+          pending={saveQueue.isPending}
+          tab={tab}
+          reduceMotion={reduceMotion}
+          onTabChange={setTab}
+          onCreate={() => openForm({ kind: 'create', type: tab })}
+          onBack={() => {
+            if (reviewingEntries) {
+              saveQueue.reset();
+              setReviewingEntries(false);
+            } else onClose();
+          }}
+        />
         <View style={styles.content}>
-          <CatalogueHeader
-            meal={meal}
-            reviewingEntries={reviewingEntries}
-            pending={saveQueue.isPending}
-            tab={tab}
-            reduceMotion={reduceMotion}
-            onTabChange={setTab}
-            onCreate={() => openForm({ kind: 'create', type: tab })}
-            onBack={() => {
-              if (reviewingEntries) {
-                saveQueue.reset();
-                setReviewingEntries(false);
-              } else onClose();
-            }}
-          />
           {tab === 'Food' && !reviewingEntries ? (
             <>
               <Text style={[textStyles.label, { color: p.ink }]}>
@@ -530,10 +520,11 @@ export function AddFoodScreen({
           />
         </View>
         {!reviewingEntries && queuedEntries.length > 0 ? (
-          <View style={styles.reviewFooter}>
-            <Button
-              title={queueReviewTitle(queuedEntries.length, language)}
-              icon="clipboard"
+          <View style={[styles.reviewFooter, { borderTopColor: p.line }]}>
+            <AppAction
+              variant="primary"
+              icon="clipboard-outline"
+              label={queueReviewTitle(queuedEntries.length, language)}
               onPress={() => setReviewingEntries(true)}
             />
           </View>
@@ -634,27 +625,20 @@ function CatalogueFormModal({
             </Pressable>
           </View>
           {!editing ? (
-            <View
-              accessibilityRole="tablist"
+            <TabBar
               accessibilityLabel={getTranslation(language)('nutrition.AddFoodScreen.creationType')}
-              style={styles.header}
-            >
-              {entityTypes.map((label) => (
-                <AnimatedTextSelector
-                  key={label}
-                  label={catalogueTypeLabel(label, language)}
-                  selected={type === label}
-                  role="tab"
-                  reduceMotion={reduceMotion}
-                  onPress={() => {
-                    if (type === label) return;
-                    onChangeType(label);
-                    scroll.current?.scrollTo({ y: 0, animated: false });
-                  }}
-                  equalWidth
-                />
-              ))}
-            </View>
+              options={entityTypes.map((label) => ({
+                value: label,
+                label: catalogueTypeLabel(label, language),
+              }))}
+              value={type}
+              reduceMotion={reduceMotion}
+              onChange={(label) => {
+                if (type === label) return;
+                onChangeType(label);
+                scroll.current?.scrollTo({ y: 0, animated: false });
+              }}
+            />
           ) : null}
           <ScrollView
             ref={scroll}
@@ -739,7 +723,10 @@ function PortionPicker({
         <SafeAreaView style={[styles.screen, styles.modalBackdrop]}>
           <View
             accessibilityViewIsModal
-            style={[styles.portionDialog, { backgroundColor: p['surface-200'] }]}
+            style={[
+              styles.portionDialog,
+              { backgroundColor: p['surface-200'], borderColor: p.line },
+            ]}
           >
             <View style={styles.header}>
               <Text
@@ -794,26 +781,16 @@ function PortionPicker({
                       onChange={setAmount}
                       fractional
                     />
-                    <Pressable
-                      accessibilityRole="button"
+                    <AppAction
+                      variant="positive"
+                      compact
+                      label={getTranslation(language)('nutrition.AddFoodScreen.add')}
                       accessibilityLabel={getTranslation(language)(
                         'nutrition.AddFoodScreen.addRecipe',
                       )}
-                      accessibilityState={{ disabled: !canQueue }}
                       disabled={!canQueue}
                       onPress={submit}
-                      style={({ pressed }) => [
-                        styles.queueRecipeButton,
-                        {
-                          backgroundColor: p['brand-soft'],
-                          opacity: !canQueue || pressed ? 0.55 : 1,
-                        },
-                      ]}
-                    >
-                      <Text style={[textStyles.label, { color: p['brand-ink'] }]}>
-                        {getTranslation(language)('nutrition.AddFoodScreen.add')}
-                      </Text>
-                    </Pressable>
+                    />
                   </View>
                 </>
               )}
@@ -843,15 +820,12 @@ function CatalogueStatus({
     );
   if (!catalogue.isError) return null;
   return (
-    <Pressable
-      accessibilityRole="button"
+    <AppAction
+      variant="neutral"
+      compact
+      label={catalogueRetryLabel(collection, language)}
       onPress={catalogue.retry}
-      style={[styles.pageAction, { backgroundColor: p['surface-300'] }]}
-    >
-      <Text style={[textStyles.label, { color: p['brand-ink'] }]}>
-        {catalogueRetryLabel(collection, language)}
-      </Text>
-    </Pressable>
+    />
   );
 }
 
@@ -873,7 +847,7 @@ function FoodRow({
   const p = usePalette();
   const language = useLanguage();
   return (
-    <View style={[styles.catalogueRow, { backgroundColor: p['surface-200'] }]}>
+    <View style={[styles.catalogueRow, { backgroundColor: p['surface-200'], borderColor: p.line }]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={getTranslation(language)('dynamicMessages.select_617c5b', {
@@ -952,7 +926,10 @@ function DeleteFoodConfirmation({
       <View style={[styles.modalBackdrop, { backgroundColor: p.scrim }]}>
         <View
           accessibilityViewIsModal
-          style={[styles.deleteConfirmation, { backgroundColor: p['surface-200'] }]}
+          style={[
+            styles.deleteConfirmation,
+            { backgroundColor: p['surface-200'], borderColor: p.line },
+          ]}
         >
           <Text accessibilityRole="header" style={[textStyles['title-md'], { color: p.ink }]}>
             {error
@@ -969,28 +946,26 @@ function DeleteFoodConfirmation({
                 })}
           </Text>
           <View style={styles.confirmationActions}>
-            <Pressable
-              accessibilityRole="button"
-              onPress={onCancel}
-              style={[styles.confirmButton, { backgroundColor: p['surface-300'] }]}
-            >
-              <Text style={[textStyles.label, { color: p.ink }]}>
-                {error
+            <AppAction
+              fill
+              compact
+              variant="neutral"
+              label={
+                error
                   ? getTranslation(language)('nutrition.AddFoodScreen.close')
-                  : getTranslation(language)('nutrition.AddFoodScreen.cancel')}
-              </Text>
-            </Pressable>
+                  : getTranslation(language)('nutrition.AddFoodScreen.cancel')
+              }
+              onPress={onCancel}
+            />
             {!error ? (
-              <Pressable
-                accessibilityRole="button"
+              <AppAction
+                fill
+                compact
+                variant="danger"
+                label={getTranslation(language)('nutrition.AddFoodScreen.delete')}
                 disabled={pending}
                 onPress={onConfirm}
-                style={[styles.confirmButton, { backgroundColor: p.danger }]}
-              >
-                <Text style={[textStyles.label, { color: p['on-brand'] }]}>
-                  {getTranslation(language)('nutrition.AddFoodScreen.delete')}
-                </Text>
-              </Pressable>
+              />
             ) : null}
           </View>
         </View>
@@ -1136,20 +1111,12 @@ function EntryQueueReview({
           )}
         </Text>
       ) : null}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ disabled: confirmDisabled }}
+      <AppAction
+        variant="primary"
+        label={reviewConfirmLabel(pending, entries.length, meal, language)}
         disabled={confirmDisabled}
         onPress={onConfirm}
-        style={({ pressed }) => [
-          styles.reviewConfirm,
-          { backgroundColor: p.brand, opacity: confirmDisabled || pressed ? 0.55 : 1 },
-        ]}
-      >
-        <Text style={[textStyles.label, styles.centeredText, { color: p['on-brand'] }]}>
-          {reviewConfirmLabel(pending, entries.length, meal, language)}
-        </Text>
-      </Pressable>
+      />
     </View>
   );
 }
@@ -1334,7 +1301,12 @@ function RecipePicker({
         initialNumToRender={20}
         keyExtractor={(item) => String(item.id)}
         renderItem={({ item: recipe }) => (
-          <View style={[styles.catalogueRow, { backgroundColor: p['surface-200'] }]}>
+          <View
+            style={[
+              styles.catalogueRow,
+              { backgroundColor: p['surface-200'], borderColor: p.line },
+            ]}
+          >
             <Pressable
               accessibilityRole="button"
               accessibilityState={{
@@ -1422,7 +1394,10 @@ function RecipePicker({
         <View style={[styles.modalBackdrop, { backgroundColor: p.scrim }]}>
           <View
             accessibilityViewIsModal
-            style={[styles.deleteConfirmation, { backgroundColor: p['surface-200'] }]}
+            style={[
+              styles.deleteConfirmation,
+              { backgroundColor: p['surface-200'], borderColor: p.line },
+            ]}
           >
             <View style={[styles.deleteIcon, { backgroundColor: p['surface-300'] }]}>
               <Feather name="trash-2" size={24} color={p.danger} />
@@ -1443,39 +1418,30 @@ function RecipePicker({
             </Text>
             <View style={styles.confirmationActions}>
               {remove.isError ? (
-                <Pressable
-                  accessibilityRole="button"
+                <AppAction
+                  fill
+                  compact
+                  variant="neutral"
+                  label={getTranslation(language)('nutrition.AddFoodScreen.close')}
                   onPress={() => setRecipeToDelete(null)}
-                  style={[styles.confirmButton, { backgroundColor: p['surface-300'] }]}
-                >
-                  <Text style={[textStyles.label, { color: p.ink }]}>
-                    {getTranslation(language)('nutrition.AddFoodScreen.close')}
-                  </Text>
-                </Pressable>
+                />
               ) : (
                 <>
-                  <Pressable
-                    accessibilityRole="button"
+                  <AppAction
+                    fill
+                    compact
+                    variant="neutral"
+                    label={getTranslation(language)('nutrition.AddFoodScreen.cancel')}
                     onPress={() => setRecipeToDelete(null)}
-                    style={[styles.confirmButton, { backgroundColor: p['surface-300'] }]}
-                  >
-                    <Text style={[textStyles.label, { color: p.ink }]}>
-                      {getTranslation(language)('nutrition.AddFoodScreen.cancel')}
-                    </Text>
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
+                  />
+                  <AppAction
+                    fill
+                    compact
+                    variant="danger"
+                    label={getTranslation(language)('nutrition.AddFoodScreen.delete')}
                     disabled={remove.isPending}
                     onPress={() => recipeToDelete && remove.mutate(recipeToDelete.id)}
-                    style={[
-                      styles.confirmButton,
-                      { backgroundColor: p.danger, opacity: remove.isPending ? 0.55 : 1 },
-                    ]}
-                  >
-                    <Text style={[textStyles.label, { color: p['on-brand'] }]}>
-                      {getTranslation(language)('nutrition.AddFoodScreen.delete')}
-                    </Text>
-                  </Pressable>
+                  />
                 </>
               )}
             </View>
@@ -1637,24 +1603,17 @@ function FoodEditor({
           {getTranslation(language)('nutrition.AddFoodScreen.couldNotSaveFood')}
         </Text>
       ) : null}
-      <Pressable
-        accessibilityRole="button"
+      <AppAction
+        variant="primary"
+        label={saveLabel(
+          save.isPending,
+          Boolean(food),
+          getTranslation(language)('nutrition.AddFoodScreen.saveFood'),
+          language,
+        )}
         disabled={!valid || save.isPending}
         onPress={() => save.mutate(undefined, { onSuccess: onSaved })}
-        style={[
-          styles.add,
-          { backgroundColor: p.brand, opacity: !valid || save.isPending ? 0.55 : 1 },
-        ]}
-      >
-        <Text style={[textStyles.label, { color: p['on-brand'] }]}>
-          {saveLabel(
-            save.isPending,
-            Boolean(food),
-            getTranslation(language)('nutrition.AddFoodScreen.saveFood'),
-            language,
-          )}
-        </Text>
-      </Pressable>
+      />
     </View>
   );
 }
@@ -1715,7 +1674,12 @@ function RecipeIngredients({
           <Text accessibilityRole="header" style={[textStyles.label, { color: p.ink }]}>
             {getTranslation(language)('nutrition.AddFoodScreen.inThisRecipe')}
           </Text>
-          <View style={[styles.ingredientList, { backgroundColor: p['surface-100'] }]}>
+          <View
+            style={[
+              styles.ingredientList,
+              { backgroundColor: p['surface-100'], borderColor: p.line },
+            ]}
+          >
             {ingredientsWithNutrition.map(({ key, food, grams, nutrition }, index) => (
               <View
                 key={key}
@@ -1800,7 +1764,10 @@ function IngredientSearchResults({
     <>
       {term ? (
         <ScrollView
-          style={[styles.ingredientResults, { backgroundColor: p['surface-100'] }]}
+          style={[
+            styles.ingredientResults,
+            { backgroundColor: p['surface-100'], borderColor: p.line },
+          ]}
           keyboardShouldPersistTaps="handled"
           nestedScrollEnabled
           accessibilityLabel={getTranslation(language)(
@@ -2035,25 +2002,17 @@ function RecipeEditor({
           {getTranslation(language)('nutrition.AddFoodScreen.couldNotSaveRecipe')}
         </Text>
       ) : null}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ disabled: !valid || save.isPending }}
+      <AppAction
+        variant="primary"
+        label={saveLabel(
+          save.isPending,
+          Boolean(recipe),
+          getTranslation(language)('nutrition.AddFoodScreen.createRecipe'),
+          language,
+        )}
         disabled={!valid || save.isPending}
         onPress={() => save.mutate(undefined, { onSuccess: onSaved })}
-        style={[
-          styles.add,
-          { backgroundColor: p.brand, opacity: !valid || save.isPending ? 0.55 : 1 },
-        ]}
-      >
-        <Text style={[textStyles.label, { color: p['on-brand'] }]}>
-          {saveLabel(
-            save.isPending,
-            Boolean(recipe),
-            getTranslation(language)('nutrition.AddFoodScreen.createRecipe'),
-            language,
-          )}
-        </Text>
-      </Pressable>
+      />
     </View>
   );
 }
@@ -2062,20 +2021,21 @@ const styles = StyleSheet.create({
   hidden: { display: 'none' },
   screen: { flex: 1 },
   list: { flex: 1, minHeight: 0 },
-  listContent: { paddingBottom: spacing['space-4'] },
-  reviewFooter: { padding: spacing['space-4'] },
+  listContent: { paddingBottom: spacing['space-4'], gap: spacing['space-2'] },
+  tabContainer: { paddingHorizontal: spacing['space-4'] },
+  reviewFooter: { padding: spacing['space-4'], borderTopWidth: 1 },
   content: {
     flex: 1,
     minHeight: 0,
     paddingHorizontal: spacing['space-4'],
-    paddingTop: spacing['space-4'],
+    paddingTop: spacing['space-3'],
     gap: spacing['space-3'],
   },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing['space-3'] },
   back: {
     width: sizes['tap-min'],
     height: sizes['tap-min'],
-    borderRadius: radii['radius-pill'],
+    borderRadius: radii['radius-md'],
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -2083,26 +2043,10 @@ const styles = StyleSheet.create({
   reviewContent: { gap: spacing['space-5'], paddingBottom: spacing['space-5'] },
   recipeForm: { gap: spacing['space-3'] },
   foodField: { gap: spacing['space-2'] },
-  createButton: {
-    minHeight: sizes['tap-min'],
-    paddingHorizontal: spacing['space-3'],
-    borderRadius: radii['radius-pill'],
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing['space-2'],
-  },
   catalogueForm: {
     flex: 1,
     padding: spacing['space-4'],
     gap: spacing['space-3'],
-  },
-  pageAction: {
-    minHeight: sizes['tap-min'],
-    paddingHorizontal: spacing['space-3'],
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderRadius: radii['radius-md'],
   },
   recipeFields: { gap: spacing['space-2'] },
   compactField: { minHeight: sizes['tap-min'] },
@@ -2115,20 +2059,13 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 400,
     maxHeight: '100%',
-    borderRadius: radii['radius-md'],
-    padding: spacing['space-3'],
-    gap: spacing['space-2'],
+    borderRadius: radii['radius-lg'],
+    borderWidth: 1,
+    padding: spacing['space-4'],
+    gap: spacing['space-3'],
   },
   portionScroll: { flexGrow: 0, flexShrink: 1 },
   portionRecipeRow: { justifyContent: 'space-between', gap: spacing['space-2'] },
-  queueRecipeButton: {
-    minWidth: sizes['tap-min'],
-    minHeight: sizes['tap-min'],
-    paddingHorizontal: spacing['space-2'],
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radii['radius-md'],
-  },
   queueIconButton: {
     width: sizes['tap-min'],
     minHeight: sizes['tap-min'],
@@ -2160,6 +2097,7 @@ const styles = StyleSheet.create({
     flexGrow: 0,
     flexShrink: 0,
     borderRadius: radii['radius-md'],
+    borderWidth: 1,
   },
   ingredientSearchHint: { padding: spacing['space-3'] },
   ingredientSearchRow: {
@@ -2173,11 +2111,11 @@ const styles = StyleSheet.create({
   ingredientAddIcon: {
     width: spacing['space-8'],
     height: spacing['space-8'],
-    borderRadius: radii['radius-pill'],
+    borderRadius: radii['radius-md'],
     alignItems: 'center',
     justifyContent: 'center',
   },
-  ingredientList: { borderRadius: radii['radius-md'] },
+  ingredientList: { borderRadius: radii['radius-md'], borderWidth: 1 },
   ingredientRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2195,6 +2133,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: spacing['space-4'],
     borderRadius: radii['radius-lg'],
+    borderWidth: 1,
   },
   recipeSelect: {
     flex: 1,
@@ -2225,6 +2164,7 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 360,
     borderRadius: radii['radius-xl'],
+    borderWidth: 1,
     padding: spacing['space-5'],
     gap: spacing['space-3'],
   },
@@ -2237,7 +2177,7 @@ const styles = StyleSheet.create({
   deleteIcon: {
     width: sizes['tap-min'],
     height: sizes['tap-min'],
-    borderRadius: radii['radius-pill'],
+    borderRadius: radii['radius-md'],
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -2245,14 +2185,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing['space-2'],
     marginTop: spacing['space-1'],
-  },
-  confirmButton: {
-    flex: 1,
-    minHeight: sizes['control-height-sm'],
-    borderRadius: radii['radius-pill'],
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing['space-3'],
   },
   reviewSections: { gap: spacing['space-5'] },
   reviewList: { borderTopWidth: StyleSheet.hairlineWidth },
@@ -2276,21 +2208,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   reviewTotals: { gap: spacing['space-2'] },
-  reviewConfirm: {
-    minHeight: sizes['control-height'],
-    padding: spacing['space-3'],
-    borderRadius: radii['radius-md'],
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  centeredText: { textAlign: 'center' },
   emptyRecipes: {
     minHeight: 128,
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing['space-2'],
   },
-  foodRow: { minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: spacing['space-3'] },
   foodIcon: {
     width: 44,
     height: 44,
@@ -2299,11 +2222,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   flex: { flex: 1 },
-  add: {
-    minHeight: sizes['control-height'],
-    marginTop: spacing['space-3'],
-    borderRadius: radii['radius-pill'],
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
 });

@@ -7,8 +7,10 @@ import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, View } from '
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { selectCopy, useLanguage } from '@/i18n/Language';
+import { AppAction } from '@/components/AppAction';
 import { CalendarGrid } from '@/components/CalendarGrid';
-import { ScreenHeader, screenContentStyle } from '@/components/ScreenHeader';
+import { PageHeader } from '@/components/PageHeader';
+import { screenContentStyle } from '@/components/ScreenHeader';
 import { TextField } from '@/components/TextField';
 import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
 
@@ -214,45 +216,41 @@ export function NutritionDiaryScreen({
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: p['surface-100'] }]}>
+      <PageHeader
+        sticky
+        title={getTranslation(language)('nutrition.NutritionDiaryScreen.nutrition')}
+        onBack={onBack}
+        backLabel={
+          onBack ? getTranslation(language)('nutrition.NutritionDiaryScreen.backToFeed') : undefined
+        }
+        navigationLabel={onBack ? selectCopy(language === 'es', 'Inicio', 'Feed') : undefined}
+        actions={
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={getTranslation(language)(
+              'nutrition.NutritionDiaryScreen.openCalendar',
+            )}
+            onPress={openCalendar}
+            style={({ pressed }) => [
+              styles.dateButton,
+              {
+                backgroundColor: p['surface-300'],
+                borderColor: p['line-strong'],
+                opacity: pressed ? 0.7 : 1,
+              },
+            ]}
+          >
+            <Text style={[textStyles.label, { color: p.ink }]}>
+              {selected.isToday
+                ? getTranslation(language)('nutrition.NutritionDiaryScreen.today')
+                : `${selected.weekday}, ${selected.month} ${selected.day}, ${dateFromId(selectedDay).getFullYear()}`}
+            </Text>
+            <Feather name="calendar" size={16} color={p['ink-muted']} />
+          </Pressable>
+        }
+      />
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View style={[screenContentStyle, styles.content]}>
-          <ScreenHeader
-            title={getTranslation(language)('nutrition.NutritionDiaryScreen.nutrition')}
-            leading={
-              onBack ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={getTranslation(language)(
-                    'nutrition.NutritionDiaryScreen.backToFeed',
-                  )}
-                  onPress={onBack}
-                  style={({ pressed }) => [
-                    styles.backButton,
-                    { backgroundColor: p['surface-300'], opacity: pressed ? 0.55 : 1 },
-                  ]}
-                >
-                  <Feather name="arrow-left" size={24} color={p.ink} />
-                </Pressable>
-              ) : undefined
-            }
-          >
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={getTranslation(language)(
-                'nutrition.NutritionDiaryScreen.openCalendar',
-              )}
-              onPress={openCalendar}
-              style={styles.dateButton}
-            >
-              <Text style={[textStyles.label, { color: p['ink-muted'] }]}>
-                {selected.isToday
-                  ? getTranslation(language)('nutrition.NutritionDiaryScreen.today')
-                  : `${selected.weekday}, ${selected.month} ${selected.day}, ${dateFromId(selectedDay).getFullYear()}`}
-              </Text>
-              <Feather name="calendar" size={18} color={p['ink-muted']} />
-            </Pressable>
-          </ScreenHeader>
-
           <View
             accessibilityRole="tablist"
             accessibilityLabel={getTranslation(language)(
@@ -343,7 +341,9 @@ export function NutritionDiaryScreen({
             </Pressable>
           </View>
 
-          <View style={[styles.summaryCard, { backgroundColor: p['surface-200'] }]}>
+          <View
+            style={[styles.summaryCard, { backgroundColor: p['surface-200'], borderColor: p.line }]}
+          >
             <View style={styles.calorieRow}>
               <View style={styles.calorieCopy}>
                 <Text style={[textStyles['metric-md'], styles.tabular, { color: p.ink }]}>
@@ -358,17 +358,15 @@ export function NutritionDiaryScreen({
                 </Text>
               </View>
               {onEditGoal ? (
-                <Pressable
-                  accessibilityRole="button"
+                <AppAction
+                  variant="positive"
+                  compact
+                  label={getTranslation(language)('nutrition.NutritionDiaryScreen.editGoal')}
                   accessibilityLabel={getTranslation(language)(
                     'nutrition.NutritionDiaryScreen.editNutritionGoal',
                   )}
                   onPress={onEditGoal}
-                >
-                  <Text style={[textStyles.label, { color: p['brand-ink'] }]}>
-                    {getTranslation(language)('nutrition.NutritionDiaryScreen.editGoal')}
-                  </Text>
-                </Pressable>
+                />
               ) : null}
             </View>
             {macroProgress.map((macro) => (
@@ -427,17 +425,15 @@ export function NutritionDiaryScreen({
                     'nutrition.NutritionDiaryScreen.weCouldNotLoadYourNutritionGoal',
                   )}
                 </Text>
-                <Pressable
-                  accessibilityRole="button"
+                <AppAction
+                  variant="neutral"
+                  compact
+                  label={getTranslation(language)('nutrition.NutritionDiaryScreen.retry')}
                   accessibilityLabel={getTranslation(language)(
                     'nutrition.NutritionDiaryScreen.retryLoadingNutritionGoal',
                   )}
                   onPress={() => void goal.refetch()}
-                >
-                  <Text style={[textStyles.label, { color: p['brand-ink'] }]}>
-                    {getTranslation(language)('nutrition.NutritionDiaryScreen.retry')}
-                  </Text>
-                </Pressable>
+                />
               </View>
             ) : null}
           </View>
@@ -485,7 +481,12 @@ export function NutritionDiaryScreen({
                   </Pressable>
                 </View>
               </View>
-              <View style={[styles.mealCard, { backgroundColor: p['surface-200'] }]}>
+              <View
+                style={[
+                  styles.mealCard,
+                  { backgroundColor: p['surface-200'], borderColor: p.line },
+                ]}
+              >
                 <View style={styles.mealCardContent}>
                   {consumed.items
                     .filter((item) => item.meal_type === mealTypeId(meal))
@@ -665,7 +666,7 @@ function CalendarModal({
       <View style={[styles.calendarBackdrop, { backgroundColor: p.scrim }]}>
         <View
           accessibilityViewIsModal
-          style={[styles.calendarCard, { backgroundColor: p['surface-200'] }]}
+          style={[styles.calendarCard, { backgroundColor: p['surface-200'], borderColor: p.line }]}
         >
           <View style={styles.calendarHeader}>
             <Pressable
@@ -696,15 +697,12 @@ function CalendarModal({
             selected={selectedDay}
             onSelect={(day) => onSelect(dateFromId(day))}
           />
-          <Pressable
-            accessibilityRole="button"
+          <AppAction
+            variant="neutral"
+            compact
+            label={getTranslation(language)('nutrition.NutritionDiaryScreen.cancel')}
             onPress={onClose}
-            style={[styles.calendarClose, { backgroundColor: p['surface-300'] }]}
-          >
-            <Text style={[textStyles.label, { color: p.ink }]}>
-              {getTranslation(language)('nutrition.NutritionDiaryScreen.cancel')}
-            </Text>
-          </Pressable>
+          />
         </View>
       </View>
     </Modal>
@@ -727,15 +725,9 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   scrollContent: { flexGrow: 1 },
   content: {
+    paddingTop: spacing['space-4'],
     paddingBottom: spacing['space-6'],
     gap: spacing['space-6'],
-  },
-  backButton: {
-    width: sizes['tap-min'],
-    height: sizes['tap-min'],
-    borderRadius: radii['radius-pill'],
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   weekNavigation: {
     flexDirection: 'row',
@@ -767,12 +759,26 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.65 },
   summaryCard: {
     borderRadius: radii['radius-xl'],
+    borderWidth: 1,
     padding: spacing['space-4'],
     gap: spacing['space-3'],
   },
-  calorieRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  calorieCopy: { gap: spacing['space-1'] },
-  dateButton: { flexDirection: 'row', alignItems: 'center', gap: spacing['space-2'] },
+  calorieRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: spacing['space-3'],
+  },
+  calorieCopy: { gap: spacing['space-1'], flex: 1, minWidth: 0 },
+  dateButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing['space-2'],
+    minHeight: sizes['tap-min'],
+    paddingHorizontal: spacing['space-3'],
+    borderRadius: radii['radius-md'],
+    borderWidth: 1,
+  },
   macro: { gap: spacing['space-2'] },
   macroLabelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   goalError: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
@@ -783,6 +789,7 @@ const styles = StyleSheet.create({
   mealHeaderActions: { flexDirection: 'row', alignItems: 'center', gap: spacing['space-3'] },
   mealCard: {
     borderRadius: radii['radius-lg'],
+    borderWidth: 1,
     padding: spacing['space-4'],
     flexDirection: 'row',
     alignItems: 'center',
@@ -814,7 +821,7 @@ const styles = StyleSheet.create({
   mealAddButton: {
     width: sizes['tap-min'],
     height: sizes['tap-min'],
-    borderRadius: radii['radius-pill'],
+    borderRadius: radii['radius-md'],
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -829,6 +836,7 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 400,
     borderRadius: radii['radius-xl'],
+    borderWidth: 1,
     padding: spacing['space-4'],
     gap: spacing['space-3'],
   },
@@ -840,12 +848,6 @@ const styles = StyleSheet.create({
   calendarArrow: {
     width: sizes['tap-min'],
     height: sizes['tap-min'],
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  calendarClose: {
-    minHeight: sizes['control-height-sm'],
-    borderRadius: radii['radius-pill'],
     alignItems: 'center',
     justifyContent: 'center',
   },
