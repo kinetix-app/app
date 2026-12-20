@@ -50,9 +50,9 @@ export function TrainingWorkspace({
   const [jamError, setJamError] = useState('');
   const [editing, setEditing] = useState<number | 'new' | null>(null);
   useEffect(() => {
-    onEditingChange?.(editing !== null);
+    onEditingChange?.(editing !== null || jamView !== null);
     return () => onEditingChange?.(false);
-  }, [editing, onEditingChange]);
+  }, [editing, jamView, onEditingChange]);
   const [actions, setActions] = useState<{
     item: RoutineSummary;
     restoreFocus: () => void;

@@ -1,11 +1,14 @@
 import { getTranslation } from '@/i18n/catalog';
-import { useLanguage } from '@/i18n/Language';
+import { selectCopy, useLanguage } from '@/i18n/Language';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import React, { useRef, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { AppAction } from '@/components/AppAction';
+import { PageHeader } from '@/components/PageHeader';
+import { SurfaceCard } from '@/components/SurfaceCard';
 import { PersonAvatar } from '@/features/friends';
-import { Button, IconButton, Loading, ui } from '@/features/training/components/ui';
+import { Loading, ui } from '@/features/training/components/ui';
 import { useHardwareBack } from '@/hooks/useHardwareBack';
 import { textStyles, usePalette } from '@/theme/tokens';
 import { jamKey, jamsApi, jamsKey } from '../api';
@@ -64,13 +67,14 @@ export function JamInvitationScreen({
   const data = preview.data;
   return (
     <SafeAreaView style={[ui.screen, { backgroundColor: p['surface-100'] }]}>
+      <PageHeader
+        sticky
+        title={t('jams.joinAJam')}
+        onBack={onBack}
+        backLabel={t('jams.backToWorkouts')}
+        navigationLabel={selectCopy(language === 'es', 'Entrenos', 'Workouts')}
+      />
       <ScrollView contentContainerStyle={ui.content}>
-        <View style={ui.row}>
-          <IconButton icon="arrow-left" label={t('jams.backToWorkouts')} onPress={onBack} />
-          <Text accessibilityRole="header" style={[ui.heading, { color: p.ink }]}>
-            {t('jams.joinAJam')}
-          </Text>
-        </View>
         {preview.isPending ? <Loading /> : null}
         {preview.isError ? (
           <Text accessibilityRole="alert" style={{ color: p.danger }}>
@@ -78,7 +82,7 @@ export function JamInvitationScreen({
           </Text>
         ) : null}
         {data ? (
-          <View style={[ui.card, { backgroundColor: p['surface-200'] }]}>
+          <SurfaceCard>
             <View style={ui.row}>
               <PersonAvatar accountId={accountId} person={data.creator} size={48} />
               <View style={{ flex: 1 }}>
@@ -88,7 +92,7 @@ export function JamInvitationScreen({
                 </Text>
               </View>
             </View>
-            <Text style={{ color: p['ink-muted'] }}>
+            <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
               {t('jams.participants', { count: data.participant_count })}
               {' · '}
               {t('jams.openUntil', { value1: jamTime(data.expires_at, language) })}
@@ -102,16 +106,22 @@ export function JamInvitationScreen({
               </Text>
             ) : null}
             {data.already_joined ? (
-              <Button title={t('jams.openJam')} onPress={() => onJoined(data.jam_id)} />
+              <AppAction
+                variant="primary"
+                icon="open-outline"
+                label={t('jams.openJam')}
+                onPress={() => onJoined(data.jam_id)}
+              />
             ) : (
-              <Button
-                title={pending ? t('jams.joining') : t('jams.joinJam')}
-                tone="positive"
+              <AppAction
+                variant="positive"
+                icon="people-outline"
+                label={pending ? t('jams.joining') : t('jams.joinJam')}
                 disabled={pending}
                 onPress={() => void join()}
               />
             )}
-          </View>
+          </SurfaceCard>
         ) : null}
       </ScrollView>
     </SafeAreaView>

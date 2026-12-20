@@ -64,10 +64,22 @@ beforeEach(() => {
   });
 });
 
-test('keeps instructions and provides accessible history and evolution tabs', async () => {
+test('keeps instructions with numbered badges and metadata chips, supports header Add action, and provides accessible history and evolution tabs', async () => {
   jest.mocked(trainingApi.exerciseHistory).mockResolvedValue({ items: [], limit: 20, offset: 0 });
-  open();
-  expect(await screen.findByText('1. Lower, then press.')).toBeTruthy();
+  const onAdd = jest.fn();
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}
+    >
+      <ExerciseDetails accountId={7} exerciseId={1} onClose={jest.fn()} onAdd={onAdd} />
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByText('01')).toBeTruthy();
+  expect(screen.getByText('Lower, then press.')).toBeTruthy();
+  expect(screen.getByText('CHEST')).toBeTruthy();
+  expect(screen.getByText('BARBELL')).toBeTruthy();
+  fireEvent.press(screen.getByRole('button', { name: 'Add Bench press' }));
+  expect(onAdd).toHaveBeenCalledWith(exampleExercise);
   fireEvent.press(screen.getByRole('tab', { name: 'History' }));
   expect(await screen.findByText('No previous sessions for this exercise.')).toBeTruthy();
   expect(screen.getByRole('tab', { name: 'History' }).props.accessibilityState.selected).toBe(true);
@@ -78,10 +90,10 @@ test('keeps instructions and provides accessible history and evolution tabs', as
   expect(screen.getByTestId('exercise-evolution-chart')).toBeTruthy();
   expect(screen.queryByRole('button', { name: /^\d{4}-\d{2}-\d{2},/ })).toBeNull();
   fireEvent.press(screen.getByRole('tab', { name: 'Instructions' }));
-  expect(screen.getByText('1. Lower, then press.')).toBeTruthy();
+  expect(screen.getByText('Lower, then press.')).toBeTruthy();
 });
 
-test('retries history and loads the next page with explicit set units', async () => {
+test('retries history and loads the next page with tabular sets, summary badge and inline view link', async () => {
   const set = {
     set_number: 1,
     reps: 12,
@@ -117,9 +129,12 @@ test('retries history and loads the next page with explicit set units', async ()
   open();
   fireEvent.press(await screen.findByRole('tab', { name: 'History' }));
   fireEvent.press(await screen.findByText('Retry'));
-  expect(await screen.findByText('1 · 12 reps · 40 kg')).toBeTruthy();
-  expect(screen.getByText('2 · 12 reps · 40 kg')).toBeTruthy();
-  expect(screen.getByText('3 · 1.25 km · 00:12:30')).toBeTruthy();
+  expect(await screen.findByText('3 sets · Top 40 kg × 12')).toBeTruthy();
+  expect(screen.getAllByText('12 reps')).toHaveLength(2);
+  expect(screen.getAllByText('40 kg')).toHaveLength(2);
+  expect(screen.getByText('00:12:30')).toBeTruthy();
+  expect(screen.getByText('1.25 km')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'View workout 1' })).toBeTruthy();
   fireEvent.press(screen.getByRole('button', { name: 'Load more history' }));
   await waitFor(() =>
     expect(trainingApi.exerciseHistory).toHaveBeenLastCalledWith(1, 1, expect.anything()),

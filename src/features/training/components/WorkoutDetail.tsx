@@ -4,10 +4,13 @@ import React, { useState } from 'react';
 import { useLanguage } from '@/i18n/Language';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { AppAction } from '@/components/AppAction';
+import { PageHeader } from '@/components/PageHeader';
+import { SurfaceCard } from '@/components/SurfaceCard';
 import { ApiError } from '@/services/apiClient';
 import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
 import { formatElapsedDuration, formatWorkoutVolume } from '../workoutFormat';
-import { Button, Failure, IconButton, Loading, ui } from './ui';
+import { Failure, Loading, ui } from './ui';
 import { WorkoutExerciseResults, type WorkoutExercise } from './WorkoutExerciseResults';
 
 export type WorkoutDetailData = Readonly<{
@@ -32,7 +35,6 @@ type WorkoutDetailProps = Readonly<{
   onShare?: () => void;
   onEdit?: () => void;
   onSelectExercise?: (exerciseId: number) => void;
-  closedRoundNotice?: boolean;
   /** Shown above the summary, e.g. to switch between collaborators' workouts. */
   pager?: React.ReactNode;
 }>;
@@ -48,7 +50,6 @@ export function WorkoutDetail({
   onShare,
   onEdit,
   onSelectExercise,
-  closedRoundNotice = false,
   pager,
 }: WorkoutDetailProps) {
   const p = usePalette();
@@ -58,26 +59,24 @@ export function WorkoutDetail({
 
   return (
     <SafeAreaView style={[ui.screen, { backgroundColor: p['surface-100'] }]}>
-      <View style={[styles.header, { borderBottomColor: p.line }]}>
-        <View style={[styles.frame, ui.row, styles.headerContent]}>
-          <IconButton icon="arrow-left" label={backLabel} onPress={onBack} />
-          <Text accessibilityRole="header" style={[ui.heading, styles.fill, { color: p.ink }]}>
-            {getTranslation(language)('training.workoutDetail_716d83')}
-          </Text>
-          {canEdit ? (
-            <Pressable
-              accessibilityRole="button"
+      <PageHeader
+        sticky
+        title={getTranslation(language)('training.workoutDetail_716d83')}
+        backLabel={backLabel}
+        navigationLabel={getTranslation(language)('training.back_c16499')}
+        onBack={onBack}
+        actions={
+          canEdit ? (
+            <AppAction
+              variant="positive"
+              compact
+              label={getTranslation(language)('training.edit')}
               accessibilityLabel={getTranslation(language)('training.editWorkout')}
-              onPress={onEdit}
-              style={({ pressed }) => [styles.editAction, { opacity: pressed ? 0.6 : 1 }]}
-            >
-              <Text style={[textStyles.label, { color: p['brand-ink'] }]}>
-                {getTranslation(language)('training.edit')}
-              </Text>
-            </Pressable>
-          ) : null}
-        </View>
-      </View>
+              onPress={onEdit!}
+            />
+          ) : undefined
+        }
+      />
       <FlatList
         data={workout?.exercises ?? []}
         keyExtractor={(slot) => String(slot.id)}
@@ -88,7 +87,6 @@ export function WorkoutDetail({
             <View style={styles.summarySection}>
               {pager}
               <WorkoutSummary workout={workout} author={author} />
-              {closedRoundNotice && canEdit ? <ClosedRoundTooltipBanner /> : null}
               <Text accessibilityRole="header" style={[ui.heading, { color: p.ink }]}>
                 {getTranslation(language)('training.exerciseResults_5824c0')}
               </Text>
@@ -115,9 +113,10 @@ export function WorkoutDetail({
           style={[styles.footer, { backgroundColor: p['surface-100'], borderTopColor: p.line }]}
         >
           <View style={[styles.frame, styles.footerContent]}>
-            <Button
-              title={getTranslation(language)('training.shareToFeed_97c2f4')}
-              icon="share"
+            <AppAction
+              variant="primary"
+              icon="share-outline"
+              label={getTranslation(language)('training.shareToFeed_97c2f4')}
               onPress={onShare!}
             />
           </View>
@@ -179,7 +178,7 @@ function WorkoutSummary({
   const sets = workout.exercises.reduce((total, exercise) => total + exercise.sets.length, 0);
 
   return (
-    <View style={[ui.card, styles.summary, { backgroundColor: p['surface-200'] }]}>
+    <SurfaceCard style={styles.summary}>
       <View style={styles.identity}>
         <Text accessibilityRole="header" style={[textStyles['title-lg'], { color: p.ink }]}>
           {workout.title}
@@ -233,7 +232,7 @@ function WorkoutSummary({
           ]}
         />
       </View>
-    </View>
+    </SurfaceCard>
   );
 }
 
@@ -313,18 +312,6 @@ function ExerciseSeparator() {
 const styles = StyleSheet.create({
   frame: { width: '100%', maxWidth: 640, alignSelf: 'center' },
   fill: { flex: 1, minWidth: 0 },
-  header: { borderBottomWidth: StyleSheet.hairlineWidth },
-  headerContent: {
-    paddingHorizontal: spacing['space-4'],
-    paddingVertical: spacing['space-3'],
-  },
-  editAction: {
-    minHeight: sizes['tap-min'],
-    minWidth: sizes['tap-min'],
-    paddingHorizontal: spacing['space-2'],
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
   list: {
     width: '100%',
     maxWidth: 640,

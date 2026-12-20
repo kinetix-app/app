@@ -374,7 +374,7 @@ test('routine cards show images and open on-demand details without losing draft 
     uri: exampleExercise.image_url,
   });
   fireEvent.press(screen.getByLabelText('Details for Bench press'));
-  await screen.findByText('1. Lower, then press.');
+  await screen.findByText('Lower, then press.');
   expect(trainingApi.exercise).toHaveBeenCalledWith(1, expect.anything());
   fireEvent.press(screen.getByLabelText('Back'));
   expect(screen.getByLabelText('Routine name').props.value).toBe('Private draft');

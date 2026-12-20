@@ -6,13 +6,15 @@ import { useForm, Controller, useFieldArray } from 'react-hook-form';
 import { useMutation } from '@tanstack/react-query';
 import { KeyboardAvoidingView, Platform, Text, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { AppAction } from '@/components/AppAction';
+import { PageHeader } from '@/components/PageHeader';
 import { TextField } from '@/components/TextField';
-import { sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
+import { sizes, textStyles, usePalette } from '@/theme/tokens';
 import { trainingApi } from '../api';
 import { ExerciseDetails } from './ExerciseDetails';
 import { ExercisePicker } from './ExercisePicker';
 import { routineInputSchema, type Routine, type RoutineInput } from '../schemas';
-import { IconButton, ui } from './ui';
+import { ui } from './ui';
 import {
   DiscardEditsModal,
   EditableExercisesList,
@@ -146,39 +148,32 @@ export function RoutineEditor({
         importantForAccessibility={discard ? 'no-hide-descendants' : 'auto'}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View style={[ui.row, { padding: spacing['space-4'] }]}>
-          <IconButton
-            icon="arrow-left"
-            label={getTranslation(language)('training.backToRoutines_ca811d')}
-            onPress={close}
-            disabled={disabled}
-          />
-          <Text accessibilityRole="header" style={[ui.heading, { flex: 1, color: p.ink }]}>
-            {routine
+        <PageHeader
+          sticky
+          title={
+            routine
               ? getTranslation(language)('training.editRoutine_47c2f4')
-              : getTranslation(language)('training.newRoutine_128760')}
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={getTranslation(language)('training.saveRoutine_043f48')}
-            accessibilityState={{ disabled }}
-            disabled={disabled}
-            onPress={() => void submit()}
-            style={({ pressed }) => ({
-              minHeight: sizes['tap-min'],
-              minWidth: sizes['tap-min'],
-              justifyContent: 'center',
-              alignItems: 'center',
-              opacity: disabled || pressed ? 0.55 : 1,
-            })}
-          >
-            <Text style={[textStyles.label, { color: p['brand-ink'] }]}>
-              {save.isPending
-                ? getTranslation(language)('training.saving_444c23')
-                : getTranslation(language)('training.save_5bd05a')}
-            </Text>
-          </Pressable>
-        </View>
+              : getTranslation(language)('training.newRoutine_128760')
+          }
+          backLabel={getTranslation(language)('training.backToRoutines_ca811d')}
+          navigationLabel={getTranslation(language)('training.back_c16499')}
+          onBack={close}
+          disabled={disabled}
+          actions={
+            <AppAction
+              variant="primary"
+              compact
+              label={
+                save.isPending
+                  ? getTranslation(language)('training.saving_444c23')
+                  : getTranslation(language)('training.save_5bd05a')
+              }
+              accessibilityLabel={getTranslation(language)('training.saveRoutine_043f48')}
+              disabled={disabled}
+              onPress={() => void submit()}
+            />
+          }
+        />
         <EditableExercisesList
           testID="routine-exercises"
           control={control}
@@ -267,7 +262,12 @@ export function RoutineEditor({
                   )}
                 />
               ) : null}
-              <Text style={{ color: p['ink-muted'], fontWeight: '700' }}>
+              <Text
+                style={[
+                  textStyles['label-sm'],
+                  { color: p['ink-muted'], fontVariant: ['tabular-nums'] },
+                ]}
+              >
                 EXERCISES · {fields.length}
               </Text>
             </View>

@@ -48,7 +48,7 @@ export function JamPanels({
     <JamsScreen
       accountId={accountId}
       active={active}
-      onOpen={(id) => onChange({ kind: 'detail', id })}
+      onOpen={(id, link) => onChange({ kind: 'detail', id, link })}
       onBack={() => onChange(null)}
     />
   );

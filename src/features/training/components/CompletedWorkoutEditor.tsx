@@ -4,16 +4,18 @@ import { Feather } from '@expo/vector-icons';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import React, { useEffect, useRef, useState } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
+import { AppAction } from '@/components/AppAction';
+import { PageHeader } from '@/components/PageHeader';
+import { spacing, textStyles, usePalette } from '@/theme/tokens';
 import { trainingApi } from '../api';
 import { cardioInput, cardioValues } from '../cardio';
 import { sessionUpdateSchema, type CompletedSession, type SessionUpdateInput } from '../schemas';
 import { formatElapsedDuration } from '../workoutFormat';
 import { ExerciseDetails } from './ExerciseDetails';
 import { ExercisePicker } from './ExercisePicker';
-import { Button, IconButton, ui } from './ui';
+import { ui } from './ui';
 import { ClosedRoundTooltipBanner } from './WorkoutDetail';
 import {
   DiscardEditsModal,
@@ -168,37 +170,24 @@ export function CompletedWorkoutEditor({
         importantForAccessibility={modalOpen ? 'no-hide-descendants' : 'auto'}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View style={[styles.header, { borderBottomColor: p.line }]}>
-          <View style={[styles.frame, ui.row, styles.headerContent]}>
-            <IconButton
-              icon="arrow-left"
-              label={t('training.backToWorkoutDetail')}
-              onPress={cancel}
-              disabled={disabled}
-            />
-            <Text accessibilityRole="header" style={[ui.heading, styles.fill, { color: p.ink }]}>
-              {t('training.editWorkout')}
-            </Text>
-            <Pressable
-              accessibilityRole="button"
+        <PageHeader
+          sticky
+          title={t('training.editWorkout')}
+          backLabel={t('training.backToWorkoutDetail')}
+          navigationLabel={t('training.back_c16499')}
+          onBack={cancel}
+          disabled={disabled}
+          actions={
+            <AppAction
+              variant="primary"
+              compact
+              label={save.isPending ? t('training.saving_444c23') : t('training.save_5bd05a')}
               accessibilityLabel={t('training.saveWorkout')}
-              accessibilityState={{ disabled }}
               disabled={disabled}
               onPress={() => void submit()}
-              style={({ pressed }) => ({
-                minHeight: sizes['tap-min'],
-                minWidth: sizes['tap-min'],
-                justifyContent: 'center',
-                alignItems: 'center',
-                opacity: disabled || pressed ? 0.55 : 1,
-              })}
-            >
-              <Text style={[textStyles.label, { color: p['brand-ink'] }]}>
-                {save.isPending ? t('training.saving_444c23') : t('training.save_5bd05a')}
-              </Text>
-            </Pressable>
-          </View>
-        </View>
+            />
+          }
+        />
 
         <EditableExercisesList
           testID="workout-edit-exercises"
@@ -241,11 +230,11 @@ export function CompletedWorkoutEditor({
             </View>
           }
           footerExtra={
-            <Button
-              title={t('training.cancel_a25d0b')}
+            <AppAction
+              variant="neutral"
+              label={t('training.cancel_a25d0b')}
               onPress={cancel}
               disabled={disabled}
-              secondary
             />
           }
         />
@@ -284,12 +273,6 @@ export function CompletedWorkoutEditor({
 
 const styles = StyleSheet.create({
   frame: { width: '100%', maxWidth: 640, alignSelf: 'center' },
-  fill: { flex: 1, minWidth: 0 },
-  header: { borderBottomWidth: StyleSheet.hairlineWidth },
-  headerContent: {
-    paddingHorizontal: spacing['space-4'],
-    paddingVertical: spacing['space-3'],
-  },
   exercisesHeader: {
     flexDirection: 'row',
     alignItems: 'center',

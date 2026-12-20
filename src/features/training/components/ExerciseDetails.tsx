@@ -1,25 +1,26 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
-  AccessibilityInfo,
   KeyboardAvoidingView,
   Modal,
   Platform,
   ScrollView,
+  StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AnimatedTextSelector } from '@/components/AnimatedTextSelector';
 import { AppAction } from '@/components/AppAction';
 import { AppDialog } from '@/components/AppDialog';
 import { Badge } from '@/components/Badge';
-import { PageHeader } from '@/components/PageHeader';
 import { IconButton } from '@/components/IconButton';
+import { PageHeader } from '@/components/PageHeader';
+import { SurfaceCard } from '@/components/SurfaceCard';
+import { TabBar } from '@/components/TabBar';
 import { getTranslation } from '@/i18n/catalog';
 import { useLanguage } from '@/i18n/Language';
 import { ApiError } from '@/services/apiClient';
-import { spacing, textStyles, usePalette } from '@/theme/tokens';
+import { radii, spacing, textStyles, usePalette } from '@/theme/tokens';
 import { trainingApi } from '../api';
 import { catalogueLabel } from '../catalogueLabels';
 import type { Exercise, ExerciseSummary } from '../schemas';
@@ -54,13 +55,6 @@ export function ExerciseDetails({
   const [workoutId, setWorkoutId] = useState<number | null>(null);
   const [actionsMode, setActionsMode] = useState<'menu' | 'confirmDelete' | null>(null);
   const [editing, setEditing] = useState(false);
-  const [reduceMotion, setReduceMotion] = useState(true);
-
-  useEffect(() => {
-    void AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion);
-    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
-    return () => subscription.remove();
-  }, []);
 
   const detail = useQuery({
     queryKey: ['training', accountId, 'exercise', exerciseId],
@@ -108,6 +102,11 @@ export function ExerciseDetails({
     onClose();
   }
 
+  const canManageCustom = Boolean(
+    detail.data?.is_custom && (detail.data.is_creator ?? !detail.data.creator),
+  );
+  const showAdd = Boolean(onAdd && detail.data);
+
   return (
     <Modal onRequestClose={handleRequestClose} animationType="slide">
       {workoutId !== null ? (
@@ -153,22 +152,16 @@ export function ExerciseDetails({
             />
           </KeyboardAvoidingView>
         ) : (
-          <ScrollView contentContainerStyle={ui.content}>
+          <>
             <PageHeader
+              sticky
               title={detail.data?.name ?? ''}
               backLabel={t('training.back_c16499')}
               navigationLabel={t('training.back_c16499')}
               onBack={onClose}
               meta={
                 detail.data?.is_custom ? (
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      flexWrap: 'wrap',
-                      alignItems: 'center',
-                      gap: spacing['space-2'],
-                    }}
-                  >
+                  <View style={styles.customMeta}>
                     <Badge label={t('training.originCustom')} icon="person-outline" tone="brand" />
                     {detail.data.creator ? (
                       <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
@@ -181,83 +174,78 @@ export function ExerciseDetails({
                 ) : undefined
               }
               actions={
-                detail.data?.is_custom && (detail.data.is_creator ?? !detail.data.creator) ? (
-                  <IconButton
-                    icon="ellipsis-vertical"
-                    label={t('training.exerciseActions')}
-                    onPress={() => {
-                      remove.reset();
-                      setActionsMode('menu');
-                    }}
-                  />
+                showAdd || canManageCustom ? (
+                  <View style={styles.headerActions}>
+                    {showAdd && detail.data ? (
+                      <AppAction
+                        variant="positive"
+                        compact
+                        icon="add"
+                        label={t('training.add_8d5f06')}
+                        accessibilityLabel={t('dynamicMessages.add_345e7a', {
+                          value1: detail.data.name,
+                        })}
+                        onPress={() => {
+                          if (detail.data) onAdd?.(detail.data);
+                        }}
+                      />
+                    ) : null}
+                    {canManageCustom ? (
+                      <IconButton
+                        icon="ellipsis-vertical"
+                        label={t('training.exerciseActions')}
+                        onPress={() => {
+                          remove.reset();
+                          setActionsMode('menu');
+                        }}
+                      />
+                    ) : null}
+                  </View>
                 ) : undefined
               }
             />
-            {detail.isPending ? <Loading /> : null}
-            {detail.isError ? (
-              <Failure
-                error={detail.error}
-                retry={() => {
-                  void detail.refetch();
-                }}
-              />
-            ) : null}
-            {detail.data ? (
-              <>
-                <View accessibilityRole="tablist" style={ui.row}>
-                  {(['Instructions', 'History', 'Evolution'] as const).map((value) => (
-                    <AnimatedTextSelector
-                      key={value}
-                      label={
-                        es
-                          ? {
-                              Instructions: 'Instrucciones',
-                              History: 'Historial',
-                              Evolution: 'Evolución',
-                            }[value]
-                          : value
-                      }
-                      selected={tab === value}
-                      role="tab"
-                      reduceMotion={reduceMotion}
-                      equalWidth
-                      onPress={() => setTab(value)}
+            <ScrollView contentContainerStyle={ui.content}>
+              {detail.isPending ? <Loading /> : null}
+              {detail.isError ? (
+                <Failure
+                  error={detail.error}
+                  retry={() => {
+                    void detail.refetch();
+                  }}
+                />
+              ) : null}
+              {detail.data ? (
+                <>
+                  <TabBar
+                    options={[
+                      { value: 'Instructions', label: es ? 'Instrucciones' : 'Instructions' },
+                      { value: 'History', label: es ? 'Historial' : 'History' },
+                      { value: 'Evolution', label: es ? 'Evolución' : 'Evolution' },
+                    ]}
+                    value={tab}
+                    onChange={setTab}
+                  />
+                  {tab === 'History' ? (
+                    <ExerciseHistory
+                      accountId={accountId}
+                      exerciseId={exerciseId}
+                      onOpenWorkout={setWorkoutId}
                     />
-                  ))}
-                </View>
-                {tab === 'History' ? (
-                  <ExerciseHistory
-                    accountId={accountId}
-                    exerciseId={exerciseId}
-                    onOpenWorkout={setWorkoutId}
-                  />
-                ) : null}
-                {tab === 'Evolution' ? (
-                  <ExerciseEvolution
-                    accountId={accountId}
-                    exerciseId={exerciseId}
-                    activityType={detail.data.activity_type}
-                  />
-                ) : null}
-                {tab === 'Instructions' ? (
-                  <ExerciseInstructions accountId={accountId} exercise={detail.data} />
-                ) : null}
-                {onAdd ? (
-                  <AppAction
-                    variant="positive"
-                    icon="add"
-                    label={t('training.add_8d5f06')}
-                    accessibilityLabel={t('dynamicMessages.add_345e7a', {
-                      value1: detail.data.name,
-                    })}
-                    onPress={() => {
-                      if (detail.data) onAdd(detail.data);
-                    }}
-                  />
-                ) : null}
-              </>
-            ) : null}
-          </ScrollView>
+                  ) : null}
+                  {tab === 'Evolution' ? (
+                    <ExerciseEvolution
+                      accountId={accountId}
+                      exerciseId={exerciseId}
+                      activityType={detail.data.activity_type}
+                    />
+                  ) : null}
+                  {tab === 'Instructions' ? (
+                    <ExerciseInstructions accountId={accountId} exercise={detail.data} />
+                  ) : null}
+                </>
+              ) : null}
+            </ScrollView>
+          </>
         )}
         {actionsMode && detail.data ? (
           <CustomExerciseActionsDialog
@@ -379,6 +367,8 @@ function ExerciseInstructions({
   const p = usePalette();
   const language = useLanguage();
   const t = getTranslation(language);
+  const bodyParts = exercise.body_parts ?? [];
+  const equipments = exercise.equipments ?? [];
   return (
     <>
       <ExerciseMedia
@@ -390,32 +380,114 @@ function ExerciseInstructions({
       {exercise.overview ? (
         <Text style={[textStyles.body, { color: p.ink }]}>{exercise.overview}</Text>
       ) : null}
-      <View style={ui.gap}>
-        {exercise.body_parts?.length ? (
-          <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
-            {t('training.bodyParts_aa2a01')}:{' '}
-            {exercise.body_parts.map((value) => catalogueLabel(value, language)).join(' · ')}
-          </Text>
-        ) : null}
-        {exercise.equipments?.length ? (
-          <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
-            {t('training.equipment_0cd9d5')}:{' '}
-            {exercise.equipments.map((value) => catalogueLabel(value, language)).join(' · ')}
-          </Text>
-        ) : null}
-      </View>
-      <Text style={[ui.heading, { color: p.ink }]}>{t('training.instructions_37a236')}</Text>
-      {exercise.instructions?.length ? (
-        exercise.instructions.map((text, i) => (
-          <Text key={text} style={[textStyles.body, { color: p.ink }]}>
-            {i + 1}. {text}
-          </Text>
-        ))
-      ) : (
-        <Text style={[textStyles.body, { color: p['ink-muted'] }]}>
-          {t('training.noInstructionsAvailable_bfe88c')}
+      {bodyParts.length > 0 || equipments.length > 0 ? (
+        <View style={styles.metaGroups}>
+          {bodyParts.length > 0 ? (
+            <MetadataChipGroup
+              label={t('training.bodyParts_aa2a01')}
+              values={bodyParts.map((value) => catalogueLabel(value, language))}
+            />
+          ) : null}
+          {equipments.length > 0 ? (
+            <MetadataChipGroup
+              label={t('training.equipment_0cd9d5')}
+              values={equipments.map((value) => catalogueLabel(value, language))}
+            />
+          ) : null}
+        </View>
+      ) : null}
+      <View style={styles.sectionBlock}>
+        <Text accessibilityRole="header" style={[textStyles['title-md'], { color: p.ink }]}>
+          {t('training.instructions_37a236')}
         </Text>
-      )}
+        {exercise.instructions?.length ? (
+          <SurfaceCard style={styles.stepsCard}>
+            {exercise.instructions.map((text, i) => (
+              <View
+                key={`${i}-${text}`}
+                style={[
+                  styles.stepRow,
+                  i > 0 && [styles.stepDivider, { borderTopColor: p.line }],
+                ]}
+              >
+                <View style={[styles.stepBadge, { backgroundColor: p['brand-soft'] }]}>
+                  <Text
+                    style={[textStyles['label-sm'], styles.tabular, { color: p['brand-ink'] }]}
+                  >
+                    {String(i + 1).padStart(2, '0')}
+                  </Text>
+                </View>
+                <Text style={[textStyles.body, styles.stepText, { color: p.ink }]}>{text}</Text>
+              </View>
+            ))}
+          </SurfaceCard>
+        ) : (
+          <SurfaceCard>
+            <Text style={[textStyles.body, { color: p['ink-muted'] }]}>
+              {t('training.noInstructionsAvailable_bfe88c')}
+            </Text>
+          </SurfaceCard>
+        )}
+      </View>
     </>
   );
 }
+
+function MetadataChipGroup({
+  label,
+  values,
+}: Readonly<{ label: string; values: readonly string[] }>) {
+  const p = usePalette();
+  return (
+    <View style={styles.metaGroup}>
+      <Text style={[textStyles['label-sm'], { color: p['ink-muted'] }]}>{label}</Text>
+      <View style={styles.chipRow}>
+        {values.map((value) => (
+          <View
+            key={value}
+            style={[styles.metaChip, { backgroundColor: p['surface-300'], borderColor: p.line }]}
+          >
+            <Text style={[textStyles['body-sm'], { color: p.ink }]}>{value}</Text>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  customMeta: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: spacing['space-2'],
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing['space-2'],
+  },
+  metaGroups: { gap: spacing['space-3'] },
+  metaGroup: { gap: spacing['space-2'] },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing['space-2'] },
+  metaChip: {
+    borderWidth: 1,
+    borderRadius: radii['radius-sm'],
+    paddingHorizontal: spacing['space-3'],
+    paddingVertical: spacing['space-1'],
+  },
+  sectionBlock: { gap: spacing['space-3'] },
+  stepsCard: { gap: spacing['space-3'] },
+  stepRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing['space-3'] },
+  stepDivider: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing['space-3'] },
+  stepBadge: {
+    minWidth: 28,
+    height: 28,
+    borderRadius: radii['radius-sm'],
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing['space-1'],
+  },
+  stepText: { flex: 1, minWidth: 0 },
+  tabular: { fontVariant: ['tabular-nums'] },
+});
