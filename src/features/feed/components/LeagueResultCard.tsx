@@ -29,32 +29,28 @@ function resolveLoserNames(summary: LeagueResultSummary, language: Language): st
 
 function LeaguePenaltyBanner({
   summary,
-  isPenalty,
   loserNames,
 }: Readonly<{
   summary: LeagueResultSummary;
-  isPenalty: boolean;
   loserNames: readonly string[];
 }>) {
   const language = useLanguage();
   const t = getTranslation(language);
   const p = usePalette();
-  const emphasized = isPenalty || summary.author_is_loser;
-  const accent = emphasized ? p.warning : p['brand-ink'];
   return (
     <View
       style={[
         styles.penaltyBox,
         {
           backgroundColor: p['surface-200'],
-          borderColor: emphasized ? p.warning : p['line-strong'],
+          borderColor: p.warning,
         },
       ]}
     >
       <View style={styles.penaltyHeader}>
-        <Ionicons name="flame-outline" size={16} color={accent} />
-        <Text style={[textStyles.label, { color: accent }]}>
-          {t(summary.author_is_loser ? 'leaguePosts.yourPenalty' : 'leaguePosts.assignedPenalty')}
+        <Ionicons name="flame-outline" size={16} color={p.warning} />
+        <Text style={[textStyles.label, { color: p.warning }]}>
+          {t('leaguePosts.assignedPenalty')}
         </Text>
       </View>
       <Text style={[textStyles.body, { color: p.ink }]}>{summary.selected_penalty}</Text>
@@ -91,25 +87,33 @@ export function LeagueResultCard({
         styles.card,
         {
           backgroundColor: p['surface-300'],
-          borderColor: isPenalty ? p.warning : p['line-strong'],
+          borderColor: p['line-strong'],
         },
       ]}
     >
-      <View style={styles.headerRow}>
-        <View style={styles.titleBlock}>
-          <Text style={[textStyles['title-md'], { color: p.ink }]}>{summary.league_name}</Text>
-          <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>{period}</Text>
-        </View>
-        <View style={[styles.badge, { backgroundColor: badgeBg }]}>
-          <Ionicons
-            name={isPenalty ? 'flame-outline' : 'trophy-outline'}
-            size={14}
-            color={badgeColor}
-          />
-          <Text style={[textStyles.caption, { color: badgeColor, fontWeight: '600' }]}>
-            {t(isPenalty ? 'leaguePosts.penaltyBadge' : 'leaguePosts.resultBadge')}
+      <View style={styles.headerBlock}>
+        <View style={styles.headerRow}>
+          <Text style={[textStyles['title-md'], styles.titleText, { color: p.ink }]}>
+            {summary.league_name}
           </Text>
+          <View style={[styles.badge, { backgroundColor: badgeBg }]}>
+            <Ionicons
+              name={isPenalty ? 'flame-outline' : 'trophy-outline'}
+              size={14}
+              color={badgeColor}
+            />
+            <Text style={[textStyles.caption, { color: badgeColor, fontWeight: '600' }]}>
+              {t(isPenalty ? 'leaguePosts.penaltyBadge' : 'leaguePosts.resultBadge')}
+            </Text>
+          </View>
         </View>
+        <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          style={[textStyles['body-sm'], { color: p['ink-muted'] }]}
+        >
+          {period}
+        </Text>
       </View>
 
       <View style={styles.metricsRow}>
@@ -146,7 +150,7 @@ export function LeagueResultCard({
       </View>
 
       {summary.selected_penalty && (isPenalty || summary.author_is_loser) ? (
-        <LeaguePenaltyBanner summary={summary} isPenalty={isPenalty} loserNames={loserNames} />
+        <LeaguePenaltyBanner summary={summary} loserNames={loserNames} />
       ) : null}
     </View>
   );
@@ -159,20 +163,23 @@ const styles = StyleSheet.create({
     padding: spacing['space-3'],
     gap: spacing['space-3'],
   },
+  headerBlock: {
+    gap: spacing['space-1'],
+  },
   headerRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing['space-2'],
   },
-  titleBlock: {
+  titleText: {
     flex: 1,
     minWidth: 0,
-    gap: spacing['space-1'],
   },
   badge: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 0,
     gap: spacing['space-1'],
     paddingHorizontal: spacing['space-2'],
     paddingVertical: spacing['space-1'],

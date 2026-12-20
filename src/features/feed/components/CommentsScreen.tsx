@@ -7,22 +7,16 @@ import {
   type InfiniteData,
   type QueryClient,
 } from '@tanstack/react-query';
-import { Feather, Ionicons } from '@expo/vector-icons';
+import { Feather } from '@expo/vector-icons';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  FlatList,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { FlatList, KeyboardAvoidingView, Platform, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { AppAction } from '@/components/AppAction';
+import { PageHeader } from '@/components/PageHeader';
 import { PersonAvatar } from '@/features/friends/components/PersonAvatar';
 import { TextField } from '@/components/TextField';
-import { Button, IconButton, Loading, ui } from '@/features/training/components/ui';
-import { sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
+import { IconButton, Loading, ui } from '@/features/training/components/ui';
+import { spacing, textStyles, usePalette } from '@/theme/tokens';
 import { ApiError } from '@/services/apiClient';
 import { PostCard } from './PostCard';
 import { feedApi } from '../api';
@@ -179,7 +173,11 @@ function PostCommentsContent({
         <Text accessibilityRole="alert" style={{ color: p.danger }}>
           {getTranslation(language)('feed.couldNotLoadThisPost')}
         </Text>
-        <Button title={getTranslation(language)('feed.retry')} secondary onPress={onRetry} />
+        <AppAction
+          label={getTranslation(language)('feed.retry')}
+          variant="neutral"
+          onPress={onRetry}
+        />
       </View>
     );
   if (!post) return null;
@@ -246,34 +244,23 @@ export function CommentsScreen({
       edges={['top', 'bottom', 'left', 'right']}
       style={[ui.screen, { backgroundColor: p['surface-100'] }]}
     >
-      <View style={[styles.header, { borderBottomColor: p.line }]}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('feed.backToFeed')}
-          onPress={onBack}
-          hitSlop={spacing['space-1']}
-          style={({ pressed }) => [styles.headerAction, { opacity: pressed ? 0.55 : 1 }]}
-        >
-          <Ionicons name="chevron-back" size={22} color={p.ink} />
-        </Pressable>
-        <Text
-          accessibilityRole="header"
-          numberOfLines={1}
-          style={[textStyles['title-lg'], styles.headerTitle, { color: p.ink }]}
-        >
-          {t('feed.post')}
-        </Text>
-        {showOptions && currentPost && onOptions ? (
-          <IconButton
-            icon={<Feather name="more-horizontal" size={24} color={p.ink} />}
-            label={t('feed.postOptions')}
-            bare
-            onPress={() => onOptions(currentPost)}
-          />
-        ) : (
-          <View style={styles.headerSpacer} />
-        )}
-      </View>
+      <PageHeader
+        sticky
+        title={t('feed.post')}
+        backLabel={t('feed.backToFeed')}
+        navigationLabel={t('navigation.home')}
+        onBack={onBack}
+        actions={
+          showOptions && currentPost && onOptions ? (
+            <IconButton
+              icon={<Feather name="more-horizontal" size={24} color={p.ink} />}
+              label={t('feed.postOptions')}
+              bare
+              onPress={() => onOptions(currentPost)}
+            />
+          ) : undefined
+        }
+      />
       <PostCommentsContent
         accountId={accountId}
         gone={gone}
@@ -334,17 +321,18 @@ function CommentsList({
   onRemove: (comment: Comment) => void;
 }>) {
   const language = useLanguage();
+  const p = usePalette();
   let footer: React.ReactElement | null = null;
   if (fetchingNextPage) footer = <Loading />;
   else if (nextPageError) footer = <CommentsPageError language={language} onRetry={onNextPage} />;
   return (
     <FlatList
-      contentContainerStyle={ui.content}
+      contentContainerStyle={[ui.content, styles.commentsListContent]}
       keyboardShouldPersistTaps="handled"
       data={items}
       keyExtractor={(item) => String(item.id)}
       ListHeaderComponent={
-        <View style={ui.gap}>
+        <View style={[ui.gap, styles.listHeader]}>
           <PostCard
             accountId={accountId}
             post={post}
@@ -360,6 +348,11 @@ function CommentsList({
         </View>
       }
       ListEmptyComponent={hasData ? <CommentsEmpty language={language} /> : undefined}
+      ItemSeparatorComponent={() => (
+        <View style={[styles.commentThreadItem, { borderLeftColor: p.line }]}>
+          <View style={[styles.commentSeparator, { backgroundColor: p.line }]} />
+        </View>
+      )}
       renderItem={({ item }) => (
         <CommentRow
           accountId={accountId}
@@ -389,7 +382,11 @@ function CommentsPageError({
       <Text accessibilityRole="alert" style={{ color: p.danger }}>
         {getTranslation(language)('feed.couldNotLoadMoreComments')}
       </Text>
-      <Button title={getTranslation(language)('feed.retry')} secondary onPress={onRetry} />
+      <AppAction
+        label={getTranslation(language)('feed.retry')}
+        variant="neutral"
+        onPress={onRetry}
+      />
     </View>
   );
 }
@@ -404,7 +401,11 @@ function CommentsLoadError({
       <Text accessibilityRole="alert" style={{ color: p.danger }}>
         {getTranslation(language)('feed.couldNotLoadComments')}
       </Text>
-      <Button title={getTranslation(language)('feed.retry')} secondary onPress={onRetry} />
+      <AppAction
+        label={getTranslation(language)('feed.retry')}
+        variant="neutral"
+        onPress={onRetry}
+      />
     </View>
   );
 }
@@ -412,9 +413,11 @@ function CommentsLoadError({
 function CommentsEmpty({ language }: Readonly<{ language: 'en' | 'es' }>) {
   const p = usePalette();
   return (
-    <Text style={{ color: p['ink-muted'] }}>
-      {getTranslation(language)('feed.noCommentsYetStartTheConversation')}
-    </Text>
+    <View style={[styles.commentThreadItem, { borderLeftColor: p.line }]}>
+      <Text style={{ color: p['ink-muted'] }}>
+        {getTranslation(language)('feed.noCommentsYetStartTheConversation')}
+      </Text>
+    </View>
   );
 }
 
@@ -436,7 +439,7 @@ function CommentRow({
   const p = usePalette();
   const author = authorName(item.author.display_name);
   return (
-    <View style={styles.comment}>
+    <View style={[styles.commentThreadItem, styles.comment, { borderLeftColor: p.line }]}>
       <PersonAvatar accountId={accountId} person={item.author} size={36} />
       <View style={{ flex: 1, gap: spacing['space-1'] }}>
         <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
@@ -628,27 +631,27 @@ function PostComments({
 }
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing['space-2'],
+  commentsListContent: {
+    gap: 0,
+  },
+  listHeader: {
+    paddingBottom: spacing['space-4'],
+  },
+  commentThreadItem: {
+    borderLeftWidth: 2,
+    paddingLeft: spacing['space-3'],
+    marginLeft: spacing['space-2'],
+  },
+  commentSeparator: {
+    height: 1,
     width: '100%',
-    maxWidth: 640,
-    alignSelf: 'center',
-    minHeight: sizes['tap-min'],
-    paddingHorizontal: spacing['space-4'],
-    paddingVertical: spacing['space-2'],
-    borderBottomWidth: 1,
   },
-  headerAction: {
-    minWidth: sizes['tap-min'],
-    minHeight: sizes['tap-min'],
+  comment: {
+    flexDirection: 'row',
     alignItems: 'flex-start',
-    justifyContent: 'center',
+    gap: spacing['space-3'],
+    paddingVertical: spacing['space-3'],
   },
-  headerTitle: { flex: 1, minWidth: 0 },
-  headerSpacer: { width: sizes['tap-min'] },
-  comment: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing['space-3'] },
   composer: {
     borderTopWidth: 1,
     padding: spacing['space-3'],

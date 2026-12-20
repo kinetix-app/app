@@ -3,8 +3,10 @@ import { useLanguage, type Language } from '@/i18n/Language';
 import React, { useRef, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { AppAction } from '@/components/AppAction';
+import { PageHeader } from '@/components/PageHeader';
 import { TextField } from '@/components/TextField';
-import { Button, IconButton, ui } from '@/features/training/components/ui';
+import { ui } from '@/features/training/components/ui';
 import { useHardwareBack } from '@/hooks/useHardwareBack';
 import { ApiError } from '@/services/apiClient';
 import { textStyles, usePalette } from '@/theme/tokens';
@@ -78,24 +80,21 @@ export function EditPostScreen({ post, active, onClose, onSaved, onGone }: EditP
       edges={['top', 'left', 'right', 'bottom']}
       style={[ui.screen, { backgroundColor: p['surface-100'] }]}
     >
-      <ScrollView
+      <View
+        style={ui.screen}
         aria-hidden={discardOpen}
         accessibilityElementsHidden={discardOpen}
         importantForAccessibility={discardOpen ? 'no-hide-descendants' : 'auto'}
-        contentContainerStyle={ui.content}
-        keyboardShouldPersistTaps="handled"
       >
-        <View style={ui.row}>
-          <IconButton
-            icon="arrow-left"
-            label={t('feed.backToFeed')}
-            disabled={pending}
-            onPress={back}
-          />
-          <Text accessibilityRole="header" style={[ui.heading, { color: p.ink }]}>
-            {t('feed.editPost')}
-          </Text>
-        </View>
+        <PageHeader
+          sticky
+          title={t('feed.editPost')}
+          backLabel={t('feed.backToFeed')}
+          navigationLabel={t('navigation.home')}
+          onBack={back}
+          disabled={pending}
+        />
+        <ScrollView contentContainerStyle={ui.content} keyboardShouldPersistTaps="handled">
 
         <View style={ui.gap}>
           <Text nativeID="edit-caption-label" style={[textStyles['title-md'], { color: p.ink }]}>
@@ -150,14 +149,16 @@ export function EditPostScreen({ post, active, onClose, onSaved, onGone }: EditP
             {error}
           </Text>
         ) : null}
-        <Button
-          title={pending ? t('feed.saving') : t('feed.saveChanges')}
-          disabled={pending || !canSave}
-          onPress={() => {
-            void save();
-          }}
-        />
-      </ScrollView>
+          <AppAction
+            label={pending ? t('feed.saving') : t('feed.saveChanges')}
+            variant="primary"
+            disabled={pending || !canSave}
+            onPress={() => {
+              void save();
+            }}
+          />
+        </ScrollView>
+      </View>
       <DiscardDialog
         visible={discardOpen}
         title={t('feed.discardYourChanges')}

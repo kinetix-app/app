@@ -9,10 +9,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { getMaxImageUploadMb } from '@/config/environment';
 import { useHardwareBack } from '@/hooks/useHardwareBack';
 import { AnchoredPicker } from '@/components/AnchoredPicker';
+import { AppAction } from '@/components/AppAction';
+import { PageHeader } from '@/components/PageHeader';
 import { TextField } from '@/components/TextField';
 import { roundRange } from '@/features/leagues/scoreDisplay';
 import type { ComposeLeagueResult } from '@/features/leagues/schemas';
-import { Button, IconButton, Loading, ui } from '@/features/training/components/ui';
+import { IconButton, Loading, ui } from '@/features/training/components/ui';
 import { SessionWorkoutDetailModal } from '@/features/training/components/SessionWorkoutDetail';
 import { ApiError } from '@/services/apiClient';
 import { filterPickedImages, pickMultipleImages } from '@/services/imagePicker';
@@ -214,26 +216,23 @@ export function ShareWorkoutScreen({
       edges={['top', 'left', 'right', 'bottom']}
       style={[ui.screen, { backgroundColor: p['surface-100'] }]}
     >
-      <ScrollView
+      <View
+        style={ui.screen}
         aria-hidden={discardOpen || detailSessionId !== null}
         accessibilityElementsHidden={discardOpen || detailSessionId !== null}
         importantForAccessibility={
           discardOpen || detailSessionId !== null ? 'no-hide-descendants' : 'auto'
         }
-        contentContainerStyle={ui.content}
-        keyboardShouldPersistTaps="handled"
       >
-        <View style={ui.row}>
-          <IconButton
-            icon="arrow-left"
-            label={t('socialAdditional.backToFeed_d3d2e0')}
-            disabled={pending}
-            onPress={back}
-          />
-          <Text accessibilityRole="header" style={[ui.heading, { color: p.ink }]}>
-            {t('socialAdditional.newPost_6d3cf1')}
-          </Text>
-        </View>
+        <PageHeader
+          sticky
+          title={t('socialAdditional.newPost_6d3cf1')}
+          backLabel={t('socialAdditional.backToFeed_d3d2e0')}
+          navigationLabel={t('navigation.home')}
+          onBack={back}
+          disabled={pending}
+        />
+        <ScrollView contentContainerStyle={ui.content} keyboardShouldPersistTaps="handled">
 
         <View style={ui.gap}>
           <Text nativeID="caption-label" style={[textStyles['title-md'], { color: p.ink }]}>
@@ -366,16 +365,18 @@ export function ShareWorkoutScreen({
             {error}
           </Text>
         ) : null}
-        <Button
-          title={
-            pending ? t('socialAdditional.sharing_f88745') : t('socialAdditional.share_50b8b4')
-          }
-          disabled={pending || !canShare}
-          onPress={() => {
-            void share();
-          }}
-        />
-      </ScrollView>
+          <AppAction
+            label={
+              pending ? t('socialAdditional.sharing_f88745') : t('socialAdditional.share_50b8b4')
+            }
+            variant="primary"
+            disabled={pending || !canShare}
+            onPress={() => {
+              void share();
+            }}
+          />
+        </ScrollView>
+      </View>
       <DiscardDialog
         visible={discardOpen}
         title={t('socialAdditional.discardThisPost_8aae79')}
@@ -488,9 +489,9 @@ function WorkoutPicker({
           <Text accessibilityRole="alert" style={{ color: p.danger }}>
             {getTranslation(language)('socialAdditional.couldNotLoadYourWorkouts_58731b')}
           </Text>
-          <Button
-            title={getTranslation(language)('socialAdditional.retry_95b6f5')}
-            secondary
+          <AppAction
+            label={getTranslation(language)('socialAdditional.retry_95b6f5')}
+            variant="neutral"
             onPress={() => void workouts.refetch()}
           />
         </View>
@@ -681,9 +682,9 @@ function LeagueResultPicker({
           <Text accessibilityRole="alert" style={{ color: p.danger }}>
             {t('leaguePosts.couldNotLoadLeagueResults')}
           </Text>
-          <Button
-            title={t('socialAdditional.retry_95b6f5')}
-            secondary
+          <AppAction
+            label={t('socialAdditional.retry_95b6f5')}
+            variant="neutral"
             onPress={() => void leagueResults.refetch()}
           />
         </View>
