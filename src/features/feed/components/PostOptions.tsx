@@ -86,11 +86,7 @@ export function PostOptions({
   if (workoutActions?.expandedDraft) return null;
 
   return (
-    <AppDialog
-      title={getTranslation(language)('feed.postOptions')}
-      busy={pending}
-      onClose={close}
-    >
+    <AppDialog title={getTranslation(language)('feed.postOptions')} busy={pending} onClose={close}>
       <ScrollView contentContainerStyle={ui.gap}>
         {post.is_mine ? (
           <AppAction

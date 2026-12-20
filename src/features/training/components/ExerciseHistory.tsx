@@ -101,9 +101,7 @@ function HistoryCard({
           hitSlop={8}
           style={({ pressed }) => [styles.viewLink, { opacity: pressed ? 0.6 : 1 }]}
         >
-          <Text style={[textStyles.label, { color: p['brand-ink'] }]}>
-            {es ? 'Ver' : 'View'} ›
-          </Text>
+          <Text style={[textStyles.label, { color: p['brand-ink'] }]}>{es ? 'Ver' : 'View'} ›</Text>
         </Pressable>
       </View>
 
@@ -222,7 +220,7 @@ function columnHeaders(hasStrength: boolean, hasCardio: boolean, es: boolean) {
     };
   }
   return {
-    primaryHeader: es ? 'Reps' : 'Reps',
+    primaryHeader: 'Reps',
     secondaryHeader: es ? 'Peso' : 'Weight',
   };
 }
@@ -243,36 +241,37 @@ function formatSetCells(set: ExerciseHistoryItem['sets'][number]) {
   };
 }
 
-function topSetIndex(sets: ExerciseHistoryItem['sets']): number {
-  let bestWeight: { index: number; value: number; reps: number } | null = null;
+function bestWeightSetIndex(sets: ExerciseHistoryItem['sets']): number {
+  let best: { index: number; value: number; reps: number } | null = null;
   for (let i = 0; i < sets.length; i += 1) {
     const s = sets[i];
     const raw = s.weight?.value ?? s.weight_kg;
-    if (raw !== null && Number.isFinite(Number(raw))) {
-      const numeric = Number(raw);
-      const reps = s.reps ?? 0;
-      if (
-        !bestWeight ||
-        numeric > bestWeight.value ||
-        (numeric === bestWeight.value && reps > bestWeight.reps)
-      ) {
-        bestWeight = { index: i, value: numeric, reps };
-      }
-    }
+    if (raw === null) continue;
+    const numeric = Number(raw);
+    if (!Number.isFinite(numeric)) continue;
+    const reps = s.reps ?? 0;
+    const isBetter = !best || numeric > best.value || (numeric === best.value && reps > best.reps);
+    if (isBetter) best = { index: i, value: numeric, reps };
   }
-  if (bestWeight) return bestWeight.index;
+  return best ? best.index : -1;
+}
 
-  let bestDistance: { index: number; value: number } | null = null;
+function bestDistanceSetIndex(sets: ExerciseHistoryItem['sets']): number {
+  let best: { index: number; value: number } | null = null;
   for (let i = 0; i < sets.length; i += 1) {
-    const s = sets[i];
-    if (s.distance_km !== null && Number.isFinite(Number(s.distance_km))) {
-      const numeric = Number(s.distance_km);
-      if (!bestDistance || numeric > bestDistance.value) {
-        bestDistance = { index: i, value: numeric };
-      }
+    const raw = sets[i].distance_km;
+    if (raw === null) continue;
+    const numeric = Number(raw);
+    if (Number.isFinite(numeric) && (!best || numeric > best.value)) {
+      best = { index: i, value: numeric };
     }
   }
-  return bestDistance ? bestDistance.index : -1;
+  return best ? best.index : -1;
+}
+
+function topSetIndex(sets: ExerciseHistoryItem['sets']): number {
+  const byWeight = bestWeightSetIndex(sets);
+  return byWeight >= 0 ? byWeight : bestDistanceSetIndex(sets);
 }
 
 function keyedSets(sets: ExerciseHistoryItem['sets']) {

@@ -233,138 +233,137 @@ export function ShareWorkoutScreen({
           disabled={pending}
         />
         <ScrollView contentContainerStyle={ui.content} keyboardShouldPersistTaps="handled">
-
-        <View style={ui.gap}>
-          <Text nativeID="caption-label" style={[textStyles['title-md'], { color: p.ink }]}>
-            {t('socialAdditional.caption_30b86d')}
-          </Text>
-          <TextField
-            accessibilityLabel={t('socialAdditional.caption_30b86d')}
-            accessibilityLabelledBy="caption-label"
-            placeholder={t('socialAdditional.addAShortCaption_e144e0')}
-            value={caption}
-            onChangeText={setCaption}
-            maxLength={MAX_POST_CAPTION}
-            editable={!pending}
-          />
-        </View>
-
-        <View style={ui.gap}>
-          <Text nativeID="description-label" style={[textStyles['title-md'], { color: p.ink }]}>
-            {t('socialAdditional.description_1a7d6f')}
-          </Text>
-          <TextField
-            accessibilityLabel={t('socialAdditional.description_1a7d6f')}
-            accessibilityLabelledBy="description-label"
-            placeholder={t('socialAdditional.howDidItGo_3f223b')}
-            value={description}
-            onChangeText={setDescription}
-            maxLength={MAX_POST_DESCRIPTION}
-            multiline
-            editable={!pending}
-            inputStyle={{ minHeight: 96, textAlignVertical: 'top' }}
-          />
-          <Text style={[textStyles['body-sm'], { color: p['ink-muted'], textAlign: 'right' }]}>
-            {description.length}/{MAX_POST_DESCRIPTION}
-          </Text>
-        </View>
-
-        {requestedResultId !== null ||
-        selectedLeagueResult !== null ||
-        Boolean(leagueResults.data?.items.length) ? (
-          <LeagueResultPicker
-            leagueResults={leagueResults}
-            selected={selectedLeagueResult}
-            isPenalty={isPenaltyPost}
-            unresolvedSelection={unresolvedLeagueSelection}
-            alreadySharedSelection={
-              requestedResultId !== null && Boolean(leagueResults.data?.selected_already_shared)
-            }
-            unavailableSelection={
-              requestedResultId !== null &&
-              Boolean(leagueResults.data) &&
-              leagueResults.data?.selected === null &&
-              !leagueResults.data?.selected_already_shared
-            }
-            pending={pending}
-            onSelect={selectLeagueResultOption}
-          />
-        ) : null}
-
-        {!selectedLeagueResult ? (
-          <WorkoutPicker
-            workouts={workouts}
-            selected={selected}
-            unresolvedSelection={unresolvedSelection}
-            unavailableSelection={requestedSessionId !== null && workouts.data?.selected === null}
-            pending={pending}
-            onPreview={setDetailSessionId}
-            onSelect={selectWorkoutOption}
-          />
-        ) : null}
-        {!selectedLeagueResult && selected?.jam?.partners.length ? (
-          <Pressable
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: together, disabled: pending }}
-            disabled={pending}
-            onPress={() => setTogether(!together)}
-            style={[styles.together, { backgroundColor: p['surface-200'] }]}
-          >
-            <Feather
-              name={together ? 'check-square' : 'square'}
-              size={22}
-              color={together ? p['brand-ink'] : p['ink-muted']}
-            />
-            <Text style={[textStyles.body, { color: p.ink, flex: 1 }]}>
-              {getTranslation(language)('feed.showThatYouTrainedWith', {
-                names: partnerNames(selected.jam.partners),
-              })}
+          <View style={ui.gap}>
+            <Text nativeID="caption-label" style={[textStyles['title-md'], { color: p.ink }]}>
+              {t('socialAdditional.caption_30b86d')}
             </Text>
-          </Pressable>
-        ) : null}
-
-        <PostPhotos
-          photos={photos}
-          pending={pending}
-          photoError={photoError}
-          onPick={() => void pickPhotos()}
-          onRemove={(position) => {
-            setPhotos((current) => current.filter((_, index) => index !== position));
-          }}
-        />
-
-        {jamPost ? (
-          <View
-            testID="jam-public-warning"
-            style={[styles.together, { backgroundColor: p['surface-200'] }]}
-          >
-            <Feather name="globe" size={22} color={p['brand-ink']} />
-            <View style={{ flex: 1 }}>
-              <Text style={[textStyles['title-md'], { color: p.ink }]}>
-                {t('feed.jamPostsArePublic')}
-              </Text>
-              <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
-                {t('feed.jamPostsArePublicHint')}
-              </Text>
-            </View>
-          </View>
-        ) : (
-          <>
-            <AudiencePicker
-              visibility={effectiveVisibility}
-              leagueName={selectedLeagueResult?.league_name ?? null}
-              pending={pending}
-              onSelect={setVisibility}
+            <TextField
+              accessibilityLabel={t('socialAdditional.caption_30b86d')}
+              accessibilityLabelledBy="caption-label"
+              placeholder={t('socialAdditional.addAShortCaption_e144e0')}
+              value={caption}
+              onChangeText={setCaption}
+              maxLength={MAX_POST_CAPTION}
+              editable={!pending}
             />
-            <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>{audienceHint}</Text>
-          </>
-        )}
+          </View>
 
-        {error ? (
-          <Text accessibilityRole="alert" style={{ color: p.danger }}>
-            {error}
-          </Text>
-        ) : null}
+          <View style={ui.gap}>
+            <Text nativeID="description-label" style={[textStyles['title-md'], { color: p.ink }]}>
+              {t('socialAdditional.description_1a7d6f')}
+            </Text>
+            <TextField
+              accessibilityLabel={t('socialAdditional.description_1a7d6f')}
+              accessibilityLabelledBy="description-label"
+              placeholder={t('socialAdditional.howDidItGo_3f223b')}
+              value={description}
+              onChangeText={setDescription}
+              maxLength={MAX_POST_DESCRIPTION}
+              multiline
+              editable={!pending}
+              inputStyle={{ minHeight: 96, textAlignVertical: 'top' }}
+            />
+            <Text style={[textStyles['body-sm'], { color: p['ink-muted'], textAlign: 'right' }]}>
+              {description.length}/{MAX_POST_DESCRIPTION}
+            </Text>
+          </View>
+
+          {requestedResultId !== null ||
+          selectedLeagueResult !== null ||
+          Boolean(leagueResults.data?.items.length) ? (
+            <LeagueResultPicker
+              leagueResults={leagueResults}
+              selected={selectedLeagueResult}
+              isPenalty={isPenaltyPost}
+              unresolvedSelection={unresolvedLeagueSelection}
+              alreadySharedSelection={
+                requestedResultId !== null && Boolean(leagueResults.data?.selected_already_shared)
+              }
+              unavailableSelection={
+                requestedResultId !== null &&
+                Boolean(leagueResults.data) &&
+                leagueResults.data?.selected === null &&
+                !leagueResults.data?.selected_already_shared
+              }
+              pending={pending}
+              onSelect={selectLeagueResultOption}
+            />
+          ) : null}
+
+          {!selectedLeagueResult ? (
+            <WorkoutPicker
+              workouts={workouts}
+              selected={selected}
+              unresolvedSelection={unresolvedSelection}
+              unavailableSelection={requestedSessionId !== null && workouts.data?.selected === null}
+              pending={pending}
+              onPreview={setDetailSessionId}
+              onSelect={selectWorkoutOption}
+            />
+          ) : null}
+          {!selectedLeagueResult && selected?.jam?.partners.length ? (
+            <Pressable
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: together, disabled: pending }}
+              disabled={pending}
+              onPress={() => setTogether(!together)}
+              style={[styles.together, { backgroundColor: p['surface-200'] }]}
+            >
+              <Feather
+                name={together ? 'check-square' : 'square'}
+                size={22}
+                color={together ? p['brand-ink'] : p['ink-muted']}
+              />
+              <Text style={[textStyles.body, { color: p.ink, flex: 1 }]}>
+                {getTranslation(language)('feed.showThatYouTrainedWith', {
+                  names: partnerNames(selected.jam.partners),
+                })}
+              </Text>
+            </Pressable>
+          ) : null}
+
+          <PostPhotos
+            photos={photos}
+            pending={pending}
+            photoError={photoError}
+            onPick={() => void pickPhotos()}
+            onRemove={(position) => {
+              setPhotos((current) => current.filter((_, index) => index !== position));
+            }}
+          />
+
+          {jamPost ? (
+            <View
+              testID="jam-public-warning"
+              style={[styles.together, { backgroundColor: p['surface-200'] }]}
+            >
+              <Feather name="globe" size={22} color={p['brand-ink']} />
+              <View style={{ flex: 1 }}>
+                <Text style={[textStyles['title-md'], { color: p.ink }]}>
+                  {t('feed.jamPostsArePublic')}
+                </Text>
+                <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+                  {t('feed.jamPostsArePublicHint')}
+                </Text>
+              </View>
+            </View>
+          ) : (
+            <>
+              <AudiencePicker
+                visibility={effectiveVisibility}
+                leagueName={selectedLeagueResult?.league_name ?? null}
+                pending={pending}
+                onSelect={setVisibility}
+              />
+              <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>{audienceHint}</Text>
+            </>
+          )}
+
+          {error ? (
+            <Text accessibilityRole="alert" style={{ color: p.danger }}>
+              {error}
+            </Text>
+          ) : null}
           <AppAction
             label={
               pending ? t('socialAdditional.sharing_f88745') : t('socialAdditional.share_50b8b4')

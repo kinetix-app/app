@@ -398,6 +398,11 @@ function HomeNavigation({
     (tab !== 'workout' || !routineEditing) &&
     (tab !== 'league' || !leagueFullScreen);
 
+  const homeHeaderAction = useMemo(
+    () => <NotificationInbox accountId={accountId} onVisibleChange={setNotificationsOpen} />,
+    [accountId],
+  );
+
   return (
     <View style={{ flex: 1, backgroundColor: p['surface-100'] }}>
       <SessionHost hideMinimized={!showsBottomBar}>
@@ -409,16 +414,7 @@ function HomeNavigation({
             accessibilityElementsHidden={tab !== item}
             importantForAccessibility={tab !== item ? 'no-hide-descendants' : 'auto'}
           >
-            <ScreenHeaderAction.Provider
-              value={
-                item === 'home' ? (
-                  <NotificationInbox
-                    accountId={accountId}
-                    onVisibleChange={setNotificationsOpen}
-                  />
-                ) : null
-              }
-            >
+            <ScreenHeaderAction.Provider value={item === 'home' ? homeHeaderAction : null}>
               {renderTabContent(item)}
             </ScreenHeaderAction.Provider>
           </View>

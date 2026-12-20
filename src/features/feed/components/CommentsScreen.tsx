@@ -443,7 +443,9 @@ function CommentRow({
   return (
     <View style={styles.commentRowWrap}>
       <View style={styles.treeGutter}>
-        {!isLast ? <View style={[styles.treeTrunk, { backgroundColor: p['line-strong'] }]} /> : null}
+        {!isLast ? (
+          <View style={[styles.treeTrunk, { backgroundColor: p['line-strong'] }]} />
+        ) : null}
         <View style={[styles.treeElbow, { borderColor: p['line-strong'] }]} />
       </View>
       <View

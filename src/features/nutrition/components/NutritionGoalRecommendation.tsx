@@ -290,9 +290,7 @@ function RecommendationContent({
                 }}
               />
               <Text style={[textStyles.body, { color: p.ink, flex: 1 }]}>{m.label}</Text>
-              <Text style={[textStyles.label, styles.tabular, { color: p.ink }]}>
-                {m.grams} g
-              </Text>
+              <Text style={[textStyles.label, styles.tabular, { color: p.ink }]}>{m.grams} g</Text>
               <Text
                 style={[
                   textStyles.label,

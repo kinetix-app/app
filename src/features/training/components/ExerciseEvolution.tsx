@@ -247,7 +247,9 @@ export function ExerciseEvolution({
         }}
       />
       <SurfaceCard style={{ gap: spacing['space-3'] }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <View
+          style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+        >
           <Text
             accessibilityRole="header"
             style={[textStyles['title-lg'], { color: p.ink, fontVariant: ['tabular-nums'] }]}

@@ -236,7 +236,10 @@ function flattenGroupChildren(children: React.ReactNode): React.ReactNode[] {
   const result: React.ReactNode[] = [];
   React.Children.forEach(children, (child) => {
     if (child === null || child === undefined || typeof child === 'boolean') return;
-    if (React.isValidElement<{ children?: React.ReactNode }>(child) && child.type === React.Fragment) {
+    if (
+      React.isValidElement<{ children?: React.ReactNode }>(child) &&
+      child.type === React.Fragment
+    ) {
       result.push(...flattenGroupChildren(child.props.children));
       return;
     }
@@ -263,7 +266,9 @@ function ProfileGroup({ title, children }: React.PropsWithChildren<{ title: stri
         }}
       >
         {items.map((child, index) => (
-          <React.Fragment key={React.isValidElement(child) && child.key != null ? child.key : index}>
+          <React.Fragment
+            key={React.isValidElement(child) && child.key != null ? child.key : index}
+          >
             {index > 0 ? (
               <View
                 style={{

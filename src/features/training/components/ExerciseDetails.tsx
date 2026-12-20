@@ -403,15 +403,10 @@ function ExerciseInstructions({
             {exercise.instructions.map((text, i) => (
               <View
                 key={`${i}-${text}`}
-                style={[
-                  styles.stepRow,
-                  i > 0 && [styles.stepDivider, { borderTopColor: p.line }],
-                ]}
+                style={[styles.stepRow, i > 0 && [styles.stepDivider, { borderTopColor: p.line }]]}
               >
                 <View style={[styles.stepBadge, { backgroundColor: p['brand-soft'] }]}>
-                  <Text
-                    style={[textStyles['label-sm'], styles.tabular, { color: p['brand-ink'] }]}
-                  >
+                  <Text style={[textStyles['label-sm'], styles.tabular, { color: p['brand-ink'] }]}>
                     {String(i + 1).padStart(2, '0')}
                   </Text>
                 </View>
@@ -443,6 +438,8 @@ function ExpandableOverview({ text }: Readonly<{ text: string }>) {
   }
 
   const trimmed = text.slice(0, OVERVIEW_CHAR_LIMIT).trimEnd();
+  let toggleLabel = es ? 'Ver más' : 'View more';
+  if (expanded) toggleLabel = es ? 'Ver menos' : 'View less';
   return (
     <Text style={[textStyles.body, { color: p.ink }]}>
       {expanded ? `${text} ` : `${trimmed}... `}
@@ -451,7 +448,7 @@ function ExpandableOverview({ text }: Readonly<{ text: string }>) {
         onPress={() => setExpanded((value) => !value)}
         style={[textStyles.label, { color: p['brand-ink'] }]}
       >
-        {expanded ? (es ? 'Ver menos' : 'View less') : es ? 'Ver más' : 'View more'}
+        {toggleLabel}
       </Text>
     </Text>
   );

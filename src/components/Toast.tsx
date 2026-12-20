@@ -1,5 +1,5 @@
 import { Feather } from '@expo/vector-icons';
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { AccessibilityInfo, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useTranslation } from '@/i18n/Language';
@@ -25,9 +25,10 @@ export function ToastProvider({ children }: Readonly<React.PropsWithChildren>) {
   const dismissToast = useCallback(() => {
     setToast(null);
   }, []);
+  const contextValue = useMemo(() => ({ showToast, dismissToast }), [showToast, dismissToast]);
 
   return (
-    <ToastContext.Provider value={{ showToast, dismissToast }}>
+    <ToastContext.Provider value={contextValue}>
       <View style={styles.providerRoot}>
         {children}
         {toast ? (

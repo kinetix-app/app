@@ -8,13 +8,7 @@ export function SurfaceCard({
 }: Readonly<React.PropsWithChildren<{ style?: StyleProp<ViewStyle> }>>) {
   const p = usePalette();
   return (
-    <View
-      style={[
-        styles.card,
-        { backgroundColor: p['surface-200'], borderColor: p.line },
-        style,
-      ]}
-    >
+    <View style={[styles.card, { backgroundColor: p['surface-200'], borderColor: p.line }, style]}>
       {children}
     </View>
   );

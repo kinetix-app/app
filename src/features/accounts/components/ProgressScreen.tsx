@@ -526,11 +526,7 @@ function MeasurementHistoryRow({
                 +{extraCount}
               </Text>
             ) : null}
-            <Ionicons
-              name={expanded ? 'chevron-up' : 'chevron-down'}
-              size={18}
-              color={p.ink}
-            />
+            <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color={p.ink} />
           </Pressable>
         ) : (
           <Pressable

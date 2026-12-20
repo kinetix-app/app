@@ -23,7 +23,10 @@ export function FloatingActionButton({
   return (
     <View
       pointerEvents="box-none"
-      style={[styles.anchor, { bottom: Math.max(spacing['space-4'], insets.bottom + spacing['space-3']) }]}
+      style={[
+        styles.anchor,
+        { bottom: Math.max(spacing['space-4'], insets.bottom + spacing['space-3']) },
+      ]}
     >
       <Pressable
         testID={testID}

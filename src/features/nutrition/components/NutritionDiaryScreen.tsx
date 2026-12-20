@@ -371,9 +371,7 @@ export function NutritionDiaryScreen({
               >
                 {getTranslation(language)('nutrition.NutritionDiaryScreen.of')}{' '}
                 {goal.data ? formatNumber(goal.data.calories) : '—'} kcal
-                {goal.data?.objective
-                  ? ` ${objectivePurpose(goal.data.objective, language)}`
-                  : ''}
+                {goal.data?.objective ? ` ${objectivePurpose(goal.data.objective, language)}` : ''}
               </Text>
             </View>
             {macroProgress.map((macro) => (
