@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Animated, Pressable, Text } from 'react-native';
-import { usePalette } from '@/theme/tokens';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
+import { textStyles, usePalette } from '@/theme/tokens';
 
 export function AnimatedTextSelector({
   label,
@@ -13,21 +14,23 @@ export function AnimatedTextSelector({
   label: string;
   selected: boolean;
   role: 'tab' | 'button';
-  reduceMotion: boolean;
+  reduceMotion?: boolean;
   onPress: () => void;
   equalWidth?: boolean;
 }>) {
   const p = usePalette();
+  const systemReducedMotion = useReducedMotion();
+  const resolvedReduceMotion = reduceMotion ?? systemReducedMotion;
   const [progress] = useState(() => new Animated.Value(selected ? 1 : 0));
   useEffect(() => {
     const transition = Animated.timing(progress, {
       toValue: selected ? 1 : 0,
-      duration: reduceMotion ? 0 : 220,
+      duration: resolvedReduceMotion ? 0 : 220,
       useNativeDriver: true,
     });
     transition.start();
     return () => transition.stop();
-  }, [selected, reduceMotion, progress]);
+  }, [selected, resolvedReduceMotion, progress]);
   return (
     <Pressable
       accessibilityRole={role}
@@ -40,7 +43,9 @@ export function AnimatedTextSelector({
         ...(equalWidth ? { flex: 1, alignItems: 'center' } : {}),
       }}
     >
-      <Text style={{ color: selected ? p.brand : p.ink }}>{label}</Text>
+      <Text style={[textStyles.label, { color: selected ? p.brand : p['ink-muted'] }]}>
+        {label}
+      </Text>
       <Animated.View
         pointerEvents="none"
         style={{

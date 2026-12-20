@@ -1,9 +1,51 @@
 import { Feather } from '@expo/vector-icons';
-import React, { useEffect } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { AccessibilityInfo, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useTranslation } from '@/i18n/Language';
 import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
+
+type ToastContextValue = Readonly<{
+  showToast: (message: string, duration?: number) => void;
+  dismissToast: () => void;
+}>;
+
+const ToastContext = createContext<ToastContextValue>({
+  showToast: () => undefined,
+  dismissToast: () => undefined,
+});
+
+export function ToastProvider({ children }: Readonly<React.PropsWithChildren>) {
+  const [toast, setToast] = useState<{ id: number; message: string; duration?: number } | null>(
+    null,
+  );
+  const showToast = useCallback((message: string, duration?: number) => {
+    setToast({ id: Date.now(), message, duration });
+  }, []);
+  const dismissToast = useCallback(() => {
+    setToast(null);
+  }, []);
+
+  return (
+    <ToastContext.Provider value={{ showToast, dismissToast }}>
+      <View style={styles.providerRoot}>
+        {children}
+        {toast ? (
+          <Toast
+            key={toast.id}
+            message={toast.message}
+            duration={toast.duration}
+            onDismiss={dismissToast}
+          />
+        ) : null}
+      </View>
+    </ToastContext.Provider>
+  );
+}
+
+export function useToast() {
+  return useContext(ToastContext);
+}
 
 export function Toast({
   message,
@@ -43,6 +85,7 @@ export function Toast({
 }
 
 const styles = StyleSheet.create({
+  providerRoot: { flex: 1 },
   overlay: {
     position: 'absolute',
     bottom: spacing['space-3'],

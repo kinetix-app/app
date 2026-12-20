@@ -28,6 +28,7 @@ export const textStyles: Record<string, TextStyle> = Object.fromEntries(
         ...(typeof token.letterSpacing === 'string'
           ? { letterSpacing: Number.parseFloat(token.letterSpacing) * fontSize }
           : {}),
+        ...(token.name.startsWith('metric-') ? { fontVariant: ['tabular-nums'] } : {}),
       },
     ];
   }),

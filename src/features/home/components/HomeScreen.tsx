@@ -140,6 +140,7 @@ function HomeNavigation({
     select('workout');
   }
   const [composerOpen, setComposerOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [composeSessionId, setComposeSessionId] = useState<number | null>(null);
   const [composeLeagueResult, setComposeLeagueResult] = useState<ComposeLeagueResult | null>(null);
   const [viewingFinished, setViewingFinished] = useState(false);
@@ -389,16 +390,17 @@ function HomeNavigation({
     );
   }
   const showsBottomBar =
+    tab !== 'profile' &&
     !addingFood &&
+    !notificationsOpen &&
     (tab !== 'home' ||
       (!composerOpen && composeSessionId === null && composeLeagueResult === null)) &&
     (tab !== 'workout' || !routineEditing) &&
-    (tab !== 'league' || !leagueFullScreen) &&
-    (tab !== 'profile' || profilePanel !== 'progress');
+    (tab !== 'league' || !leagueFullScreen);
 
   return (
     <View style={{ flex: 1, backgroundColor: p['surface-100'] }}>
-      <SessionHost hideMinimized={!showsBottomBar} reserveMinimizedSpace={tab === 'profile'}>
+      <SessionHost hideMinimized={!showsBottomBar}>
         {visited.map((item) => (
           <View
             key={item}
@@ -408,7 +410,14 @@ function HomeNavigation({
             importantForAccessibility={tab !== item ? 'no-hide-descendants' : 'auto'}
           >
             <ScreenHeaderAction.Provider
-              value={item === 'home' ? <NotificationInbox accountId={accountId} /> : null}
+              value={
+                item === 'home' ? (
+                  <NotificationInbox
+                    accountId={accountId}
+                    onVisibleChange={setNotificationsOpen}
+                  />
+                ) : null
+              }
             >
               {renderTabContent(item)}
             </ScreenHeaderAction.Provider>
