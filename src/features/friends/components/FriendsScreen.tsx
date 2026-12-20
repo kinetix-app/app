@@ -4,11 +4,15 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import React, { useCallback, useEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { AppAction } from '@/components/AppAction';
 import { personName } from '@/components/InitialAvatar';
+import { PageHeader } from '@/components/PageHeader';
+import { SurfaceCard } from '@/components/SurfaceCard';
+import { TabBar, type TabOption } from '@/components/TabBar';
 import { TextField } from '@/components/TextField';
-import { Button, IconButton, Loading, ui } from '@/features/training/components/ui';
+import { Loading, ui } from '@/features/training/components/ui';
 import { useHardwareBack } from '@/hooks/useHardwareBack';
-import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
+import { sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
 import { friendsApi, friendsKey, requestsKey } from '../api';
 import type { Person } from '../schemas';
 import { FriendActions } from './FriendActions';
@@ -50,50 +54,25 @@ export function FriendsScreen({
   const incoming = requests.data?.incoming.length ?? 0;
   let requestLabel = getTranslation(language)('friends.requests');
   if (incoming > 0) requestLabel = `${requestLabel} (${incoming})`;
-  const tabs: { id: Tab; label: string }[] = [
-    { id: 'friends', label: getTranslation(language)('friends.friends') },
-    { id: 'requests', label: requestLabel },
-    { id: 'find', label: getTranslation(language)('friends.find') },
+  const tabs: TabOption<Tab>[] = [
+    { value: 'friends', label: getTranslation(language)('friends.friends') },
+    { value: 'requests', label: requestLabel },
+    { value: 'find', label: getTranslation(language)('friends.find') },
   ];
   return (
     <SafeAreaView
       edges={['top', 'left', 'right']}
       style={[ui.screen, { backgroundColor: p['surface-100'] }]}
     >
-      <View style={[ui.content, { paddingBottom: 0, gap: spacing['space-4'] }]}>
-        <View style={ui.row}>
-          <IconButton
-            icon="arrow-left"
-            label={getTranslation(language)('friends.backToProfile')}
-            onPress={onClose}
-          />
-          <Text accessibilityRole="header" style={[ui.heading, { color: p.ink }]}>
-            {getTranslation(language)('friends.friends')}
-          </Text>
-        </View>
-        <View
-          accessibilityRole="tablist"
-          style={[styles.tabs, { backgroundColor: p['surface-200'] }]}
-        >
-          {tabs.map((item) => {
-            const selected = item.id === tab;
-            return (
-              <Pressable
-                key={item.id}
-                accessibilityRole="tab"
-                accessibilityState={{ selected }}
-                onPress={() => setTab(item.id)}
-                style={[styles.tab, selected && { backgroundColor: p['brand-soft'] }]}
-              >
-                <Text
-                  style={[textStyles.label, { color: selected ? p['brand-ink'] : p['ink-muted'] }]}
-                >
-                  {item.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+      <PageHeader
+        sticky
+        title={getTranslation(language)('friends.friends')}
+        onBack={onClose}
+        backLabel={getTranslation(language)('friends.backToProfile')}
+        navigationLabel={getTranslation(language)('friends.profile')}
+      />
+      <View style={styles.tabContainer}>
+        <TabBar options={tabs} value={tab} onChange={setTab} />
       </View>
       {tab === 'friends' ? (
         <FriendList accountId={accountId} onOpen={setPerson} onFind={() => setTab('find')} />
@@ -122,7 +101,7 @@ function PersonRow({
   const p = usePalette();
   const name = personName(person.display_name, language);
   return (
-    <View style={[ui.card, { backgroundColor: p['surface-200'] }]}>
+    <SurfaceCard style={styles.personCard}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={getTranslation(language)('friends.openSProfile', { name })}
@@ -143,7 +122,7 @@ function PersonRow({
         </View>
       </Pressable>
       {children}
-    </View>
+    </SurfaceCard>
   );
 }
 
@@ -180,20 +159,20 @@ function FriendList({
       }
       ListEmptyComponent={
         (list.data ? (
-          <View style={[ui.card, { backgroundColor: p['surface-200'], alignItems: 'center' }]}>
+          <SurfaceCard style={styles.emptyCard}>
             <Text style={[textStyles['title-md'], { color: p.ink }]}>
               {getTranslation(language)('friends.noFriendsYet')}
             </Text>
             <Text style={{ color: p['ink-muted'], textAlign: 'center' }}>
               {getTranslation(language)('friends.findPeopleByNameOrAddSomeone')}
             </Text>
-            <Button
-              title={getTranslation(language)('friends.findFriends')}
-              tone="positive"
+            <AppAction
+              label={getTranslation(language)('friends.findFriends')}
+              variant="positive"
               icon="search"
               onPress={onFind}
             />
-          </View>
+          </SurfaceCard>
         ) : null) ?? undefined
       }
       renderItem={({ item }) => (
@@ -354,19 +333,29 @@ function Retry({ text, onRetry }: Readonly<{ text: string; onRetry: () => void }
       <Text accessibilityRole="alert" style={{ color: p.danger }}>
         {text}
       </Text>
-      <Button title={getTranslation(language)('friends.retry')} secondary onPress={onRetry} />
+      <AppAction
+        label={getTranslation(language)('friends.retry')}
+        variant="neutral"
+        compact
+        onPress={onRetry}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  tabs: { flexDirection: 'row', borderRadius: radii['radius-pill'], padding: spacing['space-1'] },
-  tab: {
-    flex: 1,
-    minHeight: sizes['tap-min'],
-    borderRadius: radii['radius-pill'],
+  tabContainer: {
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
+    paddingHorizontal: spacing['space-4'],
+    paddingTop: spacing['space-2'],
+  },
+  personCard: {
+    gap: spacing['space-3'],
+  },
+  emptyCard: {
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing['space-2'],
+    gap: spacing['space-3'],
   },
 });

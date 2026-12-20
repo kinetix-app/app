@@ -1,6 +1,7 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
-import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
+import { StyleSheet } from 'react-native';
+import { AppAction } from '@/components/AppAction';
+import { radii, sizes, spacing } from '@/theme/tokens';
 
 type SetupButtonProps = Readonly<{
   title: string;
@@ -15,27 +16,16 @@ export function SetupButton({
   disabled = false,
   secondary = false,
 }: SetupButtonProps) {
-  const p = usePalette();
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      disabled={disabled}
+    <AppAction
+      label={title}
       onPress={onPress}
-      style={({ pressed }) => ({
-        minHeight: sizes['control-height'],
-        padding: spacing['space-4'],
-        justifyContent: 'center',
-        alignItems: 'center',
-        borderRadius: radii['radius-pill'],
-        backgroundColor: secondary ? p['surface-300'] : p.brand,
-        opacity: disabled || pressed ? 0.55 : 1,
-      })}
-    >
-      <Text style={[textStyles.label, { color: secondary ? p.ink : p['on-brand'] }]}>{title}</Text>
-    </Pressable>
+      disabled={disabled}
+      variant={secondary ? 'neutral' : 'primary'}
+    />
   );
 }
+
 export const setupStyles = StyleSheet.create({
   screen: { flex: 1 },
   content: {
@@ -43,9 +33,22 @@ export const setupStyles = StyleSheet.create({
     maxWidth: 640,
     alignSelf: 'center',
     paddingHorizontal: spacing['space-4'],
-    paddingTop: spacing['space-8'],
-    paddingBottom: spacing['space-8'],
-    gap: spacing['space-5'],
+    paddingTop: spacing['space-5'],
+    paddingBottom: spacing['space-6'],
+    gap: spacing['space-4'],
+  },
+  footer: {
+    borderTopWidth: 1,
+    paddingHorizontal: spacing['space-4'],
+    paddingVertical: spacing['space-3'],
+    gap: spacing['space-2'],
+  },
+  footerRow: {
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
+    flexDirection: 'row',
+    gap: spacing['space-3'],
   },
   card: { borderRadius: radii['radius-lg'], padding: spacing['space-4'], gap: spacing['space-3'] },
   field: {

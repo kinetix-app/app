@@ -1,24 +1,19 @@
 import { getTranslation } from '@/i18n/catalog';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import React, { useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useLanguage } from '@/i18n/Language';
+import { AppAction } from '@/components/AppAction';
+import { PageHeader } from '@/components/PageHeader';
 import { useHardwareBack } from '@/hooks/useHardwareBack';
-import { ProfileBack } from './ProfileBack';
-import { ScreenHeader } from '@/components/ScreenHeader';
+import { useLanguage } from '@/i18n/Language';
 import { textStyles, usePalette } from '@/theme/tokens';
 import { getAccount, getObjective, setObjective } from '../api';
 import type { Account, Objective } from '../schemas';
-import { SetupButton, setupStyles as s } from './SetupUI';
+import { GoalCarousel, type GoalCarouselOption } from './GoalCarousel';
+import { setupStyles as s } from './SetupUI';
 
-export const objectiveOptions: {
-  value: Objective;
-  label: string;
-  description: string;
-  labelEs: string;
-  descriptionEs: string;
-}[] = [
+export const objectiveOptions: GoalCarouselOption[] = [
   {
     value: 'build_muscle',
     label: 'Build muscle',
@@ -48,6 +43,7 @@ export const objectiveOptions: {
     description: 'Keep your weight steady.',
   },
 ];
+
 type ObjectiveEditorProps = Readonly<{
   accountId: number;
   onSaved: (account: Account) => void;
@@ -63,7 +59,7 @@ export function ObjectiveEditor({
 }: ObjectiveEditorProps) {
   const p = usePalette();
   const language = useLanguage();
-  const es = language === 'es';
+  const t = getTranslation(language);
   const cache = useQueryClient();
   const [selected, setSelected] = useState<Objective | null>(null);
   const busy = useRef(false);
@@ -81,6 +77,7 @@ export function ObjectiveEditor({
     },
     onSuccess: (account) => onSaved(account),
   });
+
   useHardwareBack(
     () => {
       if (!mutation.isPending) onCancel?.();
@@ -88,6 +85,7 @@ export function ObjectiveEditor({
     },
     active && Boolean(onCancel),
   );
+
   async function save() {
     if (busy.current || !choice) return;
     busy.current = true;
@@ -99,124 +97,85 @@ export function ObjectiveEditor({
       busy.current = false;
     }
   }
+
   function renderObjectiveChoices() {
     if (query.isPending)
       return (
-        <ActivityIndicator
-          accessibilityLabel={getTranslation(language)('accountsUi.loading_objective')}
-          color={p.brand}
-        />
+        <ActivityIndicator accessibilityLabel={t('accountsUi.loading_objective')} color={p.brand} />
       );
     if (query.isError)
       return (
-        <>
-          <Text accessibilityRole="alert" style={{ color: p.danger }}>
-            {getTranslation(language)('accountsUi.could_not_load_your_objective')}
+        <View style={{ gap: 12 }}>
+          <Text accessibilityRole="alert" style={[textStyles.body, { color: p.danger }]}>
+            {t('accountsUi.could_not_load_your_objective')}
           </Text>
-          <SetupButton
-            title={getTranslation(language)('accountsUi.retry')}
-            secondary
+          <AppAction
+            label={t('accountsUi.retry')}
+            variant="neutral"
             onPress={() => {
               void query.refetch();
             }}
           />
-        </>
+        </View>
       );
     return (
-      <View
-        accessibilityRole="radiogroup"
-        accessibilityLabel={getTranslation(language)('accountsUi.objective')}
-        style={{ gap: 12 }}
-      >
-        {objectiveOptions.map((option) => (
-          <Pressable
-            key={option.value}
-            accessibilityRole="radio"
-            accessibilityLabel={es ? option.labelEs : option.label}
-            aria-checked={choice === option.value}
-            accessibilityState={{
-              checked: choice === option.value,
-              selected: choice === option.value,
-              disabled: mutation.isPending,
-            }}
-            disabled={mutation.isPending}
-            onPress={() => setSelected(option.value)}
-            style={[
-              s.card,
-              {
-                borderWidth: 1,
-                borderColor: choice === option.value ? p.brand : p['line-strong'],
-                backgroundColor: choice === option.value ? p['brand-soft'] : p['surface-200'],
-              },
-            ]}
-          >
-            <Text
-              style={[
-                textStyles['title-md'],
-                { color: choice === option.value ? p['brand-ink'] : p.ink },
-              ]}
-            >
-              {es ? option.labelEs : option.label}
-              {choice === option.value ? ' ✓' : ''}
-            </Text>
-            <Text
-              style={[
-                textStyles.body,
-                { color: choice === option.value ? p['brand-ink'] : p['ink-muted'] },
-              ]}
-            >
-              {es ? option.descriptionEs : option.description}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+      <GoalCarousel
+        options={objectiveOptions}
+        selected={choice}
+        onSelect={setSelected}
+        disabled={mutation.isPending}
+      />
     );
   }
+
   return (
     <SafeAreaView
       edges={onCancel ? ['top', 'left', 'right'] : ['top', 'bottom', 'left', 'right']}
       style={[s.screen, { backgroundColor: p['surface-100'] }]}
     >
-      <ScrollView contentContainerStyle={s.content}>
-        <ScreenHeader
-          title={getTranslation(language)('accountsUi.what_s_your_goal')}
-          leading={
-            onCancel ? <ProfileBack onPress={onCancel} disabled={mutation.isPending} /> : undefined
-          }
-        />
-        <Text style={[textStyles.body, { color: p['ink-muted'] }]}>
-          {getTranslation(language)(
-            'accountsUi.choose_your_objective_you_can_change_it_anytime_a_numerical_',
-          )}
-        </Text>
-        {renderObjectiveChoices()}
+      <PageHeader
+        sticky
+        title={t('accountsUi.what_s_your_goal')}
+        subtitle={t('accountsUi.choose_your_objective_you_can_change_it_anytime_a_numerical_')}
+        onBack={onCancel}
+        backLabel={onCancel ? t('accountsUi.back_to_profile') : undefined}
+        navigationLabel={onCancel ? t('accountsUi.profile') : undefined}
+        disabled={mutation.isPending}
+      />
+      <ScrollView contentContainerStyle={s.content}>{renderObjectiveChoices()}</ScrollView>
+      <View style={[s.footer, { backgroundColor: p['surface-100'], borderTopColor: p.line }]}>
         {mutation.isError ? (
-          <Text accessibilityRole="alert" style={{ color: p.danger }}>
-            {getTranslation(language)(
-              'accountsUi.could_not_finish_saving_your_objective_your_selection_is_kep',
-            )}
+          <Text
+            accessibilityRole="alert"
+            style={[
+              textStyles['body-sm'],
+              { color: p.danger, width: '100%', maxWidth: 640, alignSelf: 'center' },
+            ]}
+          >
+            {t('accountsUi.could_not_finish_saving_your_objective_your_selection_is_kep')}
           </Text>
         ) : null}
-        <SetupButton
-          title={
-            mutation.isPending
-              ? getTranslation(language)('accountsUi.saving')
-              : getTranslation(language)('accountsUi.save_objective')
-          }
-          disabled={!choice || query.isPending || query.isError || mutation.isPending}
-          onPress={() => {
-            void save();
-          }}
-        />
-        {onCancel ? (
-          <SetupButton
-            title={getTranslation(language)('accountsUi.cancel')}
-            secondary
-            disabled={mutation.isPending}
-            onPress={onCancel}
+        <View style={s.footerRow}>
+          {onCancel ? (
+            <AppAction
+              label={t('accountsUi.cancel')}
+              variant="neutral"
+              fill
+              disabled={mutation.isPending}
+              onPress={onCancel}
+            />
+          ) : null}
+          <AppAction
+            label={mutation.isPending ? t('accountsUi.saving') : t('accountsUi.save_objective')}
+            variant="primary"
+            fill
+            disabled={!choice || query.isPending || query.isError || mutation.isPending}
+            onPress={() => {
+              void save();
+            }}
           />
-        ) : null}
-      </ScrollView>
+        </View>
+      </View>
     </SafeAreaView>
   );
 }

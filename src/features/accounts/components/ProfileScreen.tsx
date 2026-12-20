@@ -4,18 +4,17 @@ import React from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLanguage, type Language } from '@/i18n/Language';
-import { ScreenHeader } from '@/components/ScreenHeader';
+import { PageHeader } from '@/components/PageHeader';
 import { countLabel } from '@/features/feed/format';
 import { useOptionalPushNotifications } from '@/features/notifications';
-import { textStyles, spacing, usePalette } from '@/theme/tokens';
+import { radii, spacing, textStyles, usePalette } from '@/theme/tokens';
 import { getObjective } from '../api';
 import { profileDefaults } from '../profileForm';
 import type { Account } from '../schemas';
 import { objectiveOptions } from './ObjectiveEditor';
 import { activityOptions } from './ProfileEditor';
 import { ProfileAvatar } from './ProfileAvatar';
-import { ProfileBack } from './ProfileBack';
-import { ProfileGroup, ProfileRow } from './ProfileRows';
+import { ProfileRow } from './ProfileRows';
 import { setupStyles as s } from './SetupUI';
 
 export type ProfilePanel =
@@ -72,11 +71,19 @@ export function ProfileScreen({
       edges={['top', 'left', 'right']}
       style={[s.screen, { backgroundColor: p['surface-100'] }]}
     >
-      <ScrollView contentContainerStyle={[s.content, { gap: spacing['space-4'] }]}>
-        <ScreenHeader
-          title={getTranslation(language)('accountsUi.profile')}
-          leading={<ProfileBack onPress={onBack} label={backLabel} />}
-        />
+      <PageHeader
+        sticky
+        title={getTranslation(language)('accountsUi.profile')}
+        onBack={onBack}
+        backLabel={backLabel}
+        navigationLabel={getTranslation(language)('accountsUi.back')}
+      />
+      <ScrollView
+        contentContainerStyle={[
+          s.content,
+          { paddingTop: spacing['space-4'], gap: spacing['space-4'] },
+        ]}
+      >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing['space-4'] }}>
           <ProfileAvatar account={account} size={64} />
           <View style={{ flex: 1, gap: spacing['space-1'] }}>
@@ -194,17 +201,27 @@ export function ProfileScreen({
             onPress={() => onOpen('history')}
           />
         </ProfileGroup>
-        <ProfileRow
-          title={
-            signingOut
-              ? getTranslation(language)('accountsUi.signing_out')
-              : getTranslation(language)('accountsUi.sign_out')
-          }
-          icon="log-out"
-          onPress={onSignOut}
-          disabled={signingOut}
-          danger
-        />
+        <View
+          style={{
+            backgroundColor: p['surface-200'],
+            borderRadius: radii['radius-md'],
+            borderWidth: 1,
+            borderColor: p.line,
+            overflow: 'hidden',
+          }}
+        >
+          <ProfileRow
+            title={
+              signingOut
+                ? getTranslation(language)('accountsUi.signing_out')
+                : getTranslation(language)('accountsUi.sign_out')
+            }
+            icon="log-out"
+            onPress={onSignOut}
+            disabled={signingOut}
+            danger
+          />
+        </View>
         {signOutError ? (
           <Text accessibilityRole="alert" style={[textStyles['body-sm'], { color: p.danger }]}>
             {signOutError}
@@ -212,6 +229,28 @@ export function ProfileScreen({
         ) : null}
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+function ProfileGroup({ title, children }: React.PropsWithChildren<{ title: string }>) {
+  const p = usePalette();
+  return (
+    <View style={{ gap: spacing['space-2'] }}>
+      <Text accessibilityRole="header" style={[textStyles.label, { color: p['ink-muted'] }]}>
+        {title}
+      </Text>
+      <View
+        style={{
+          backgroundColor: p['surface-200'],
+          borderRadius: radii['radius-md'],
+          borderWidth: 1,
+          borderColor: p.line,
+          overflow: 'hidden',
+        }}
+      >
+        {children}
+      </View>
+    </View>
   );
 }
 

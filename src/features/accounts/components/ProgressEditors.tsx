@@ -23,7 +23,7 @@ import {
 } from 'react-native';
 
 import { useLanguage } from '@/i18n/Language';
-import { Button } from '@/components/Button';
+import { AppAction } from '@/components/AppAction';
 import { DatePickerCalendar, DatePickerField } from '@/components/DatePickerField';
 import { TextField } from '@/components/TextField';
 import { ApiError } from '@/services/apiClient';
@@ -115,6 +115,8 @@ function ProgressDialog({
   const [calendar, setCalendar] = useState<CalendarRequest | null>(null);
   const dialogColors = {
     backgroundColor: p['surface-200'],
+    borderColor: p.line,
+    borderWidth: 1,
     maxHeight: height - spacing['space-6'],
   };
 
@@ -167,18 +169,17 @@ function ProgressDialog({
             ) : null}
             <View style={styles.actionRow}>
               <View style={styles.grow}>
-                <Button
-                  title={getTranslation(language)('accountsUi.cancel')}
-                  shape="rounded"
-                  secondary
+                <AppAction
+                  label={getTranslation(language)('accountsUi.cancel')}
+                  variant="neutral"
                   disabled={busy}
                   onPress={onClose}
                 />
               </View>
               <View style={styles.saveAction}>
-                <Button
-                  shape="rounded"
-                  title={busy ? getTranslation(language)('accountsUi.saving') : saveLabel}
+                <AppAction
+                  variant="primary"
+                  label={busy ? getTranslation(language)('accountsUi.saving') : saveLabel}
                   accessibilityLabel={saveLabel}
                   disabled={busy}
                   onPress={onSave}
@@ -210,10 +211,9 @@ function ProgressDialog({
               />
             </ScrollView>
             <View style={[styles.actions, { borderTopColor: p.line }]}>
-              <Button
-                title={getTranslation(language)('accountsUi.cancel')}
-                shape="rounded"
-                secondary
+              <AppAction
+                label={getTranslation(language)('accountsUi.cancel')}
+                variant="neutral"
                 onPress={closeCalendar}
               />
             </View>
@@ -339,12 +339,14 @@ export function MeasurementEditor({
   system,
   timeZone,
   history,
+  entry,
   onClose,
   onSaved,
 }: Readonly<{
   system: MeasurementSystem;
   timeZone: string | null;
   history: readonly BodyMeasurement[];
+  entry?: BodyMeasurement;
   onClose: () => void;
   onSaved: (measurement: BodyMeasurement) => void;
 }>) {
@@ -352,7 +354,11 @@ export function MeasurementEditor({
   const language = useLanguage();
   const es = language === 'es';
   const today = todayForProfile(timeZone);
-  const [initial] = useState(() => latestMeasurementDraft(today, system, history));
+  const [initial] = useState(() =>
+    entry
+      ? latestMeasurementDraft(entry.date, system, [entry])
+      : latestMeasurementDraft(today, system, history),
+  );
   const { control, handleSubmit, setError } = useForm<MeasurementFormValues>({
     defaultValues: initial.values,
   });

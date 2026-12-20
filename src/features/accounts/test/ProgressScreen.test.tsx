@@ -15,6 +15,7 @@ const requestId = '3e17c183-38a9-4b5c-b953-7ae49433af17';
 jest.mock('expo-crypto', () => ({ randomUUID: () => '3e17c183-38a9-4b5c-b953-7ae49433af17' }));
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: jest.requireActual('react-native').View,
+  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
 }));
 jest.mock('../progressApi', () => ({
   ...jest.requireActual('../progressApi'),
@@ -264,4 +265,50 @@ test('Spanish target editor prompts to reload after the account objective change
   jest.mocked(progressApi.target).mockResolvedValue({ objective: 'maintain_weight', target: null });
   fireEvent.press(screen.getByRole('button', { name: 'Listo' }));
   expect(await screen.findByText('Mantener peso')).toBeTruthy();
+});
+
+test('collapses extra history measurements by default, expands into a full grid, and edits an entry', async () => {
+  const fullEntry: BodyMeasurement = {
+    id: 10,
+    date: '2026-01-10',
+    weight_kg: '76.500000',
+    height_cm: '180.00',
+    body_fat_percentage: '14.20',
+    muscle_mass_kg: '36.400000',
+    waist_cm: '81.00',
+    chest_cm: '102.00',
+    arm_cm: '35.50',
+    thigh_cm: '58.00',
+  };
+  jest.mocked(progressApi.measurements).mockResolvedValue({ items: [fullEntry] });
+  open();
+
+  const dateLabel = displayProgressDate(fullEntry.date, 'en');
+  const expandButton = await screen.findByRole('button', {
+    name: `Expand measurements for ${dateLabel}`,
+  });
+  // Primary metrics (Weight + Body fat %) are visible while collapsed; extra metrics stay hidden.
+  expect(screen.getByText('14.20%')).toBeTruthy();
+  expect(screen.queryByText('81.00 cm')).toBeNull();
+  expect(screen.queryByText('102.00 cm')).toBeNull();
+
+  expect(expandButton.props.accessibilityState.expanded).toBe(false);
+  fireEvent.press(expandButton);
+
+  expect(screen.getByText('81.00 cm')).toBeTruthy();
+  expect(screen.getByText('102.00 cm')).toBeTruthy();
+  expect(screen.getByText('35.50 cm')).toBeTruthy();
+  expect(screen.getByText('58.00 cm')).toBeTruthy();
+
+  const collapseButton = screen.getByRole('button', {
+    name: `Collapse measurements for ${dateLabel}`,
+  });
+  expect(collapseButton.props.accessibilityState.expanded).toBe(true);
+
+  fireEvent.press(screen.getByRole('button', { name: `Edit measurements for ${dateLabel}` }));
+  expect(screen.getByLabelText('Waist (cm)').props.value).toBe('81.00');
+  fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+
+  fireEvent.press(collapseButton);
+  expect(screen.queryByText('81.00 cm')).toBeNull();
 });

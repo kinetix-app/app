@@ -7,13 +7,14 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { inboxApi } from './api';
 import type { Notification } from './schemas';
 import { useLanguage } from '@/i18n/Language';
-import { Button, IconButton } from '@/features/training/components/ui';
+import { AppAction } from '@/components/AppAction';
+import { PageHeader } from '@/components/PageHeader';
+import { IconButton } from '@/features/training/components/ui';
 import { PersonScreen } from '@/features/friends';
 import { CommentsScreen } from '@/features/feed/components/CommentsScreen';
 import { LeaguesScreen } from '@/features/leagues';
 import { DirectInvitationDetail } from '@/features/leagues/components/DirectInvitations';
 import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
-import { ScreenHeader } from '@/components/ScreenHeader';
 
 function notificationTime(value: string, es: boolean) {
   const date = new Date(value);
@@ -34,13 +35,23 @@ const eventIcons: Record<string, React.ComponentProps<typeof Feather>['name']> =
   jam: 'users',
 };
 
-export function NotificationInbox({ accountId }: { accountId: number }) {
+export function NotificationInbox({
+  accountId,
+  onVisibleChange,
+}: {
+  accountId: number;
+  onVisibleChange?: (visible: boolean) => void;
+}) {
   const es = useLanguage() === 'es';
   const p = usePalette();
   const cache = useQueryClient();
   const key = ['notifications', accountId];
   const [visible, setVisible] = useState(false);
   const [target, setTarget] = useState<Notification | null>(null);
+  useEffect(() => {
+    onVisibleChange?.(visible);
+    return () => onVisibleChange?.(false);
+  }, [visible, onVisibleChange]);
   useEffect(() => {
     const open = (url: string | null | undefined) => {
       if (!url) return;
@@ -171,24 +182,28 @@ export function NotificationInbox({ accountId }: { accountId: number }) {
             <DirectInvitationDetail accountId={accountId} id={target.target_id} onBack={back} />
           ) : target?.kind === 'league' || target?.kind === 'league_accepted' ? (
             <>
-              <Button title={es ? 'Volver' : 'Back'} onPress={back} />
+              <PageHeader
+                sticky
+                title={es ? 'Liga' : 'League'}
+                onBack={back}
+                backLabel={es ? 'Volver' : 'Back'}
+                navigationLabel={es ? 'Volver' : 'Back'}
+              />
               <LeaguesScreen accountId={accountId} initialLeagueId={target.target_id} />
             </>
           ) : (
-            <View style={{ flex: 1, padding: spacing['space-4'], gap: spacing['space-3'] }}>
-              <ScreenHeader
+            <View style={{ flex: 1 }}>
+              <PageHeader
+                sticky
                 title={es ? 'Notificaciones' : 'Notifications'}
-                leading={
-                  <IconButton
-                    icon="arrow-left"
-                    label={es ? 'Volver' : 'Back'}
-                    onPress={() => {
-                      setVisible(false);
-                      setTarget(null);
-                    }}
-                  />
-                }
+                onBack={() => {
+                  setVisible(false);
+                  setTarget(null);
+                }}
+                backLabel={es ? 'Volver' : 'Back'}
+                navigationLabel={es ? 'Volver' : 'Back'}
               />
+              <View style={{ flex: 1, padding: spacing['space-4'], gap: spacing['space-3'] }}>
               <View
                 style={{
                   flexDirection: 'row',
@@ -240,8 +255,9 @@ export function NotificationInbox({ accountId }: { accountId: number }) {
               {inbox.isPending ? (
                 <ActivityIndicator />
               ) : inbox.isError ? (
-                <Button
-                  title={es ? 'Error al cargar. Reintentar' : 'Could not load. Retry'}
+                <AppAction
+                  label={es ? 'Error al cargar. Reintentar' : 'Could not load. Retry'}
+                  variant="neutral"
                   onPress={() => void inbox.refetch()}
                 />
               ) : (
@@ -286,6 +302,8 @@ export function NotificationInbox({ accountId }: { accountId: number }) {
                         padding: spacing['space-4'],
                         marginBottom: spacing['space-2'],
                         borderRadius: radii['radius-lg'],
+                        borderWidth: 1,
+                        borderColor: p.line,
                         backgroundColor: pressed
                           ? p['surface-300']
                           : !item.read_at
@@ -342,6 +360,7 @@ export function NotificationInbox({ accountId }: { accountId: number }) {
                   )}
                 />
               )}
+              </View>
             </View>
           )}
         </SafeAreaView>

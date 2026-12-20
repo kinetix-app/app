@@ -3,11 +3,12 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import React, { useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { PageHeader } from '@/components/PageHeader';
 import { useHardwareBack } from '@/hooks/useHardwareBack';
 import { spacing, textStyles, usePalette } from '@/theme/tokens';
 import { useLanguage } from '@/i18n/Language';
 import { trainingApi } from '../api';
-import { Failure, IconButton, Loading, ui } from './ui';
+import { Failure, Loading, ui } from './ui';
 import { SessionWorkoutDetailModal } from './SessionWorkoutDetail';
 import { WorkoutSummaryCard } from './WorkoutSummaryCard';
 
@@ -76,18 +77,14 @@ export function WorkoutHistory({
         aria-hidden={detailOpen}
         accessibilityElementsHidden={detailOpen}
         importantForAccessibility={detailOpen ? 'no-hide-descendants' : 'auto'}
-        style={[styles.header, { borderColor: p.line }]}
       >
-        <View style={[ui.row, styles.headerContent]}>
-          <IconButton
-            icon="arrow-left"
-            label={backLabel ?? getTranslation(language)('training.backToRoutines_ca811d')}
-            onPress={onClose}
-          />
-          <Text accessibilityRole="header" style={[ui.heading, { color: p.ink, flex: 1 }]}>
-            {getTranslation(language)('training.workoutHistory_ca0ae9')}
-          </Text>
-        </View>
+        <PageHeader
+          sticky
+          title={getTranslation(language)('training.workoutHistory_ca0ae9')}
+          onBack={onClose}
+          backLabel={backLabel ?? getTranslation(language)('training.backToRoutines_ca811d')}
+          navigationLabel={getTranslation(language)('training.back_c16499')}
+        />
       </View>
       <FlatList
         aria-hidden={detailOpen}
@@ -170,14 +167,6 @@ export function WorkoutHistory({
 }
 
 const styles = StyleSheet.create({
-  header: { borderBottomWidth: StyleSheet.hairlineWidth },
-  headerContent: {
-    width: '100%',
-    maxWidth: 640,
-    alignSelf: 'center',
-    paddingHorizontal: spacing['space-4'],
-    paddingVertical: spacing['space-3'],
-  },
   list: { gap: spacing['space-3'] },
   item: { gap: spacing['space-3'] },
   nextMonth: { marginTop: spacing['space-2'] },

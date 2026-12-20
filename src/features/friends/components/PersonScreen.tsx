@@ -4,8 +4,10 @@ import { useQuery } from '@tanstack/react-query';
 import React from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { AppAction } from '@/components/AppAction';
 import { personName } from '@/components/InitialAvatar';
-import { Button, IconButton, Loading, ui } from '@/features/training/components/ui';
+import { PageHeader } from '@/components/PageHeader';
+import { Loading, ui } from '@/features/training/components/ui';
 import { ApiError } from '@/services/apiClient';
 import { spacing, textStyles, usePalette } from '@/theme/tokens';
 import { friendsApi, friendsKey } from '../api';
@@ -34,7 +36,12 @@ function PersonLoadError({
         {profileError(missing, language)}
       </Text>
       {!missing ? (
-        <Button title={getTranslation(language)('friends.retry')} secondary onPress={onRetry} />
+        <AppAction
+          label={getTranslation(language)('friends.retry')}
+          variant="neutral"
+          compact
+          onPress={onRetry}
+        />
       ) : null}
     </View>
   );
@@ -68,17 +75,14 @@ export function PersonScreen({
       edges={['top', 'left', 'right']}
       style={[ui.screen, { backgroundColor: p['surface-100'] }]}
     >
+      <PageHeader
+        sticky
+        title={getTranslation(language)('friends.profile')}
+        onBack={onBack}
+        backLabel={backLabel ?? getTranslation(language)('friends.back')}
+        navigationLabel={getTranslation(language)('friends.back')}
+      />
       <ScrollView contentContainerStyle={ui.content}>
-        <View style={ui.row}>
-          <IconButton
-            icon="arrow-left"
-            label={backLabel ?? getTranslation(language)('friends.back')}
-            onPress={onBack}
-          />
-          <Text accessibilityRole="header" style={[ui.heading, { color: p.ink }]}>
-            {getTranslation(language)('friends.profile')}
-          </Text>
-        </View>
         <View style={{ alignItems: 'center', gap: spacing['space-2'] }}>
           <PersonAvatar
             accountId={accountId}
