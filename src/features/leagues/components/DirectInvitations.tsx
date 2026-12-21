@@ -5,6 +5,8 @@ import {
   DirectInvitationDetailShell,
   IncomingInvitationCards,
   InviteFriendsDialog,
+  useIncomingInvitations,
+  useInviteFriendsModal,
 } from '@/components/DirectInvitationWidgets';
 import { IconButton } from '@/components/IconButton';
 import { getTranslation } from '@/i18n/catalog';
@@ -12,7 +14,6 @@ import { useLanguage } from '@/i18n/Language';
 import { ApiError } from '@/services/apiClient';
 import { textStyles, usePalette } from '@/theme/tokens';
 import { leaguesApi } from '../api';
-import type { LeagueInvitableFriend } from '../schemas';
 
 type InvitationProps = Readonly<{
   accountId: number;
@@ -29,42 +30,14 @@ const invitableFriendsKey = (accountId: number, leagueId: number) =>
 export function InvitePerson({ accountId, leagueId }: InvitationProps) {
   const language = useLanguage();
   const t = getTranslation(language);
-  const cache = useQueryClient();
-  const [open, setOpen] = useState(false);
-  const [invitingId, setInvitingId] = useState<number | null>(null);
-  const [sendError, setSendError] = useState('');
-
-  const friends = useQuery({
-    queryKey: invitableFriendsKey(accountId, leagueId ?? 0),
-    enabled: open && Boolean(leagueId),
-    queryFn: ({ signal }) => leaguesApi.invitableFriends(leagueId!, signal),
-  });
-
-  const invite = useMutation({
-    mutationFn: (userId: number) => leaguesApi.inviteFriend(leagueId!, userId),
-    onMutate: (userId) => {
-      setInvitingId(userId);
-      setSendError('');
-    },
-    onSuccess: (_result, userId) => {
-      cache.setQueryData<LeagueInvitableFriend[]>(
-        invitableFriendsKey(accountId, leagueId!),
-        (current) =>
-          current?.map((item) =>
-            item.user.id === userId ? { ...item, pending_invitation: true } : item,
-          ),
-      );
-      void cache.invalidateQueries({
-        queryKey: invitableFriendsKey(accountId, leagueId!),
-      });
-    },
-    onError: () => {
-      setSendError(t('directInvitations.couldNotSendInvitation'));
-    },
-    onSettled: () => {
-      setInvitingId(null);
-    },
-  });
+  const { open, openModal, closeModal, friends, invitingId, sendError, invite } =
+    useInviteFriendsModal({
+      queryKey: invitableFriendsKey(accountId, leagueId ?? 0),
+      enabled: Boolean(leagueId),
+      queryFn: (signal) => leaguesApi.invitableFriends(leagueId!, signal),
+      inviteFn: (userId) => leaguesApi.inviteFriend(leagueId!, userId),
+      formatError: () => t('directInvitations.couldNotSendInvitation'),
+    });
 
   if (!leagueId) return null;
 
@@ -74,15 +47,12 @@ export function InvitePerson({ accountId, leagueId }: InvitationProps) {
         label={t('directInvitations.inviteFriends')}
         icon="person-add-outline"
         variant="positive"
-        onPress={() => {
-          setSendError('');
-          setOpen(true);
-        }}
+        onPress={openModal}
       />
       <InviteFriendsDialog
         accountId={accountId}
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={closeModal}
         isPending={friends.isPending}
         isError={friends.isError}
         data={friends.data}
@@ -99,53 +69,19 @@ export function IncomingLeagueInvitations({ accountId, onJoined }: InvitationPro
   const language = useLanguage();
   const t = getTranslation(language);
   const cache = useQueryClient();
-  const [busyId, setBusyId] = useState<number | null>(null);
-  const [error, setError] = useState('');
-
-  const incomingSupported = typeof leaguesApi.incomingDirectInvitations === 'function';
-  const incoming = useQuery({
+  const { incoming, busyId, error, accept, decline } = useIncomingInvitations({
+    accountId,
     queryKey: leagueDirectInvitationsKey(accountId),
-    enabled: incomingSupported,
-    queryFn: ({ signal }) => leaguesApi.incomingDirectInvitations(signal),
-    retry: false,
-  });
-
-  const accept = useMutation({
-    mutationFn: (invitationId: number) => leaguesApi.acceptDirectInvitation(invitationId),
-    onMutate: (invitationId) => {
-      setBusyId(invitationId);
-      setError('');
-    },
-    onSuccess: (league) => {
+    enabled: typeof leaguesApi.incomingDirectInvitations === 'function',
+    queryFn: (signal) => leaguesApi.incomingDirectInvitations(signal),
+    acceptFn: (invitationId) => leaguesApi.acceptDirectInvitation(invitationId),
+    declineFn: (invitationId) => leaguesApi.declineDirectInvitation(invitationId),
+    onAccepted: (league) => {
       cache.setQueryData(['leagues', accountId, league.id], league);
       void cache.invalidateQueries({ queryKey: ['leagues', accountId] });
-      void cache.invalidateQueries({ queryKey: ['notifications', accountId] });
       onJoined?.(league.id);
     },
-    onError: () => {
-      setError(t('directInvitations.couldNotRespondInvitation'));
-    },
-    onSettled: () => {
-      setBusyId(null);
-    },
-  });
-
-  const decline = useMutation({
-    mutationFn: (invitationId: number) => leaguesApi.declineDirectInvitation(invitationId),
-    onMutate: (invitationId) => {
-      setBusyId(invitationId);
-      setError('');
-    },
-    onSuccess: () => {
-      void cache.invalidateQueries({ queryKey: leagueDirectInvitationsKey(accountId) });
-      void cache.invalidateQueries({ queryKey: ['notifications', accountId] });
-    },
-    onError: () => {
-      setError(t('directInvitations.couldNotRespondInvitation'));
-    },
-    onSettled: () => {
-      setBusyId(null);
-    },
+    formatAcceptError: () => t('directInvitations.couldNotRespondInvitation'),
   });
 
   return (

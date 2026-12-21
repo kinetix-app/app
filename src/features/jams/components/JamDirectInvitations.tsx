@@ -5,6 +5,8 @@ import {
   DirectInvitationDetailShell,
   IncomingInvitationCards,
   InviteFriendsDialog,
+  useIncomingInvitations,
+  useInviteFriendsModal,
 } from '@/components/DirectInvitationWidgets';
 import { Button } from '@/features/training/components/ui';
 import { getTranslation } from '@/i18n/catalog';
@@ -12,7 +14,6 @@ import { useLanguage } from '@/i18n/Language';
 import { ApiError } from '@/services/apiClient';
 import { textStyles, usePalette } from '@/theme/tokens';
 import { jamKey, jamsApi, jamsKey, jamDirectInvitationsKey, jamInvitableFriendsKey } from '../api';
-import type { JamInvitableFriend } from '../schemas';
 import { jamErrorMessage, jamTime } from './JamScreen';
 
 export function InviteFriendsToJam({
@@ -21,40 +22,14 @@ export function InviteFriendsToJam({
 }: Readonly<{ accountId: number; jamId: number }>) {
   const language = useLanguage();
   const t = getTranslation(language);
-  const cache = useQueryClient();
-  const [open, setOpen] = useState(false);
-  const [invitingId, setInvitingId] = useState<number | null>(null);
-  const [sendError, setSendError] = useState('');
-
-  const friends = useQuery({
-    queryKey: jamInvitableFriendsKey(accountId, jamId),
-    enabled: open,
-    queryFn: ({ signal }) => jamsApi.invitableFriends(jamId, signal),
-  });
-
-  const invite = useMutation({
-    mutationFn: (userId: number) => jamsApi.inviteFriend(jamId, userId),
-    onMutate: (userId) => {
-      setInvitingId(userId);
-      setSendError('');
-    },
-    onSuccess: (_result, userId) => {
-      cache.setQueryData<JamInvitableFriend[]>(
-        jamInvitableFriendsKey(accountId, jamId),
-        (current) =>
-          current?.map((item) =>
-            item.user.id === userId ? { ...item, pending_invitation: true } : item,
-          ),
-      );
-      void cache.invalidateQueries({ queryKey: jamInvitableFriendsKey(accountId, jamId) });
-    },
-    onError: (err) => {
-      setSendError(jamErrorMessage(err, language));
-    },
-    onSettled: () => {
-      setInvitingId(null);
-    },
-  });
+  const { open, openModal, closeModal, friends, invitingId, sendError, invite } =
+    useInviteFriendsModal({
+      queryKey: jamInvitableFriendsKey(accountId, jamId),
+      enabled: true,
+      queryFn: (signal) => jamsApi.invitableFriends(jamId, signal),
+      inviteFn: (userId) => jamsApi.inviteFriend(jamId, userId),
+      formatError: (err) => jamErrorMessage(err, language),
+    });
 
   return (
     <>
@@ -62,15 +37,12 @@ export function InviteFriendsToJam({
         title={t('directInvitations.selectFriends')}
         icon="user-plus"
         secondary
-        onPress={() => {
-          setSendError('');
-          setOpen(true);
-        }}
+        onPress={openModal}
       />
       <InviteFriendsDialog
         accountId={accountId}
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={closeModal}
         isPending={friends.isPending}
         isError={friends.isError}
         data={friends.data}
@@ -90,54 +62,20 @@ export function IncomingJamInvitations({
   const language = useLanguage();
   const t = getTranslation(language);
   const cache = useQueryClient();
-  const [busyId, setBusyId] = useState<number | null>(null);
-  const [error, setError] = useState('');
-
-  const incomingSupported = typeof jamsApi.incomingDirectInvitations === 'function';
-  const incoming = useQuery({
+  const { incoming, busyId, error, accept, decline } = useIncomingInvitations({
+    accountId,
     queryKey: jamDirectInvitationsKey(accountId),
-    enabled: incomingSupported,
-    queryFn: ({ signal }) => jamsApi.incomingDirectInvitations(signal),
-    retry: false,
-  });
-
-  const accept = useMutation({
-    mutationFn: (invitationId: number) => jamsApi.acceptDirectInvitation(invitationId),
-    onMutate: (invitationId) => {
-      setBusyId(invitationId);
-      setError('');
-    },
-    onSuccess: (jam) => {
+    enabled: typeof jamsApi.incomingDirectInvitations === 'function',
+    queryFn: (signal) => jamsApi.incomingDirectInvitations(signal),
+    acceptFn: (invitationId) => jamsApi.acceptDirectInvitation(invitationId),
+    declineFn: (invitationId) => jamsApi.declineDirectInvitation(invitationId),
+    onAccepted: (jam) => {
       cache.setQueryData(jamKey(accountId, jam.id), jam);
       void cache.invalidateQueries({ queryKey: [...jamsKey(accountId), 'list'] });
       void cache.invalidateQueries({ queryKey: jamDirectInvitationsKey(accountId) });
-      void cache.invalidateQueries({ queryKey: ['notifications', accountId] });
       onJoined(jam.id);
     },
-    onError: (err) => {
-      setError(jamErrorMessage(err, language));
-    },
-    onSettled: () => {
-      setBusyId(null);
-    },
-  });
-
-  const decline = useMutation({
-    mutationFn: (invitationId: number) => jamsApi.declineDirectInvitation(invitationId),
-    onMutate: (invitationId) => {
-      setBusyId(invitationId);
-      setError('');
-    },
-    onSuccess: () => {
-      void cache.invalidateQueries({ queryKey: jamDirectInvitationsKey(accountId) });
-      void cache.invalidateQueries({ queryKey: ['notifications', accountId] });
-    },
-    onError: () => {
-      setError(t('directInvitations.couldNotRespondInvitation'));
-    },
-    onSettled: () => {
-      setBusyId(null);
-    },
+    formatAcceptError: (err) => jamErrorMessage(err, language),
   });
 
   return (

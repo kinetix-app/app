@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AppAction } from '@/components/AppAction';
 import { AppDialog } from '@/components/AppDialog';
 import { IconButton } from '@/components/IconButton';
@@ -363,4 +364,123 @@ export function DirectInvitationDetailShell({
       {renderState()}
     </View>
   );
+}
+
+export function useInviteFriendsModal<T extends InvitableFriendItem>({
+  queryKey,
+  enabled,
+  queryFn,
+  inviteFn,
+  formatError,
+}: Readonly<{
+  queryKey: readonly unknown[];
+  enabled: boolean;
+  queryFn: (signal: AbortSignal) => Promise<T[]>;
+  inviteFn: (userId: number) => Promise<unknown>;
+  formatError: (error: unknown) => string;
+}>) {
+  const cache = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [invitingId, setInvitingId] = useState<number | null>(null);
+  const [sendError, setSendError] = useState('');
+
+  const friends = useQuery({
+    queryKey,
+    enabled: open && enabled,
+    queryFn: ({ signal }) => queryFn(signal),
+  });
+
+  const invite = useMutation({
+    mutationFn: inviteFn,
+    onMutate: (userId: number) => {
+      setInvitingId(userId);
+      setSendError('');
+    },
+    onSuccess: (_result, userId) => {
+      cache.setQueryData<T[]>(queryKey, (current) =>
+        current?.map((item) =>
+          item.user.id === userId ? { ...item, pending_invitation: true } : item,
+        ),
+      );
+      void cache.invalidateQueries({ queryKey });
+    },
+    onError: (err) => setSendError(formatError(err)),
+    onSettled: () => setInvitingId(null),
+  });
+
+  return {
+    open,
+    openModal: () => {
+      setSendError('');
+      setOpen(true);
+    },
+    closeModal: () => setOpen(false),
+    friends,
+    invitingId,
+    sendError,
+    invite,
+  };
+}
+
+export function useIncomingInvitations<TAccepted, TItem>({
+  accountId,
+  queryKey,
+  enabled,
+  queryFn,
+  acceptFn,
+  declineFn,
+  onAccepted,
+  formatAcceptError,
+}: Readonly<{
+  accountId: number;
+  queryKey: readonly unknown[];
+  enabled: boolean;
+  queryFn: (signal: AbortSignal) => Promise<TItem[]>;
+  acceptFn: (invitationId: number) => Promise<TAccepted>;
+  declineFn: (invitationId: number) => Promise<unknown>;
+  onAccepted: (accepted: TAccepted) => void;
+  formatAcceptError: (error: unknown) => string;
+}>) {
+  const language = useLanguage();
+  const t = getTranslation(language);
+  const cache = useQueryClient();
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [error, setError] = useState('');
+
+  const incoming = useQuery({
+    queryKey,
+    enabled,
+    queryFn: ({ signal }) => queryFn(signal),
+    retry: false,
+  });
+
+  const accept = useMutation({
+    mutationFn: acceptFn,
+    onMutate: (invitationId: number) => {
+      setBusyId(invitationId);
+      setError('');
+    },
+    onSuccess: (accepted) => {
+      void cache.invalidateQueries({ queryKey: ['notifications', accountId] });
+      onAccepted(accepted);
+    },
+    onError: (err) => setError(formatAcceptError(err)),
+    onSettled: () => setBusyId(null),
+  });
+
+  const decline = useMutation({
+    mutationFn: declineFn,
+    onMutate: (invitationId: number) => {
+      setBusyId(invitationId);
+      setError('');
+    },
+    onSuccess: () => {
+      void cache.invalidateQueries({ queryKey });
+      void cache.invalidateQueries({ queryKey: ['notifications', accountId] });
+    },
+    onError: () => setError(t('directInvitations.couldNotRespondInvitation')),
+    onSettled: () => setBusyId(null),
+  });
+
+  return { incoming, busyId, error, accept, decline };
 }
