@@ -125,7 +125,7 @@ export function ProfileScreen({
             icon="user"
             onPress={() => onOpen('profile')}
           />
-          {onReplayTour ? (
+          {onReplayTour && getAuthMode() !== 'clerk' ? (
             <ProfileRow
               title={getTranslation(language)('tour.replayTour')}
               detail={getTranslation(language)('tour.replayTourDetail')}
