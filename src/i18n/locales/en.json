@@ -675,6 +675,8 @@
     "originAll": "All",
     "originCatalogue": "Catalogue",
     "originCustom": "Custom",
+    "formCheckBadge": "Form check",
+    "formCheckAvailable": "Form check available",
     "originFilterLabel": "Filter exercises by origin",
     "createCustomExercise": "Create exercise",
     "newCustomExercise": "New exercise",

@@ -427,6 +427,28 @@ test('excludes custom exercises from AI Form Check even when named like a suppor
   expect(screen.getByText('Record set 1')).toBeTruthy();
 });
 
+test('ExercisePicker flags catalogue exercises that support AI Form Check', async () => {
+  jest.mocked(trainingApi.exercises).mockResolvedValue({
+    items: [
+      { ...exampleExercise, id: 601, name: 'Squat', is_custom: false },
+      { ...exampleExercise, id: 602, name: 'Squat', is_custom: true },
+      exampleExercise,
+    ],
+    limit: 20,
+    offset: 0,
+  });
+
+  render(wrap(<ExercisePicker accountId={7} onSelect={jest.fn()} onClose={jest.fn()} />));
+  await screen.findByText('Bench press');
+
+  // Only the catalogue Squat has a form-check profile; a custom namesake and Bench press do not.
+  expect(screen.getAllByText('Form check')).toHaveLength(1);
+  const [catalogueSquat, customSquat] = screen.getAllByLabelText('Select Squat');
+  expect(catalogueSquat.props.accessibilityHint).toBe('Form check available');
+  expect(customSquat.props.accessibilityHint).toBeUndefined();
+  expect(screen.getByLabelText('Select Bench press').props.accessibilityHint).toBeUndefined();
+});
+
 test('ExerciseDetails shows creator info and hides edit actions for another user custom exercise', async () => {
   jest.mocked(trainingApi.exercise).mockResolvedValue({
     ...customExerciseFixture,

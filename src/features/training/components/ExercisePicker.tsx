@@ -24,6 +24,7 @@ import { IconButton } from '@/components/IconButton';
 import { PageHeader } from '@/components/PageHeader';
 import { SurfaceCard } from '@/components/SurfaceCard';
 import { TextField } from '@/components/TextField';
+import { profileForExercise } from '@/features/formcheck/profiles';
 import { getTranslation } from '@/i18n/catalog';
 import { selectCopy, useLanguage } from '@/i18n/Language';
 import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
@@ -484,6 +485,7 @@ function ExercisePickerRow({
     ? { en: 'Deselect', es: 'Deseleccionar' }
     : { en: 'Select', es: 'Seleccionar' };
   const disabled = adding || (!selected && atCapacity);
+  const formCheck = !item.is_custom && profileForExercise(item.name) !== undefined;
   const bookmarkDisabled = adding || bookmarkPending;
   const bookmarkLabel = t(item.bookmarked ? 'training.unsaveExercise' : 'training.saveExercise', {
     name: item.name,
@@ -547,6 +549,7 @@ function ExercisePickerRow({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${selectionVerb[language]} ${item.name}`}
+        accessibilityHint={formCheck ? t('training.formCheckAvailable') : undefined}
         accessibilityState={{ selected, disabled }}
         disabled={disabled}
         onPress={onToggle}
@@ -571,9 +574,14 @@ function ExercisePickerRow({
         >
           {subtitle}
         </Text>
-        {item.is_custom ? (
+        {item.is_custom || formCheck ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing['space-1'] }}>
-            <Badge label={t('training.originCustom')} icon="person-outline" tone="brand" />
+            {item.is_custom ? (
+              <Badge label={t('training.originCustom')} icon="person-outline" tone="brand" />
+            ) : null}
+            {formCheck ? (
+              <Badge label={t('training.formCheckBadge')} icon="videocam-outline" tone="success" />
+            ) : null}
           </View>
         ) : null}
       </Pressable>

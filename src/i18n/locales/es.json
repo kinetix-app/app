@@ -675,6 +675,8 @@
     "originAll": "Todos",
     "originCatalogue": "Catálogo",
     "originCustom": "Personalizados",
+    "formCheckBadge": "Revisión de técnica",
+    "formCheckAvailable": "Revisión de técnica disponible",
     "originFilterLabel": "Filtrar ejercicios por origen",
     "createCustomExercise": "Crear ejercicio",
     "newCustomExercise": "Nuevo ejercicio",
