@@ -496,6 +496,11 @@ export function LeaguesScreen({
           enlargePicture={!editing}
           navigationLabel={navigationLabel}
           onEdit={information && !editing && detail.data?.role === 'admin' ? beginEdit : undefined}
+          headerAction={
+            !information && !editing && detail.data?.role === 'admin' ? (
+              <InvitePerson accountId={accountId} leagueId={detail.data.id} />
+            ) : undefined
+          }
         />
       );
     return <ScreenHeader title="FriendsLeague" />;
@@ -648,7 +653,7 @@ export function LeaguesScreen({
             }
             inviteAction={
               isAdmin ? (
-                <View style={{ flexDirection: 'row' }}>
+                <View style={{ flexDirection: 'row', gap: spacing['space-2'] }}>
                   <InvitePerson accountId={accountId} leagueId={league.id} />
                   <LeagueIconButton
                     label={getTranslation(language)('socialAdditional.generateInvitation_3e4586')}
@@ -846,7 +851,7 @@ export function LeaguesScreen({
         <Text accessibilityRole="header" style={[textStyles['title-md'], { color: p.ink }]}>
           {getTranslation(language)('socialAdditional.yourLeagues_e4999e')}
         </Text>
-        <IncomingLeagueInvitations accountId={accountId} />
+        <IncomingLeagueInvitations accountId={accountId} onJoined={openInvitedLeague} />
         {renderLeagueList()}
       </>
     );

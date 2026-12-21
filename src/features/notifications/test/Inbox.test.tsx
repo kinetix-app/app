@@ -1,12 +1,16 @@
 import React from 'react';
 import { Linking } from 'react-native';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { LanguageProvider, type Language } from '@/i18n/Language';
+import { subscribePushNotifications } from '@/services/notifications/pushNotifications';
 import { inboxApi } from '../api';
 import { NotificationInbox } from '../Inbox';
 import type { Notification } from '../schemas';
 
+jest.mock('@/services/notifications/pushNotifications', () => ({
+  subscribePushNotifications: jest.fn(() => () => {}),
+}));
 jest.mock('../api', () => ({
   inboxApi: {
     list: jest.fn(),
@@ -214,4 +218,47 @@ test('opens deep link for recipient and supports Spanish labels', async () => {
   listeners.url?.({ url: 'kinetix://notifications?friendActor=9&friendRecipient=999' });
   listeners.url?.({ url: 'not-a-valid-url' });
   expect(screen.queryByText('Person:9')).toBeNull();
+});
+
+test('refreshes unread count immediately when a push notification arrives', async () => {
+  let pushListener: (() => void) | undefined;
+  jest.mocked(subscribePushNotifications).mockImplementation((cb) => {
+    pushListener = () => cb({ title: 'Kinetix', body: 'New comment', data: {} });
+    return () => {};
+  });
+  jest.mocked(inboxApi.count).mockResolvedValueOnce(0).mockResolvedValueOnce(1);
+
+  renderInbox('en');
+  expect(await screen.findByLabelText('Notifications (0)')).toBeTruthy();
+
+  act(() => {
+    pushListener?.();
+  });
+
+  expect(await screen.findByLabelText('Notifications (1)')).toBeTruthy();
+});
+
+test('shows round results notifications and opens deep link for league results', async () => {
+  jest
+    .spyOn(Linking, 'getInitialURL')
+    .mockResolvedValue(
+      'kinetix://?friendActor=0&friendRecipient=7&notificationKind=league&notificationTarget=44',
+    );
+  jest.mocked(inboxApi.count).mockResolvedValue(1);
+  jest.mocked(inboxApi.list).mockResolvedValue([
+    {
+      id: 9,
+      actor_id: null,
+      actor_name: null,
+      target_id: 44,
+      kind: 'league',
+      created_at: new Date().toISOString(),
+      read_at: null,
+    },
+  ]);
+
+  renderInbox('en');
+  expect(await screen.findByText('League:44')).toBeTruthy();
+  fireEvent.press(screen.getByText('Back'));
+  expect(await screen.findByText('Round results are ready')).toBeTruthy();
 });
