@@ -118,6 +118,9 @@ describe('Subscriptions & Mock Premium', () => {
       expect(screen.getAllByText('Free').length).toBeGreaterThanOrEqual(1);
     });
     expect(screen.getByText('2 of 3 free checks left')).toBeTruthy();
+    expect(screen.getByTestId('profile-trainer-quota')).toBeTruthy();
+    expect(screen.getByText('Ronnie messages')).toBeTruthy();
+    expect(screen.getByText('of 1 left')).toBeTruthy();
 
     // Upgrade path 2: tapping remaining-checks counter opens Upgrade sheet with server-configured price
     fireEvent.press(screen.getByTestId('form-check-quota-bar'));
@@ -143,6 +146,7 @@ describe('Subscriptions & Mock Premium', () => {
     await waitFor(() => {
       expect(mockedApi.activate).toHaveBeenCalledTimes(1);
       expect(screen.getByText('Unlimited')).toBeTruthy();
+      expect(screen.getByText('Unlimited messages')).toBeTruthy();
       expect(screen.getByText('Unlimited AI form checks')).toBeTruthy();
     });
   });

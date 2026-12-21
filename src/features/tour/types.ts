@@ -1,5 +1,5 @@
 export type TourTargetId =
-  'plus' | 'record' | 'friends' | 'profile' | 'workout' | 'jams' | 'league' | 'finish';
+  'plus' | 'record' | 'trainer' | 'friends' | 'profile' | 'workout' | 'jams' | 'league' | 'finish';
 
 export type TourStage =
   | 'idle'
@@ -7,6 +7,8 @@ export type TourStage =
   | 'step-plus'
   | 'step-record'
   | 'practice-result'
+  | 'step-trainer'
+  | 'practice-trainer'
   | 'step-friends'
   | 'step-workout'
   | 'step-jams'
@@ -20,11 +22,12 @@ export type TargetRect = {
   height: number;
 };
 
-export type PracticeView = null | 'workout' | 'result' | 'friends' | 'jams' | 'league';
+export type PracticeView = null | 'workout' | 'result' | 'trainer' | 'friends' | 'jams' | 'league';
 
 export const TOUR_STEP_ORDER: readonly TourStage[] = [
   'step-plus',
   'step-record',
+  'step-trainer',
   'step-friends',
   'step-workout',
   'step-jams',
@@ -43,6 +46,8 @@ export function practiceViewForStage(stage: TourStage): PracticeView {
       return 'workout';
     case 'practice-result':
       return 'result';
+    case 'practice-trainer':
+      return 'trainer';
     case 'step-workout':
       return 'friends';
     case 'step-league':

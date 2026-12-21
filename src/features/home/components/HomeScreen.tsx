@@ -56,6 +56,7 @@ import {
   PracticeJamsScreen,
   PracticeLeagueScreen,
   PracticeResultScreen,
+  PracticeTrainerScreen,
   PracticeWorkoutScreen,
   TourOverlay,
   TourProvider,
@@ -434,6 +435,8 @@ function HomeNavigationContent({
         return <PracticeWorkoutScreen />;
       case 'result':
         return <PracticeResultScreen />;
+      case 'trainer':
+        return <PracticeTrainerScreen />;
       case 'friends':
         return <PracticeFriendsScreen />;
       case 'jams':
@@ -450,12 +453,16 @@ function HomeNavigationContent({
     tour.practiceView === 'jams' ||
     tour.practiceView === 'league';
   const effectiveShowsBottomBar = tour.practiceView ? practiceShowsBottomBar : showsBottomBar;
+  const hideTrainerForTour =
+    tour.stage === 'welcome' ||
+    tour.stage === 'step-plus' ||
+    tour.stage === 'step-record' ||
+    tour.stage === 'practice-result' ||
+    Boolean(tour.practiceView);
+  const showTrainerBubble = tab === 'home' && effectiveShowsBottomBar && !hideTrainerForTour;
 
   return (
     <View style={{ flex: 1, backgroundColor: p['surface-100'] }}>
-      {tab === 'home' && effectiveShowsBottomBar && !tour.practiceView ? (
-        <TrainerChat accountId={accountId} />
-      ) : null}
       <View style={{ flex: 1, display: tour.practiceView ? 'none' : 'flex' }}>
         <SessionHost
           hideMinimized={!effectiveShowsBottomBar || tour.isActive}
@@ -476,6 +483,9 @@ function HomeNavigationContent({
               </ScreenHeaderAction.Provider>
             </View>
           ))}
+          {showTrainerBubble ? (
+            <TrainerChat accountId={accountId} bottomOffset={spacing['space-4']} />
+          ) : null}
         </SessionHost>
       </View>
       {tour.practiceView ? <View style={{ flex: 1 }}>{renderPracticeScreen()}</View> : null}

@@ -129,7 +129,7 @@ export function ProfileScreen({
               </Text>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={es ? 'Abrir entrenador IA' : 'Open AI trainer'}
+                accessibilityLabel={es ? 'Abrir a Ronnie' : 'Open Ronnie'}
                 onPress={open}
                 style={({ pressed }) => ({
                   flexDirection: 'row',
@@ -148,12 +148,12 @@ export function ProfileScreen({
                 <MaterialCommunityIcons name="robot" size={20} color={p['brand-ink']} />
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={[textStyles.body, { color: p['brand-ink'], fontWeight: '600' }]}>
-                    trAIner
+                    Ronnie
                   </Text>
                   <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
                     {es
-                      ? 'Analiza tu progreso y resuelve dudas'
-                      : 'Analyze your progress and get coaching'}
+                      ? 'Tu entrenador IA · Analiza tu progreso y resuelve dudas'
+                      : 'Your AI coach · Analyze your progress and get straight answers'}
                   </Text>
                 </View>
                 <Feather name="chevron-right" size={18} color={p['brand-ink']} />

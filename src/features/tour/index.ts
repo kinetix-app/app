@@ -10,6 +10,7 @@ export { WelcomeTourModal } from './components/WelcomeTourModal';
 export {
   PracticeWorkoutScreen,
   PracticeResultScreen,
+  PracticeTrainerScreen,
   PracticeFriendsScreen,
   PracticeJamsScreen,
   PracticeLeagueScreen,

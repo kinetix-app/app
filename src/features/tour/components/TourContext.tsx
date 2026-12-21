@@ -33,6 +33,7 @@ export type TourController = {
   goBack: () => void;
   handleTargetPress: (target: TourTargetId) => boolean;
   continueFromSampleResult: () => void;
+  continueFromSampleTrainer: () => void;
   registerTarget: (id: TourTargetId, measure: MeasureFn) => () => void;
   remeasureActiveTarget: () => void;
   setFeedHasFindFriendsButton: (present: boolean) => void;
@@ -99,6 +100,8 @@ export function TourProvider({
         return 'plus';
       case 'step-record':
         return 'record';
+      case 'step-trainer':
+        return 'trainer';
       case 'step-friends':
         return feedHasFindFriends ? 'friends' : 'profile';
       case 'step-workout':
@@ -215,8 +218,15 @@ export function TourProvider({
       case 'practice-result':
         setStage('step-record');
         break;
-      case 'step-friends':
+      case 'step-trainer':
         setStage('practice-result');
+        break;
+      case 'practice-trainer':
+        onNavigateTab('home');
+        setStage('step-trainer');
+        break;
+      case 'step-friends':
+        setStage('practice-trainer');
         break;
       case 'step-workout':
         onNavigateTab('home');
@@ -239,6 +249,11 @@ export function TourProvider({
 
   const continueFromSampleResult = useCallback(() => {
     onNavigateTab('home');
+    setStage('step-trainer');
+  }, [onNavigateTab]);
+
+  const continueFromSampleTrainer = useCallback(() => {
+    onNavigateTab('home');
     setStage('step-friends');
   }, [onNavigateTab]);
 
@@ -251,6 +266,10 @@ export function TourProvider({
       }
       if (stage === 'step-record' && target === 'record') {
         setStage('practice-result');
+        return true;
+      }
+      if (stage === 'step-trainer' && target === 'trainer') {
+        setStage('practice-trainer');
         return true;
       }
       if (stage === 'step-friends' && (target === 'friends' || target === 'profile')) {
@@ -295,6 +314,7 @@ export function TourProvider({
       goBack,
       handleTargetPress,
       continueFromSampleResult,
+      continueFromSampleTrainer,
       registerTarget,
       remeasureActiveTarget: measureActive,
       setFeedHasFindFriendsButton: setFeedHasFindFriends,
@@ -311,6 +331,7 @@ export function TourProvider({
       goBack,
       handleTargetPress,
       continueFromSampleResult,
+      continueFromSampleTrainer,
       registerTarget,
       measureActive,
     ],

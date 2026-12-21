@@ -68,6 +68,15 @@ function PremiumPlanCard({
         {t('subscriptions.unlimited')}
       </Text>
 
+      <View style={[styles.dividerRow, { borderTopColor: p.line }]}>
+        <Text style={[textStyles.label, { color: p.ink }]}>
+          {t('subscriptions.aiTrainerMessages')}
+        </Text>
+        <Text testID="profile-trainer-quota" style={[textStyles.label, { color: p['brand-ink'] }]}>
+          {t('subscriptions.unlimitedTrainerMessages')}
+        </Text>
+      </View>
+
       <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
         {t('subscriptions.premiumPlanSummary', { price, days })}
         {'\n'}
@@ -113,6 +122,11 @@ function FreePlanCard({
   );
   const segmentCount = Math.min(limit, 20);
   const litSegments = limit > 0 ? Math.round((remaining / limit) * segmentCount) : 0;
+  const trainerLimit = data.agent_answers.lifetime_limit ?? 0;
+  const trainerRemaining = data.agent_answers.remaining ?? 0;
+  const trainerSegments = Math.min(trainerLimit, 20);
+  const trainerLitSegments =
+    trainerLimit > 0 ? Math.round((trainerRemaining / trainerLimit) * trainerSegments) : 0;
 
   return (
     <View
@@ -158,6 +172,47 @@ function FreePlanCard({
           {t('subscriptions.noFreeChecksIncluded')}
         </Text>
       )}
+
+      <View
+        testID="profile-trainer-quota"
+        style={[styles.dividerSection, { borderTopColor: p.line }]}
+      >
+        <Text style={[textStyles.label, { color: p.ink }]}>
+          {t('subscriptions.aiTrainerMessages')}
+        </Text>
+        {trainerLimit > 0 ? (
+          <>
+            <View style={styles.countRow}>
+              <Text
+                style={[textStyles['metric-md'], { color: p.ink, fontVariant: ['tabular-nums'] }]}
+              >
+                {trainerRemaining}
+              </Text>
+              <Text style={[textStyles.body, { color: p['ink-muted'] }]}>
+                {t('subscriptions.ofLimitLeft', { limit: trainerLimit })}
+              </Text>
+            </View>
+            <View style={styles.meter} accessibilityElementsHidden>
+              {Array.from({ length: trainerSegments }, (_, idx) => (
+                <View
+                  key={idx}
+                  style={[
+                    styles.segment,
+                    { backgroundColor: idx < trainerLitSegments ? p.brand : p['surface-300'] },
+                  ]}
+                />
+              ))}
+            </View>
+            <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+              {t('subscriptions.trainerLifetimeAllowance')}
+            </Text>
+          </>
+        ) : (
+          <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+            {t('subscriptions.noFreeTrainerMessagesIncluded')}
+          </Text>
+        )}
+      </View>
 
       <SubscriptionFeedback notice={sub.statusNotice} error={sub.mutationError} />
 
@@ -231,5 +286,18 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 6,
     borderRadius: radii['radius-pill'],
+  },
+  dividerSection: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: spacing['space-3'],
+    gap: spacing['space-2'],
+  },
+  dividerRow: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: spacing['space-3'],
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing['space-2'],
   },
 });

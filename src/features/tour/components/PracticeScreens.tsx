@@ -1,3 +1,4 @@
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import React, { useMemo } from 'react';
 import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -172,6 +173,108 @@ export function PracticeResultScreen() {
         }
       />
     </View>
+  );
+}
+
+/**
+ * Isolated sample trAIner coaching preview.
+ * Never calls the backend or OpenAI and never consumes free AI trainer messages.
+ */
+export function PracticeTrainerScreen() {
+  const p = usePalette();
+  const language = useLanguage();
+  const t = getTranslation(language);
+  const tour = useTour();
+
+  useHardwareBack(() => {
+    tour.goBack();
+    return true;
+  }, true);
+
+  return (
+    <SafeAreaView
+      edges={['top', 'left', 'right', 'bottom']}
+      testID="tour-practice-trainer"
+      style={[ui.screen, { backgroundColor: p['surface-100'] }]}
+    >
+      <PageHeader
+        sticky
+        title={t('tour.sampleTrainerTitle')}
+        subtitle={t('tour.sampleTrainerSubtitle')}
+        onBack={tour.goBack}
+        backLabel={t('tour.back')}
+        navigationLabel={t('navigation.home')}
+        leading={
+          <View
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: radii['radius-pill'],
+              backgroundColor: p['brand-soft'],
+              borderWidth: 1,
+              borderColor: p.brand,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <MaterialCommunityIcons name="robot" size={22} color={p.brand} />
+          </View>
+        }
+      />
+      <ScrollView contentContainerStyle={[ui.content, { gap: spacing['space-4'] }]}>
+        <Badge label={t('tour.sampleWorkoutBadge')} tone="brand" />
+        <View
+          style={{
+            alignSelf: 'flex-end',
+            maxWidth: '86%',
+            backgroundColor: p.brand,
+            borderRadius: radii['radius-lg'],
+            borderBottomRightRadius: radii['radius-sm'],
+            paddingHorizontal: spacing['space-4'],
+            paddingVertical: spacing['space-3'],
+          }}
+        >
+          <Text style={[textStyles.body, { color: p['on-brand'], fontWeight: '600' }]}>
+            {t('tour.sampleTrainerQuestion')}
+          </Text>
+        </View>
+        <SurfaceCard style={styles.cardGap}>
+          <View style={styles.timerRow}>
+            <MaterialCommunityIcons name="robot" size={16} color={p['brand-ink']} />
+            <Text style={[textStyles.label, { color: p['brand-ink'] }]}>
+              {t('tour.sampleTrainerCoachLabel')}
+            </Text>
+          </View>
+          <Text style={[textStyles.label, { color: p.brand }]}>
+            {t('tour.sampleTrainerAssessmentLabel')}
+          </Text>
+          <Text style={[textStyles.body, { color: p.ink }]}>
+            {t('tour.sampleTrainerAssessment')}
+          </Text>
+          <Text style={[textStyles.label, { color: p.brand }]}>
+            {t('tour.sampleTrainerSolutionLabel')}
+          </Text>
+          <Text style={[textStyles.body, { color: p.ink }]}>{t('tour.sampleTrainerSolution')}</Text>
+        </SurfaceCard>
+        <Text style={[textStyles.caption, { color: p['ink-muted'], textAlign: 'center' }]}>
+          {t('tour.sampleTrainerFootnote')}
+        </Text>
+        <View style={styles.cardGap}>
+          <AppAction
+            testID="tour-continue-from-trainer-button"
+            variant="primary"
+            label={t('tour.continueTour')}
+            onPress={tour.continueFromSampleTrainer}
+          />
+          <AppAction
+            testID="tour-trainer-skip-button"
+            variant="neutral"
+            label={t('tour.skipTour')}
+            onPress={tour.skipTour}
+          />
+        </View>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 

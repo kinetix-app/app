@@ -14,6 +14,7 @@ import {
   PracticeJamsScreen,
   PracticeLeagueScreen,
   PracticeResultScreen,
+  PracticeTrainerScreen,
   PracticeWorkoutScreen,
   TourOverlay,
   TourProvider,
@@ -86,6 +87,7 @@ function TourHarness({
     <>
       {tour.practiceView === 'workout' ? <PracticeWorkoutScreen /> : null}
       {tour.practiceView === 'result' ? <PracticeResultScreen /> : null}
+      {tour.practiceView === 'trainer' ? <PracticeTrainerScreen /> : null}
       {tour.practiceView === 'friends' ? <PracticeFriendsScreen /> : null}
       {tour.practiceView === 'jams' ? <PracticeJamsScreen /> : null}
       {tour.practiceView === 'league' ? <PracticeLeagueScreen /> : null}
@@ -98,6 +100,12 @@ function TourHarness({
           }}
         >
           <Text>Start workout</Text>
+        </Pressable>
+      </TourTarget>
+
+      <TourTarget id="trainer">
+        <Pressable testID="target-trainer" onPress={() => tour.handleTargetPress('trainer')}>
+          <Text>trAIner</Text>
         </Pressable>
       </TourTarget>
 
@@ -188,7 +196,7 @@ describe('First-run product tour', () => {
     jest.clearAllMocks();
   });
 
-  it('offers welcome modal on first Feed visit and completes all 7 steps without side effects', async () => {
+  it('offers welcome modal on first Feed visit and completes all 8 steps without side effects', async () => {
     const onRealWorkoutStart = jest.fn();
     renderTour({ tourStatus: 'pending', canAutoOffer: true, onRealWorkoutStart });
 
@@ -198,14 +206,14 @@ describe('First-run product tour', () => {
 
     // Start tour -> Step 1 (+)
     fireEvent.press(screen.getByTestId('tour-start-button'));
-    await waitFor(() => expect(screen.getByText('Tour 1 / 7')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Tour 1 / 8')).toBeTruthy());
 
     // Tap + -> Step 2 (Practice workout, never starts real workout)
     fireEvent.press(screen.getByTestId('target-plus'));
     expect(onRealWorkoutStart).not.toHaveBeenCalled();
     await waitFor(() => {
       expect(screen.getByTestId('tour-practice-workout')).toBeTruthy();
-      expect(screen.getByText('Tour 2 / 7')).toBeTruthy();
+      expect(screen.getByText('Tour 2 / 8')).toBeTruthy();
     });
 
     // Tap Record set 1 -> Sample rep-by-rep result (never consumes allowance)
@@ -216,39 +224,49 @@ describe('First-run product tour', () => {
     });
     expect(mockedSubApi.consumeFormCheck).not.toHaveBeenCalled();
 
-    // Continue -> Step 3 (Find friends)
+    // Continue -> Step 3 (trAIner bubble on Home)
     fireEvent.press(screen.getByTestId('tour-continue-from-result-button'));
-    await waitFor(() => expect(screen.getByText('Tour 3 / 7')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Tour 3 / 8')).toBeTruthy());
 
-    // Tap Find friends -> Step 4 (Practice Friends -> Workout tab)
+    // Tap trAIner -> Practice trAIner preview
+    fireEvent.press(screen.getByTestId('target-trainer'));
+    await waitFor(() => {
+      expect(screen.getByTestId('tour-practice-trainer')).toBeTruthy();
+    });
+
+    // Continue -> Step 4 (Find friends)
+    fireEvent.press(screen.getByTestId('tour-continue-from-trainer-button'));
+    await waitFor(() => expect(screen.getByText('Tour 4 / 8')).toBeTruthy());
+
+    // Tap Find friends -> Step 5 (Practice Friends -> Workout tab)
     fireEvent.press(screen.getByTestId('target-friends'));
     await waitFor(() => {
       expect(screen.getByTestId('tour-practice-friends')).toBeTruthy();
-      expect(screen.getByText('Tour 4 / 7')).toBeTruthy();
+      expect(screen.getByText('Tour 5 / 8')).toBeTruthy();
     });
 
-    // Back button returns to Step 3
+    // Back button returns to Step 4
     fireEvent.press(screen.getByTestId('tour-back-button'));
-    await waitFor(() => expect(screen.getByText('Tour 3 / 7')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Tour 4 / 8')).toBeTruthy());
     fireEvent.press(screen.getByTestId('target-friends'));
-    await waitFor(() => expect(screen.getByText('Tour 4 / 7')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Tour 5 / 8')).toBeTruthy());
 
-    // Tap Workout -> Step 5 (Jams)
+    // Tap Workout -> Step 6 (Jams)
     fireEvent.press(screen.getByTestId('target-workout'));
-    await waitFor(() => expect(screen.getByText('Tour 5 / 7')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Tour 6 / 8')).toBeTruthy());
 
-    // Tap Jams -> Step 6 (Practice Jams -> League tab)
+    // Tap Jams -> Step 7 (Practice Jams -> League tab)
     fireEvent.press(screen.getByTestId('target-jams'));
     await waitFor(() => {
       expect(screen.getByTestId('tour-practice-jams')).toBeTruthy();
-      expect(screen.getByText('Tour 6 / 7')).toBeTruthy();
+      expect(screen.getByText('Tour 7 / 8')).toBeTruthy();
     });
 
-    // Tap League -> Step 7 (Practice League -> Finish tour)
+    // Tap League -> Step 8 (Practice League -> Finish tour)
     fireEvent.press(screen.getByTestId('target-league'));
     await waitFor(() => {
       expect(screen.getByTestId('tour-practice-league')).toBeTruthy();
-      expect(screen.getByText('Tour 7 / 7')).toBeTruthy();
+      expect(screen.getByText('Tour 8 / 8')).toBeTruthy();
     });
 
     // Tap Finish tour -> persists completed
@@ -289,6 +307,8 @@ describe('First-run product tour', () => {
     fireEvent.press(screen.getByTestId('target-plus'));
     fireEvent.press(screen.getByTestId('tour-record-set-button'));
     fireEvent.press(screen.getByTestId('tour-continue-from-result-button'));
+    fireEvent.press(screen.getByTestId('target-trainer'));
+    fireEvent.press(screen.getByTestId('tour-continue-from-trainer-button'));
 
     await waitFor(() => {
       expect(screen.getByText(/Tap Profile to find friends/)).toBeTruthy();
@@ -308,29 +328,32 @@ describe('First-run product tour', () => {
 
     fireEvent.press(screen.getByTestId('tour-start-button'));
     fireEvent.press(screen.getByTestId('target-plus'));
-    await waitFor(() => expect(screen.getByText('Tour 2 / 7')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Tour 2 / 8')).toBeTruthy());
     fireEvent.press(screen.getByTestId('tour-back-button'));
-    await waitFor(() => expect(screen.getByText('Tour 1 / 7')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Tour 1 / 8')).toBeTruthy());
 
     fireEvent.press(screen.getByTestId('target-plus'));
     fireEvent.press(screen.getByTestId('tour-record-set-button'));
     fireEvent.press(screen.getByTestId('tour-continue-from-result-button'));
+    await waitFor(() => expect(screen.getByText('Tour 3 / 8')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('target-trainer'));
+    fireEvent.press(screen.getByTestId('tour-continue-from-trainer-button'));
     fireEvent.press(screen.getByTestId('target-friends'));
     fireEvent.press(screen.getByTestId('target-workout'));
-    await waitFor(() => expect(screen.getByText('Tour 5 / 7')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Tour 6 / 8')).toBeTruthy());
     fireEvent.press(screen.getByTestId('tour-back-button'));
-    await waitFor(() => expect(screen.getByText('Tour 4 / 7')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Tour 5 / 8')).toBeTruthy());
 
     fireEvent.press(screen.getByTestId('target-workout'));
     fireEvent.press(screen.getByTestId('target-jams'));
-    await waitFor(() => expect(screen.getByText('Tour 6 / 7')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Tour 7 / 8')).toBeTruthy());
     fireEvent.press(screen.getByTestId('tour-back-button'));
-    await waitFor(() => expect(screen.getByText('Tour 5 / 7')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Tour 6 / 8')).toBeTruthy());
 
     fireEvent.press(screen.getByTestId('target-jams'));
     fireEvent.press(screen.getByTestId('target-league'));
-    await waitFor(() => expect(screen.getByText('Tour 7 / 7')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Tour 8 / 8')).toBeTruthy());
     fireEvent.press(screen.getByTestId('tour-back-button'));
-    await waitFor(() => expect(screen.getByText('Tour 6 / 7')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Tour 7 / 8')).toBeTruthy());
   });
 });

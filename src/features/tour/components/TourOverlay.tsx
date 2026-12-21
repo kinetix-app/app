@@ -26,6 +26,8 @@ function stepCopy(
       return { title: t('tour.stepPlusTitle'), body: t('tour.stepPlusBody') };
     case 'step-record':
       return { title: t('tour.stepRecordTitle'), body: t('tour.stepRecordBody') };
+    case 'step-trainer':
+      return { title: t('tour.stepTrainerTitle'), body: t('tour.stepTrainerBody') };
     case 'step-friends':
       return activeTarget === 'profile'
         ? { title: t('tour.stepFriendsTitle'), body: t('tour.stepFriendsProfileBody') }

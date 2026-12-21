@@ -48,6 +48,7 @@ export function UpgradeSheet({
 
   const benefits = [
     t('subscriptions.benefitUnlimitedChecks'),
+    t('subscriptions.benefitUnlimitedTrainer'),
     t('subscriptions.benefitRepFeedback'),
     t('subscriptions.benefitCancelAnytime'),
   ];
