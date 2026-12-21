@@ -3,13 +3,15 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useLanguage, type Language } from '@/i18n/Language';
 import { BackHandler, KeyboardAvoidingView, Modal, Platform, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { AppAction } from '@/components/AppAction';
+import { AppDialog } from '@/components/AppDialog';
+import { useToast } from '@/components/Toast';
 import { radii, usePalette } from '@/theme/tokens';
 import DraggableFlatList from './ExerciseDragList';
-import { ActionMenu } from './ActionMenu';
 import { ExerciseDetails } from './ExerciseDetails';
 import { ExercisePicker } from './ExercisePicker';
 import { emptyActualSet, type SessionDraft } from '../sessionDraft';
-import { Button, ui } from './ui';
+import { ui } from './ui';
 import { SetFields } from './SetFields';
 import { WorkoutExerciseCard, WorkoutExerciseSummary, WorkoutTimer } from './WorkoutEditor';
 import { useSession } from './SessionProvider';
@@ -20,7 +22,17 @@ export function OngoingSession() {
   const session = useSession();
   const { draft, change } = session;
   const p = usePalette();
+  const { showToast } = useToast();
   const language = useLanguage();
+  const lastError = useRef('');
+  useEffect(() => {
+    if (session.error && session.error !== lastError.current) {
+      lastError.current = session.error;
+      showToast(session.error, undefined, 'error');
+    } else if (!session.error) {
+      lastError.current = '';
+    }
+  }, [session.error, showToast]);
   const es = language === 'es';
   const [picker, setPicker] = useState(false);
   const [discard, setDiscard] = useState(false);
@@ -39,6 +51,21 @@ export function OngoingSession() {
     setNumber: number;
   } | null>(null);
   const pullStart = useRef<number | null>(null);
+  const pendingModalAction = useRef<(() => void) | null>(null);
+  function runAfterModalClose(close: () => void, action: () => void) {
+    if (Platform.OS === 'ios') {
+      pendingModalAction.current = action;
+      close();
+    } else {
+      close();
+      action();
+    }
+  }
+  function flushPendingModalAction() {
+    const action = pendingModalAction.current;
+    pendingModalAction.current = null;
+    action?.();
+  }
   const minimize = () => change((value) => ({ ...value, minimized: true }));
   useEffect(() => {
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -109,9 +136,10 @@ export function OngoingSession() {
                     : { recorded: 'Review', record: 'Record', set: 'set' };
                   if (!recorded && i !== slot.sets.findIndex((value) => !value.saved)) return null;
                   return (
-                    <Button
-                      title={`${recorded ? labels.recorded : labels.record} ${labels.set} ${i + 1}`}
-                      icon={recorded ? 'eye' : 'camera'}
+                    <AppAction
+                      variant="positive"
+                      icon={recorded ? 'eye-outline' : 'camera-outline'}
+                      label={`${recorded ? labels.recorded : labels.record} ${labels.set} ${i + 1}`}
                       onPress={() =>
                         setChecking({
                           exerciseName: slot.exercise.name,
@@ -119,7 +147,6 @@ export function OngoingSession() {
                           setNumber: i + 1,
                         })
                       }
-                      tone="positive"
                       disabled={session.pending}
                     />
                   );
@@ -176,8 +203,10 @@ export function OngoingSession() {
           </Text>
           <WorkoutTimer startedAt={draft.startedAt} endedAt={draft.frozen?.ended_at} compact />
         </View>
-        <Button
-          title={finishButtonTitle(session.pending, Boolean(draft.frozen), language)}
+        <AppAction
+          variant="primary"
+          compact
+          label={finishButtonTitle(Boolean(draft.frozen), language)}
           onPress={finish}
           disabled={session.pending || dragging || session.storageError}
         />
@@ -189,25 +218,20 @@ export function OngoingSession() {
         </Text>
       ) : null}
       {draft.frozen ? (
-        <Button
-          title={getTranslation(language)('training.reviewLockedSets_a081f6')}
+        <AppAction
+          variant="neutral"
+          label={getTranslation(language)('training.reviewLockedSets_a081f6')}
           onPress={() => void session.recoverFrozen()}
           disabled={session.pending}
-          secondary
         />
       ) : null}
-      {session.error ? (
-        <Text accessibilityRole="alert" style={{ color: p.danger }}>
-          {session.error}
-        </Text>
-      ) : null}
       {session.storageError ? (
-        <Button
-          title={getTranslation(language)('training.retryStorage_13babc')}
+        <AppAction
+          variant="neutral"
+          label={getTranslation(language)('training.retryStorage_13babc')}
           onPress={() => {
             void session.retryStorage();
           }}
-          secondary
         />
       ) : null}
     </View>
@@ -216,7 +240,7 @@ export function OngoingSession() {
     <SafeAreaView style={[ui.screen, { backgroundColor: p['surface-100'] }]}>
       <KeyboardAvoidingView
         style={ui.screen}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'web' ? undefined : 'padding'}
         aria-hidden={
           discard || finishPrompt || actions || picker || details !== null || checking !== null
         }
@@ -309,17 +333,18 @@ export function OngoingSession() {
                   {getTranslation(language)('training.addExercisesToRecordYourWorkout_9c4148')}
                 </Text>
               ) : null}
-              <Button
-                title={getTranslation(language)('training.addExercise_89dbcf')}
+              <AppAction
+                variant="positive"
+                icon="add"
+                label={getTranslation(language)('training.addExercise_89dbcf')}
                 onPress={() => setPicker(true)}
-                tone="positive"
                 disabled={locked || dragging || draft.exercises.length >= 500}
               />
-              <Button
-                title={getTranslation(language)('training.moreActions_80a4a7')}
-                icon="more-horizontal"
+              <AppAction
+                variant="neutral"
+                icon="ellipsis-horizontal"
+                label={getTranslation(language)('training.moreActions_80a4a7')}
                 onPress={() => setActions(true)}
-                secondary
                 disabled={locked || dragging}
               />
             </View>
@@ -344,28 +369,49 @@ export function OngoingSession() {
         />
       ) : null}
       {actions ? (
-        <ActionMenu
+        <AppDialog
           title={getTranslation(language)('training.workoutActions_840795')}
           onClose={() => setActions(false)}
-          actions={[
-            {
-              title: getTranslation(language)('training.syncWorkout_34738a'),
-              onPress: () => void session.sync(),
-              disabled: locked,
-            },
-            {
-              title: finishButtonTitle(false, Boolean(draft.frozen), language),
-              onPress: finish,
-              disabled: session.storageError,
-            },
-            {
-              title: getTranslation(language)('training.discardWorkout_2f6be5'),
-              onPress: () => setDiscard(true),
-              tone: 'danger',
-              disabled: locked,
-            },
-          ]}
-        />
+        >
+          <View style={ui.gap}>
+            <AppAction
+              variant="neutral"
+              icon="sync-outline"
+              label={getTranslation(language)('training.syncWorkout_34738a')}
+              disabled={locked}
+              onPress={() => {
+                setActions(false);
+                void session.sync();
+              }}
+            />
+            <AppAction
+              variant="primary"
+              icon="checkmark-outline"
+              label={finishButtonTitle(Boolean(draft.frozen), language)}
+              disabled={session.storageError}
+              onPress={() => {
+                setActions(false);
+                finish();
+              }}
+            />
+            <AppAction
+              variant="danger"
+              icon="trash-outline"
+              label={getTranslation(language)('training.discardWorkout_2f6be5')}
+              disabled={locked}
+              onPress={() => {
+                setActions(false);
+                setDiscard(true);
+              }}
+            />
+            <AppAction
+              variant="neutral"
+              icon="close-outline"
+              label={getTranslation(language)('training.cancel_a25d0b')}
+              onPress={() => setActions(false)}
+            />
+          </View>
+        </AppDialog>
       ) : null}
       {checking && profileForExercise(checking.exerciseName) ? (
         <FormCheckFlow
@@ -387,6 +433,7 @@ export function OngoingSession() {
         visible={finishPrompt}
         transparent
         animationType="fade"
+        onDismiss={flushPendingModalAction}
         onRequestClose={() => setFinishPrompt(false)}
       >
         <View
@@ -400,7 +447,16 @@ export function OngoingSession() {
         >
           <View
             accessibilityViewIsModal
-            style={[ui.card, { backgroundColor: p['surface-200'], width: '100%', maxWidth: 420 }]}
+            style={[
+              ui.card,
+              {
+                backgroundColor: p['surface-200'],
+                borderWidth: 1,
+                borderColor: p.line,
+                width: '100%',
+                maxWidth: 420,
+              },
+            ]}
           >
             <Text accessibilityRole="header" style={[ui.heading, { color: p.ink }]}>
               {getTranslation(language)('training.updateTheRoutine_31c254')}
@@ -410,26 +466,38 @@ export function OngoingSession() {
                 'training.finishThisWorkoutUpdateTheOriginalRoutine_974469',
               )}
             </Text>
-            <Button
-              title={getTranslation(language)('training.keepRoutine_c9f850')}
-              onPress={() => {
-                setFinishPrompt(false);
-                void session.finish(false);
-              }}
-              secondary
+            <AppAction
+              variant="neutral"
+              icon="checkmark-outline"
+              label={getTranslation(language)('training.keepRoutine_c9f850')}
+              onPress={() =>
+                runAfterModalClose(
+                  () => setFinishPrompt(false),
+                  () => {
+                    void session.finish(false);
+                  },
+                )
+              }
             />
-            <Button
-              title={getTranslation(language)('training.updateRoutine_6be511')}
+            <AppAction
+              variant="primary"
+              icon="refresh-outline"
+              label={getTranslation(language)('training.updateRoutine_6be511')}
               disabled={!draft.exercises.length}
-              onPress={() => {
-                setFinishPrompt(false);
-                void session.finish(true);
-              }}
+              onPress={() =>
+                runAfterModalClose(
+                  () => setFinishPrompt(false),
+                  () => {
+                    void session.finish(true);
+                  },
+                )
+              }
             />
-            <Button
-              title={getTranslation(language)('training.cancel_a25d0b')}
+            <AppAction
+              variant="neutral"
+              icon="close-outline"
+              label={getTranslation(language)('training.cancel_a25d0b')}
               onPress={() => setFinishPrompt(false)}
-              secondary
             />
           </View>
         </View>
@@ -438,6 +506,7 @@ export function OngoingSession() {
         visible={discard}
         transparent
         animationType="fade"
+        onDismiss={flushPendingModalAction}
         onRequestClose={() => setDiscard(false)}
       >
         <View
@@ -455,6 +524,8 @@ export function OngoingSession() {
               ui.card,
               {
                 backgroundColor: p['surface-200'],
+                borderWidth: 1,
+                borderColor: p.line,
                 width: '100%',
                 maxWidth: 420,
               },
@@ -466,18 +537,24 @@ export function OngoingSession() {
             <Text style={{ color: p['ink-muted'] }}>
               {getTranslation(language)('training.theDraftWorkoutAndItsRecordedResults_271fea')}
             </Text>
-            <Button
-              title={getTranslation(language)('training.keepRecording_97af35')}
+            <AppAction
+              variant="neutral"
+              icon="arrow-back-outline"
+              label={getTranslation(language)('training.keepRecording_97af35')}
               onPress={() => setDiscard(false)}
-              secondary
             />
-            <Button
-              title={getTranslation(language)('training.discard_671592')}
-              tone="danger"
-              onPress={() => {
-                setDiscard(false);
-                void session.discard();
-              }}
+            <AppAction
+              variant="danger"
+              icon="trash-outline"
+              label={getTranslation(language)('training.discard_671592')}
+              onPress={() =>
+                runAfterModalClose(
+                  () => setDiscard(false),
+                  () => {
+                    void session.discard();
+                  },
+                )
+              }
             />
           </View>
         </View>
@@ -486,8 +563,7 @@ export function OngoingSession() {
   );
 }
 
-function finishButtonTitle(pending: boolean, frozen: boolean, language: Language) {
-  if (pending) return getTranslation(language)('training.working_195c9e');
+function finishButtonTitle(frozen: boolean, language: Language) {
   if (frozen) return getTranslation(language)('training.retryFinish_24636b');
   return getTranslation(language)('training.finish_5ad2b2');
 }

@@ -5,9 +5,10 @@ import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import React, { useCallback, useEffect, useState } from 'react';
 import { FlatList, Modal, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { AppAction } from '@/components/AppAction';
 import { ScreenHeader, ScreenHeaderActionSlot } from '@/components/ScreenHeader';
-import { AnimatedTextSelector } from '@/components/AnimatedTextSelector';
-import { Button, IconButton, Loading, ui } from '@/features/training/components/ui';
+import { TabBar } from '@/components/TabBar';
+import { IconButton, Loading, ui } from '@/features/training/components/ui';
 import { useHardwareBack } from '@/hooks/useHardwareBack';
 import { ApiError } from '@/services/apiClient';
 import { spacing, textStyles, usePalette } from '@/theme/tokens';
@@ -84,8 +85,7 @@ export function FeedScreen({
   let view: Panel = panel;
   if (composeLeagueResult !== null) view = { kind: 'share', leagueResult: composeLeagueResult };
   else if (composeSessionId !== null) view = { kind: 'share', sessionId: composeSessionId };
-  const hidesBottomBar =
-    view.kind === 'share' || view.kind === 'comments' || view.kind === 'workout';
+  const hidesBottomBar = view.kind !== 'feed';
   useEffect(() => {
     onComposerOpenChange?.(hidesBottomBar);
   }, [hidesBottomBar, onComposerOpenChange]);
@@ -345,7 +345,9 @@ function FeedList({
           ) : undefined
         }
         ListEmptyComponent={
-          hasData ? <FeedEmpty onFindFriends={onFindFriends} onCreate={onCreate} /> : undefined
+          hasData ? (
+            <FeedEmpty scope={scope} onFindFriends={onFindFriends} onCreate={onCreate} />
+          ) : undefined
         }
         renderItem={({ item }) => (
           <PostCard
@@ -408,28 +410,15 @@ function FeedHeader({
           {profileButton}
         </View>
       </ScreenHeader>
-      <View
-        accessibilityRole="tablist"
+      <TabBar
         accessibilityLabel={t('feed.scopeLabel')}
-        style={{ flexDirection: 'row', borderBottomWidth: 1, borderColor: p.line }}
-      >
-        <AnimatedTextSelector
-          role="tab"
-          label={t('feed.scopeFriends')}
-          selected={scope === 'friends'}
-          reduceMotion
-          equalWidth
-          onPress={() => onScopeChange('friends')}
-        />
-        <AnimatedTextSelector
-          role="tab"
-          label={t('feed.scopeEveryone')}
-          selected={scope === 'everyone'}
-          reduceMotion
-          equalWidth
-          onPress={() => onScopeChange('everyone')}
-        />
-      </View>
+        value={scope}
+        onChange={onScopeChange}
+        options={[
+          { value: 'friends', label: t('feed.scopeFriends') },
+          { value: 'everyone', label: t('feed.scopeEveryone') },
+        ]}
+      />
     </View>
   );
 }
@@ -454,7 +443,11 @@ function FeedStatus({
           <Text accessibilityRole="alert" style={{ color: p.danger }}>
             {feedErrorMessage(error, language)}
           </Text>
-          <Button title={getTranslation(language)('feed.retry')} secondary onPress={onRetry} />
+          <AppAction
+            label={getTranslation(language)('feed.retry')}
+            variant="neutral"
+            onPress={onRetry}
+          />
         </View>
       ) : null}
     </View>
@@ -471,37 +464,49 @@ function FeedPageError({
       <Text accessibilityRole="alert" style={{ color: p.danger }}>
         {getTranslation(language)('feed.couldNotLoadMorePostsYourFeed')}
       </Text>
-      <Button title={getTranslation(language)('feed.retry')} secondary onPress={onRetry} />
+      <AppAction
+        label={getTranslation(language)('feed.retry')}
+        variant="neutral"
+        onPress={onRetry}
+      />
     </View>
   );
 }
 
 function FeedEmpty({
+  scope,
   onFindFriends,
   onCreate,
-}: Readonly<{ onFindFriends?: () => void; onCreate: () => void }>) {
+}: Readonly<{ scope: FeedScope; onFindFriends?: () => void; onCreate: () => void }>) {
   const language = useLanguage();
   const p = usePalette();
+  const t = getTranslation(language);
+  const body =
+    scope === 'everyone'
+      ? language === 'es'
+        ? 'Todavía no hay publicaciones públicas. Comparte algo público para empezar.'
+        : 'There are no public posts yet. Share something public to get started.'
+      : t('feed.yourFeedShowsPostsFromYouAnd');
   return (
     <View style={[ui.card, styles.empty, { backgroundColor: p['surface-200'] }]}>
-      <Text style={[textStyles['title-md'], { color: p.ink }]}>
-        {getTranslation(language)('feed.noPostsYet')}
-      </Text>
-      <Text style={[textStyles.body, { color: p['ink-muted'], textAlign: 'center' }]}>
-        {getTranslation(language)('feed.yourFeedShowsPostsFromYouAnd')}
-      </Text>
-      <Button
-        title={getTranslation(language)('feed.findFriends')}
-        tone="positive"
-        icon="user-plus"
-        onPress={() => onFindFriends?.()}
-      />
-      <Button
-        title={getTranslation(language)('feed.createAPost')}
-        secondary
-        icon="plus"
-        onPress={onCreate}
-      />
+      <Text style={[textStyles['title-md'], { color: p.ink }]}>{t('feed.noPostsYet')}</Text>
+      <Text style={[textStyles.body, { color: p['ink-muted'], textAlign: 'center' }]}>{body}</Text>
+      <View style={styles.emptyActions}>
+        {scope === 'friends' ? (
+          <AppAction
+            label={t('feed.findFriends')}
+            variant="positive"
+            icon="person-add-outline"
+            onPress={() => onFindFriends?.()}
+          />
+        ) : null}
+        <AppAction
+          label={t('feed.createAPost')}
+          variant="neutral"
+          icon="add-outline"
+          onPress={onCreate}
+        />
+      </View>
     </View>
   );
 }
@@ -555,15 +560,15 @@ function DeleteConfirmation({
               {error}
             </Text>
           ) : null}
-          <Button
-            title={getTranslation(language)('feed.cancel')}
-            secondary
+          <AppAction
+            label={getTranslation(language)('feed.cancel')}
+            variant="neutral"
             disabled={pending}
             onPress={cancel}
           />
-          <Button
-            title={confirmTitle}
-            tone="danger"
+          <AppAction
+            label={confirmTitle}
+            variant="danger"
             disabled={pending}
             onPress={() => {
               void confirm();
@@ -602,5 +607,6 @@ const styles = StyleSheet.create({
   },
   list: { flex: 1 },
   empty: { alignItems: 'center', paddingVertical: spacing['space-8'] },
+  emptyActions: { width: '100%', gap: spacing['space-2'] },
   scrim: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: spacing['space-6'] },
 });

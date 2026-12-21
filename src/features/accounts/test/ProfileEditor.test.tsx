@@ -1,6 +1,6 @@
 import React from 'react';
 import { LanguageProvider, useTranslation } from '@/i18n/Language';
-import { Text } from 'react-native';
+import { Text, View } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { ProfileEditor } from '../components/ProfileEditor';
@@ -21,19 +21,32 @@ jest.mock('expo-image-picker', () => ({
   requestMediaLibraryPermissionsAsync: jest.fn(),
   launchImageLibraryAsync: jest.fn(),
 }));
-beforeEach(() => jest.clearAllMocks());
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  jest.spyOn(View.prototype, 'measureInWindow').mockImplementation((measure) => {
+    if (typeof measure === 'function') measure(16, 160, 358, 64);
+  });
+});
+
+function pickOption(prefix: string, optionLabel: string) {
+  fireEvent.press(screen.getByRole('button', { name: new RegExp(`^${prefix}: `) }));
+  fireEvent.press(screen.getByRole('button', { name: optionLabel }));
+}
+
 test('activity editor updates only the activity category', async () => {
   const onSaved = jest.fn();
   jest.mocked(updateProfile).mockResolvedValueOnce(completeAccount);
   render(<ActivityEditor account={completeAccount} onSaved={onSaved} onCancel={jest.fn()} />);
-  expect(screen.getByRole('radio', { name: /^Moderate\./ }).props.accessibilityState.checked).toBe(
+  expect(screen.getByRole('radio', { name: /^Moderate\b/ }).props.accessibilityState.checked).toBe(
     true,
   );
-  fireEvent.press(screen.getByRole('radio', { name: /^Light\./ }));
+  fireEvent.press(screen.getByRole('radio', { name: /^Light\b/ }));
   fireEvent.press(screen.getByText('Save activity'));
   await waitFor(() => expect(onSaved).toHaveBeenCalledWith(completeAccount));
   expect(updateProfile).toHaveBeenCalledWith(expect.anything(), { activity_level: 'light' });
 });
+
 function show(
   account = completeAccount,
   onSaved = jest.fn(),
@@ -49,9 +62,11 @@ function show(
   );
   return onSaved;
 }
+
 function next() {
   fireEvent.press(screen.getByText('Continue'));
 }
+
 function review() {
   next();
   next();
@@ -66,7 +81,7 @@ test('activity step requires a category and saves it with the profile', async ()
   expect(screen.getByText('Step 3 of 4 · Usual activity')).toBeTruthy();
   next();
   expect(screen.getByText('Choose your usual activity level.')).toBeTruthy();
-  fireEvent.press(screen.getByRole('radio', { name: /^Moderate\./ }));
+  fireEvent.press(screen.getByRole('radio', { name: /^Moderate\b/ }));
   next();
   expect(screen.getByText('Step 4 of 4 · Confirmation')).toBeTruthy();
   fireEvent.press(screen.getByText('Save profile'));
@@ -78,26 +93,30 @@ test('activity step requires a category and saves it with the profile', async ()
   );
 });
 
-test('step validation requires explicit units and back retains values', async () => {
+test('step validation requires explicit units and header back retains values without bottom previous button', async () => {
   show(incompleteAccount);
+  expect(screen.queryByRole('button', { name: 'Previous' })).toBeNull();
   next();
   expect(screen.getByText('Enter your name.')).toBeTruthy();
   fireEvent.changeText(screen.getByLabelText('Name'), 'Updated name');
   next();
   expect(screen.queryByLabelText('Name')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Previous' })).toBeNull();
+  expect(screen.getByLabelText('Back')).toBeTruthy();
   next();
   expect(screen.getByText('Enter an age from 1 to 120.')).toBeTruthy();
   fireEvent.changeText(screen.getByLabelText('Age (years)'), '25');
   next();
   expect(screen.getByText('Choose Metric or Imperial.')).toBeTruthy();
-  fireEvent.press(screen.getByRole('radio', { name: 'Metric' }));
+  pickOption('Measurement system', 'Metric');
   fireEvent.changeText(screen.getByLabelText('Weight'), '70');
   fireEvent.changeText(screen.getByLabelText('Height (cm)'), '170');
-  fireEvent.press(screen.getByRole('radio', { name: 'Female' }));
+  pickOption('Sex', 'Female');
   next();
-  fireEvent.press(screen.getByRole('radio', { name: /^Moderate\./ }));
+  fireEvent.press(screen.getByRole('radio', { name: /^Moderate\b/ }));
   next();
   expect(screen.getByText('Confirmation')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Previous' })).toBeNull();
   fireEvent.press(screen.getByLabelText('Back'));
   fireEvent.press(screen.getByLabelText('Back'));
   expect(screen.getByLabelText('Age (years)').props.value).toBe('25');
@@ -114,7 +133,7 @@ test('failed save retains entries and retry omits picture field', async () => {
   const onSaved = show();
   fireEvent.changeText(screen.getByLabelText('Name'), 'Updated name');
   next();
-  fireEvent.press(screen.getByRole('radio', { name: 'Imperial' }));
+  pickOption('Measurement system', 'Imperial');
   fireEvent.changeText(screen.getByLabelText('Weight'), '100');
   next();
   next();
@@ -158,11 +177,11 @@ test('pending profile save prevents duplicates and preserves persisted precision
 test('measurement system converts displayed height and weight to two decimals', () => {
   show();
   next();
-  fireEvent.press(screen.getByRole('radio', { name: 'Imperial' }));
+  pickOption('Measurement system', 'Imperial');
   expect(screen.getByLabelText('Weight').props.value).toBe('154.32');
   expect(screen.getByLabelText('Height (feet)').props.value).toBe('5');
   expect(screen.getByLabelText('Height (inches)').props.value).toBe('6.93');
-  fireEvent.press(screen.getByRole('radio', { name: 'Metric' }));
+  pickOption('Measurement system', 'Metric');
   expect(screen.getByLabelText('Weight').props.value).toBe('70.00');
   expect(screen.getByLabelText('Height (cm)').props.value).toBe('170.00');
 });
@@ -174,10 +193,10 @@ test('switching systems without editing preserves canonical height and weight pr
     profile: { ...completeAccount.profile, height_cm: '182.87', weight_kg: '70.123456' },
   });
   next();
-  fireEvent.press(screen.getByRole('radio', { name: 'Imperial' }));
+  pickOption('Measurement system', 'Imperial');
   expect(screen.getByLabelText('Height (feet)').props.value).toBe('6');
   expect(screen.getByLabelText('Height (inches)').props.value).toBe('0.00');
-  fireEvent.press(screen.getByRole('radio', { name: 'Metric' }));
+  pickOption('Measurement system', 'Metric');
   expect(screen.getByLabelText('Height (cm)').props.value).toBe('182.87');
   next();
   next();
@@ -193,7 +212,7 @@ test('switching systems without editing preserves canonical height and weight pr
 test('choosing a first system for an existing incomplete profile converts its saved mass', () => {
   show({ ...completeAccount, profile: { ...completeAccount.profile, measurement_system: null } });
   next();
-  fireEvent.press(screen.getByRole('radio', { name: 'Imperial' }));
+  pickOption('Measurement system', 'Imperial');
   expect(screen.getByLabelText('Weight').props.value).toBe('154.32');
   expect(screen.getByLabelText('Height (inches)').props.value).toBe('6.93');
 });
@@ -279,13 +298,16 @@ test('cancel discards a selected picture without server mutations', async () => 
   expect(updateProfile).not.toHaveBeenCalled();
 });
 
-test('editing presents all fields together and saves directly without onboarding steps', async () => {
+test('editing presents profile fields without weekly activity and saves directly without onboarding steps', async () => {
   jest.mocked(updateProfile).mockResolvedValue(completeAccount);
   const onSaved = show(completeAccount, jest.fn(), jest.fn(), 'edit');
   expect(screen.queryByText('Continue')).toBeNull();
   expect(screen.queryByRole('progressbar')).toBeNull();
+  expect(screen.queryByRole('radiogroup', { name: 'Usual activity' })).toBeNull();
   expect(screen.getByLabelText('Age (years)').props.value).toBe('25');
   expect(screen.getByLabelText('Weight').props.value).toBe('70.00');
+  expect(screen.getByRole('button', { name: 'Measurement system: Metric' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Sex: Female' })).toBeTruthy();
   fireEvent.changeText(screen.getByLabelText('Name'), 'Updated name');
   fireEvent.changeText(screen.getByLabelText('Age (years)'), '');
   fireEvent.press(screen.getByRole('button', { name: 'Save profile' }));
@@ -294,11 +316,13 @@ test('editing presents all fields together and saves directly without onboarding
   fireEvent.changeText(screen.getByLabelText('Age (years)'), '26');
   fireEvent.press(screen.getByRole('button', { name: 'Save profile' }));
   await waitFor(() => expect(onSaved).toHaveBeenCalledWith(completeAccount));
-  expect(jest.mocked(updateProfile).mock.calls[0][1]).toMatchObject({
+  const patch = jest.mocked(updateProfile).mock.calls[0][1];
+  expect(patch).toMatchObject({
     display_name: 'Updated name',
     age: 26,
     weight_kg: '70.000000',
   });
+  expect(patch).not.toHaveProperty('activity_level');
 });
 
 test.each(['onboarding', 'edit'] as const)(
@@ -309,10 +333,9 @@ test.each(['onboarding', 'edit'] as const)(
       profile: { ...completeAccount.profile, language: 'es' },
     });
     const onSaved = show(completeAccount, jest.fn(), jest.fn(), mode);
-    expect(screen.getByRole('radio', { name: 'English' }).props.accessibilityState.checked).toBe(
-      true,
-    );
-    fireEvent.press(screen.getByRole('radio', { name: 'Español' }));
+    expect(screen.getByRole('button', { name: 'Language: English' })).toBeTruthy();
+    pickOption('Language', 'Español');
+    expect(screen.getByRole('button', { name: 'Language: Español' })).toBeTruthy();
     if (mode === 'onboarding') {
       review();
       fireEvent.press(screen.getByText('Save profile'));
@@ -345,9 +368,7 @@ test('renders profile editing labels in the saved Spanish language', () => {
       'No se pudo guardar tu perfil. Conservamos tus datos y la foto elegida. Inténtalo de nuevo.',
     ),
   ).toBeNull();
-  expect(screen.getByRole('radio', { name: 'English' }).props.accessibilityState.checked).toBe(
-    true,
-  );
+  expect(screen.getByRole('button', { name: 'Idioma: English' })).toBeTruthy();
   expect(screen.getByLabelText('Nombre')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Guardar perfil' })).toBeTruthy();
 });
@@ -361,15 +382,13 @@ test('failed language save retains the draft and retries explicitly', async () =
       profile: { ...completeAccount.profile, language: 'es' },
     });
   const onSaved = show(completeAccount, jest.fn(), jest.fn(), 'edit');
-  fireEvent.press(screen.getByRole('radio', { name: 'Español' }));
+  pickOption('Language', 'Español');
   fireEvent.press(screen.getByRole('button', { name: 'Save profile' }));
   await screen.findByText(
     'Could not save your profile. Your details and picture choice are kept. Try again.',
   );
   expect(onSaved).not.toHaveBeenCalled();
-  expect(screen.getByRole('radio', { name: 'Español' }).props.accessibilityState.checked).toBe(
-    true,
-  );
+  expect(screen.getByRole('button', { name: 'Language: Español' })).toBeTruthy();
   fireEvent.press(screen.getByRole('button', { name: 'Save profile' }));
   await waitFor(() => expect(onSaved).toHaveBeenCalled());
   expect(updateProfile).toHaveBeenLastCalledWith(
@@ -404,7 +423,7 @@ test('previews language immediately, keeps it after a failed save, and restores 
     </QueryClientProvider>,
   );
   expect(screen.getByText('Main navigation')).toBeTruthy();
-  fireEvent.press(screen.getByRole('radio', { name: 'Español' }));
+  pickOption('Language', 'Español');
   expect(screen.getByText('Navegación principal')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Guardar perfil' })).toBeTruthy();
   expect(updateProfile).not.toHaveBeenCalled();
@@ -455,12 +474,15 @@ test('keeps the previewed language after a successful save', async () => {
       <Preview />
     </QueryClientProvider>,
   );
-  fireEvent.press(screen.getByRole('radio', { name: 'Español' }));
+  pickOption('Language', 'Español');
   fireEvent.press(screen.getByRole('button', { name: 'Guardar perfil' }));
   await waitFor(() => expect(updateProfile).toHaveBeenCalled(), { timeout: 10000 });
-  await waitFor(() => expect(screen.queryByRole('radio', { name: 'Español' })).toBeNull(), {
-    timeout: 10000,
-  });
+  await waitFor(
+    () => expect(screen.queryByRole('button', { name: 'Idioma: Español' })).toBeNull(),
+    {
+      timeout: 10000,
+    },
+  );
   expect(screen.getByText('Navegación principal')).toBeTruthy();
   expect(updateProfile).toHaveBeenCalledWith(
     expect.anything(),

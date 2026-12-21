@@ -3,29 +3,26 @@ import { getTranslation } from '@/i18n/catalog';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import React from 'react';
 import { Controller, useForm, useWatch, type UseFormReturn } from 'react-hook-form';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { selectCopy, useLanguage } from '@/i18n/Language';
 import { useHardwareBack } from '@/hooks/useHardwareBack';
-import { ScreenHeader, screenContentStyle } from '@/components/ScreenHeader';
+import { AppAction } from '@/components/AppAction';
+import { Badge } from '@/components/Badge';
+import { PageHeader } from '@/components/PageHeader';
+import { screenContentStyle } from '@/components/ScreenHeader';
+import { SurfaceCard } from '@/components/SurfaceCard';
 import { TextField } from '@/components/TextField';
 import { getObjective } from '@/features/accounts/api';
 import type { Objective } from '@/features/accounts/schemas';
-import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
+import { sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
 
 import { nutritionApi } from '../api';
 import {
   emptyPercentages,
   hundredths,
+  macroGrams,
   nutritionDraftGoal,
   macroBudget,
   percentageTotal,
@@ -34,6 +31,7 @@ import {
   percentagesFromGoal,
   type MacroGoalValues,
 } from '../macroSplit';
+import { MacroDistribution, type MacroSlice } from './MacroDistribution';
 import { MacroSplitFields } from './MacroSplitFields';
 import { type NutritionGoal, type NutritionGoalInput } from '../schemas';
 
@@ -50,6 +48,7 @@ type NutritionGoalEditorProps = Readonly<{
   accountId: number;
   onClose: () => void;
   active?: boolean;
+  embedded?: boolean;
 }>;
 type NutritionGoalEditorViewProps = Readonly<{
   form: UseFormReturn<Values>;
@@ -62,6 +61,7 @@ type NutritionGoalEditorViewProps = Readonly<{
   saving: boolean;
   mutationFailed: boolean;
   validationError: string;
+  embedded: boolean;
   onClose: () => void;
   onRetry: () => void;
   onSave: () => void;
@@ -85,6 +85,25 @@ function savedGoalNote(
       ? `Guardado para ${objectivesEs[savedGoal.objective]}.`
       : `Saved for ${objectives[savedGoal.objective]}.`;
   return getTranslation(language)('nutrition.NutritionGoalEditor.savedWithoutAnObjective');
+}
+
+function liveMacroSlice(
+  values: Values,
+  mode: MacroMode,
+  field: 'protein' | 'carbohydrates' | 'fats',
+  factor: 4 | 9,
+): MacroSlice {
+  const raw = hundredths(values[field]);
+  const energy = hundredths(values.calories);
+  if (raw === undefined || raw > 99999999) return { grams: null, percent: null };
+  if (mode === 'percentages') {
+    const percent = raw / 100;
+    const grams = macroGrams(values.calories, values[field], factor) ?? null;
+    return { grams, percent };
+  }
+  const grams = raw / 100;
+  const percent = energy && energy <= 99999999 ? ((grams * factor) / (energy / 100)) * 100 : null;
+  return { grams, percent };
 }
 
 type NutritionGoalFormProps = Readonly<{
@@ -131,50 +150,73 @@ function NutritionGoalForm({
   const objectiveLabel = currentObjective
     ? selectCopy(language === 'es', objectivesEs[currentObjective], objectives[currentObjective])
     : getTranslation(language)('nutrition.NutritionGoalEditor.chooseAnObjectiveFirst');
+
+  const proteinSlice = liveMacroSlice(values, mode, 'protein', 4);
+  const carbsSlice = liveMacroSlice(values, mode, 'carbohydrates', 4);
+  const fatsSlice = liveMacroSlice(values, mode, 'fats', 9);
+
   return (
-    <>
-      <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>{objectiveLabel}</Text>
-      {note ? (
-        <Text style={[textStyles.body, { color: p['ink-muted'] }]}>
-          {note} {getTranslation(language)('nutrition.NutritionGoalEditor.reviewBeforeSaving')}
-        </Text>
-      ) : null}
-      <View style={[styles.calories, { backgroundColor: p['surface-200'] }]}>
-        <View style={styles.calorieCopy}>
-          <Text style={[textStyles.label, { color: p.ink }]}>
-            {getTranslation(language)('nutrition.NutritionGoalEditor.dailyCalories')}
-          </Text>
-          <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
-            {getTranslation(language)('nutrition.NutritionGoalEditor.kcalDay')}
-          </Text>
+    <View style={styles.formStack}>
+      <SurfaceCard style={styles.previewCard}>
+        <View style={styles.previewHeader}>
+          <Badge
+            tone={currentObjective ? 'brand' : 'warning'}
+            icon={currentObjective ? 'flag-outline' : 'alert-circle-outline'}
+            label={objectiveLabel}
+          />
+          {energy && !invalidCalories ? (
+            <Text style={[textStyles.label, styles.tabular, { color: p['brand-ink'] }]}>
+              {Math.round(energy / 100)} kcal
+            </Text>
+          ) : null}
         </View>
-        <Controller
-          control={form.control}
-          name="calories"
-          render={({ field: input }) => (
-            <TextField
-              accessibilityLabel={getTranslation(language)(
-                'nutrition.NutritionGoalEditor.dailyCalorieGoal',
-              )}
-              keyboardType="decimal-pad"
-              value={input.value}
-              editable={!saving}
-              onChangeText={input.onChange}
-              onBlur={input.onBlur}
-              invalid={Boolean(invalidCalories)}
-              containerStyle={styles.calorieInput}
-              inputStyle={styles.compactInput}
-            />
-          )}
-        />
-      </View>
-      {invalidCalories ? (
-        <Text style={[textStyles['body-sm'], { color: p.danger }]}>
-          {getTranslation(language)(
-            'nutrition.NutritionGoalEditor.enterDailyCaloriesFrom001To99999999WithUpToTwoDecimals',
-          )}
-        </Text>
-      ) : null}
+        <MacroDistribution protein={proteinSlice} carbohydrates={carbsSlice} fats={fatsSlice} />
+        {note ? (
+          <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+            {note} {getTranslation(language)('nutrition.NutritionGoalEditor.reviewBeforeSaving')}
+          </Text>
+        ) : null}
+      </SurfaceCard>
+
+      <SurfaceCard style={styles.caloriesCard}>
+        <View style={styles.calories}>
+          <View style={styles.calorieCopy}>
+            <Text style={[textStyles.label, { color: p.ink }]}>
+              {getTranslation(language)('nutrition.NutritionGoalEditor.dailyCalories')}
+            </Text>
+            <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+              {getTranslation(language)('nutrition.NutritionGoalEditor.kcalDay')}
+            </Text>
+          </View>
+          <Controller
+            control={form.control}
+            name="calories"
+            render={({ field: input }) => (
+              <TextField
+                accessibilityLabel={getTranslation(language)(
+                  'nutrition.NutritionGoalEditor.dailyCalorieGoal',
+                )}
+                keyboardType="decimal-pad"
+                value={input.value}
+                editable={!saving}
+                onChangeText={input.onChange}
+                onBlur={input.onBlur}
+                invalid={Boolean(invalidCalories)}
+                containerStyle={styles.calorieInput}
+                inputStyle={styles.compactInput}
+              />
+            )}
+          />
+        </View>
+        {invalidCalories ? (
+          <Text style={[textStyles['body-sm'], { color: p.danger }]}>
+            {getTranslation(language)(
+              'nutrition.NutritionGoalEditor.enterDailyCaloriesFrom001To99999999WithUpToTwoDecimals',
+            )}
+          </Text>
+        ) : null}
+      </SurfaceCard>
+
       <MacroSplitFields
         form={form}
         calories={calories}
@@ -182,6 +224,7 @@ function NutritionGoalForm({
         onModeChange={onModeChange}
         saving={saving}
       />
+
       {mode === 'percentages' && budget && !budget.overBudget && percentageTotal(values) !== 100 ? (
         <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
           {getTranslation(language)('nutrition.NutritionGoalEditor.percentagesMustTotal100ToSave')}
@@ -192,27 +235,18 @@ function NutritionGoalForm({
           {errorMessage}
         </Text>
       ) : null}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ disabled }}
+
+      <AppAction
+        variant="primary"
+        label={
+          saving
+            ? getTranslation(language)('nutrition.NutritionGoalEditor.saving')
+            : getTranslation(language)('nutrition.NutritionGoalEditor.saveGoal')
+        }
         disabled={disabled}
         onPress={onSave}
-        style={[
-          styles.action,
-          {
-            backgroundColor: p.brand,
-            borderRadius: radii['radius-pill'],
-            opacity: disabled ? 0.55 : 1,
-          },
-        ]}
-      >
-        <Text style={[textStyles.label, { color: p['on-brand'] }]}>
-          {saving
-            ? getTranslation(language)('nutrition.NutritionGoalEditor.saving')
-            : getTranslation(language)('nutrition.NutritionGoalEditor.saveGoal')}
-        </Text>
-      </Pressable>
-    </>
+      />
+    </View>
   );
 }
 
@@ -227,6 +261,7 @@ function NutritionGoalEditorView({
   saving,
   mutationFailed,
   validationError,
+  embedded,
   onClose,
   onRetry,
   onSave,
@@ -239,58 +274,68 @@ function NutritionGoalEditorView({
     errorMessage = getTranslation(language)(
       'nutrition.NutritionGoalEditor.couldNotSaveYourGoalTryAgain',
     );
+
+  const body = (
+    <>
+      {loading ? (
+        <Text style={[textStyles.body, { color: p.ink }]}>
+          {getTranslation(language)('nutrition.NutritionGoalEditor.loadingGoal')}
+        </Text>
+      ) : null}
+      {failed ? (
+        <SurfaceCard>
+          <Text accessibilityRole="alert" style={[textStyles.body, { color: p.danger }]}>
+            {getTranslation(language)(
+              'nutrition.NutritionGoalEditor.couldNotLoadYourNutritionGoal',
+            )}
+          </Text>
+          <AppAction
+            variant="neutral"
+            label={getTranslation(language)('nutrition.NutritionGoalEditor.retryLoadingGoal')}
+            onPress={onRetry}
+          />
+        </SurfaceCard>
+      ) : null}
+      {!loading && !failed ? (
+        <NutritionGoalForm
+          form={form}
+          mode={mode}
+          onModeChange={onModeChange}
+          currentObjective={currentObjective}
+          note={note}
+          errorMessage={errorMessage}
+          saving={saving}
+          onSave={onSave}
+        />
+      ) : null}
+    </>
+  );
+
+  if (embedded) return body;
+
+  const backText = savedGoal
+    ? getTranslation(language)('nutrition.NutritionGoalEditor.back')
+    : getTranslation(language)('nutrition.NutritionGoalEditor.setUpLater');
+
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: p['surface-100'] }]}>
+      <PageHeader
+        sticky
+        title={getTranslation(language)('nutrition.NutritionGoalEditor.nutritionGoal')}
+        onBack={onClose}
+        backLabel={backText}
+        navigationLabel={backText}
+        disabled={saving}
+      />
       <KeyboardAvoidingView
         style={styles.screen}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'web' ? undefined : 'padding'}
       >
         <ScrollView
           contentContainerStyle={[screenContentStyle, styles.content]}
           keyboardShouldPersistTaps="handled"
         >
-          <ScreenHeader
-            title={getTranslation(language)('nutrition.NutritionGoalEditor.nutritionGoal')}
-          >
-            <Pressable accessibilityRole="button" onPress={onClose} style={styles.action}>
-              <Text style={[textStyles.label, { color: p['brand-ink'] }]}>
-                {savedGoal
-                  ? getTranslation(language)('nutrition.NutritionGoalEditor.back')
-                  : getTranslation(language)('nutrition.NutritionGoalEditor.setUpLater')}
-              </Text>
-            </Pressable>
-          </ScreenHeader>
-          {loading ? (
-            <Text style={[textStyles.body, { color: p.ink }]}>
-              {getTranslation(language)('nutrition.NutritionGoalEditor.loadingGoal')}
-            </Text>
-          ) : null}
-          {failed ? (
-            <View style={styles.card}>
-              <Text accessibilityRole="alert" style={[textStyles.body, { color: p.danger }]}>
-                {getTranslation(language)(
-                  'nutrition.NutritionGoalEditor.couldNotLoadYourNutritionGoal',
-                )}
-              </Text>
-              <Pressable accessibilityRole="button" onPress={onRetry} style={styles.action}>
-                <Text style={[textStyles.label, { color: p['brand-ink'] }]}>
-                  {getTranslation(language)('nutrition.NutritionGoalEditor.retryLoadingGoal')}
-                </Text>
-              </Pressable>
-            </View>
-          ) : null}
-          {!loading && !failed ? (
-            <NutritionGoalForm
-              form={form}
-              mode={mode}
-              onModeChange={onModeChange}
-              currentObjective={currentObjective}
-              note={note}
-              errorMessage={errorMessage}
-              saving={saving}
-              onSave={onSave}
-            />
-          ) : null}
+          {body}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -305,6 +350,7 @@ function AccountNutritionGoalEditor({
   accountId,
   onClose,
   active = true,
+  embedded = false,
 }: NutritionGoalEditorProps) {
   const language = useLanguage();
   const cache = useQueryClient();
@@ -344,7 +390,7 @@ function AccountNutritionGoalEditor({
   useHardwareBack(() => {
     if (!mutation.isPending) onClose();
     return true;
-  }, active);
+  }, active && !embedded);
   const current = objective.data?.objective;
   function save(values: Values) {
     if (busy.current || mutation.isPending || !current) return;
@@ -388,6 +434,7 @@ function AccountNutritionGoalEditor({
       saving={mutation.isPending}
       mutationFailed={mutation.isError}
       validationError={validationError}
+      embedded={embedded}
       onClose={onClose}
       onRetry={() => {
         void query.refetch();
@@ -399,20 +446,27 @@ function AccountNutritionGoalEditor({
     />
   );
 }
+
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: {
-    gap: spacing['space-2'],
+    gap: spacing['space-4'],
     paddingTop: spacing['space-4'],
-    paddingBottom: spacing['space-4'],
+    paddingBottom: spacing['space-6'],
   },
-  card: { borderRadius: radii['radius-lg'], padding: spacing['space-4'], gap: spacing['space-3'] },
+  formStack: { gap: spacing['space-4'] },
+  previewCard: { gap: spacing['space-3'] },
+  previewHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing['space-2'],
+  },
+  caloriesCard: { gap: spacing['space-2'] },
   calories: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: spacing['space-3'],
-    borderRadius: radii['radius-md'],
     gap: spacing['space-3'],
   },
   calorieCopy: { gap: spacing['space-1'], flexShrink: 1 },
@@ -423,10 +477,5 @@ const styles = StyleSheet.create({
     textAlign: 'right',
     fontVariant: ['tabular-nums'],
   },
-  action: {
-    minHeight: sizes['tap-min'],
-    paddingHorizontal: spacing['space-2'],
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  tabular: { fontVariant: ['tabular-nums'] },
 });

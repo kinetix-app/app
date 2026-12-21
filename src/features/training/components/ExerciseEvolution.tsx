@@ -16,7 +16,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getAccount } from '@/features/accounts/api';
-import { usePalette } from '@/theme/tokens';
+import { SurfaceCard } from '@/components/SurfaceCard';
+import { spacing, textStyles, usePalette } from '@/theme/tokens';
 import { trainingApi } from '../api';
 import type { EvolutionDay } from '../schemas';
 import { Failure, IconButton, Loading } from './ui';
@@ -232,7 +233,7 @@ export function ExerciseEvolution({
   );
   const excludedSetsLabel = getTranslation(language)('training.someSetsExcluded_227c97');
   return (
-    <View style={{ gap: 12 }}>
+    <View style={{ gap: spacing['space-3'] }}>
       <ChartMetricSelector
         metrics={cardio ? cardioMetrics : gymMetrics}
         value={metric}
@@ -245,78 +246,90 @@ export function ExerciseEvolution({
           setSelected(null);
         }}
       />
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Text accessibilityRole="header" style={{ color: p.ink, fontSize: 20, fontWeight: '700' }}>
-          <MetricHeadline current={current} metric={metric} weight={weight} distance={distance} />
-        </Text>
-        <IconButton
-          icon="info"
-          label={es ? `Acerca de ${metricLabels[metric]}` : `About ${metricLabels[metric]}`}
-          onPress={() => setInfo(true)}
-          bare
-        />
-      </View>
-      {account.isPending || (query.isPending && !account.isError) ? <Loading /> : null}
-      {account.isError ? (
-        <Failure
-          error={account.error}
-          retry={() => {
-            void account.refetch();
-          }}
-        />
-      ) : null}
-      {query.isError ? (
-        <Failure
-          error={query.error}
-          retry={() => {
-            void query.refetch();
-          }}
-        />
-      ) : null}
-      {current ? (
-        <Text style={{ color: p['ink-muted'] }}>
-          {current.date}
-          {metric === 'volume' && current.volume_partial ? excludedSetsLabel : ''}
-        </Text>
-      ) : null}
-      {query.data ? (
-        <EvolutionGraph
-          testID="exercise-evolution-chart"
-          points={visible.map((day) => ({
-            date: day.date,
-            value: Number(day[metric]),
-            label: value(day, metric, weight, distance),
-          }))}
-          emptyState={
-            query.isError
-              ? undefined
-              : { title: emptyMessage(all.length > 0, history.length > 0, es) }
-          }
-          selected={selected}
-          onSelect={setSelected}
-          formatAxis={(amount, showUnit) =>
-            amount.toFixed(axisPrecision(metric)) +
-            (showUnit ? ` ${metricUnit(metric, weight, distance)}` : '')
-          }
-          opacity={opacity}
-        />
-      ) : null}
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        {([1, 3, 6, 12, 'All'] as Range[]).map((r) => (
-          <AnimatedTextSelector
-            key={r}
-            label={rangeLabel(r, es)}
-            selected={range === r}
-            role="button"
-            reduceMotion={reduceMotion}
-            onPress={() => {
-              animate();
-              setRange(r);
-              setSelected(null);
+      <SurfaceCard style={{ gap: spacing['space-3'] }}>
+        <View
+          style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+        >
+          <Text
+            accessibilityRole="header"
+            style={[textStyles['title-lg'], { color: p.ink, fontVariant: ['tabular-nums'] }]}
+          >
+            <MetricHeadline current={current} metric={metric} weight={weight} distance={distance} />
+          </Text>
+          <IconButton
+            icon="info"
+            label={es ? `Acerca de ${metricLabels[metric]}` : `About ${metricLabels[metric]}`}
+            onPress={() => setInfo(true)}
+            bare
+          />
+        </View>
+        {account.isPending || (query.isPending && !account.isError) ? <Loading /> : null}
+        {account.isError ? (
+          <Failure
+            error={account.error}
+            retry={() => {
+              void account.refetch();
             }}
           />
-        ))}
-      </View>
+        ) : null}
+        {query.isError ? (
+          <Failure
+            error={query.error}
+            retry={() => {
+              void query.refetch();
+            }}
+          />
+        ) : null}
+        {current ? (
+          <Text
+            style={[
+              textStyles['body-sm'],
+              { color: p['ink-muted'], fontVariant: ['tabular-nums'] },
+            ]}
+          >
+            {current.date}
+            {metric === 'volume' && current.volume_partial ? excludedSetsLabel : ''}
+          </Text>
+        ) : null}
+        {query.data ? (
+          <EvolutionGraph
+            testID="exercise-evolution-chart"
+            points={visible.map((day) => ({
+              date: day.date,
+              value: Number(day[metric]),
+              label: value(day, metric, weight, distance),
+            }))}
+            emptyState={
+              query.isError
+                ? undefined
+                : { title: emptyMessage(all.length > 0, history.length > 0, es) }
+            }
+            selected={selected}
+            onSelect={setSelected}
+            formatAxis={(amount, showUnit) =>
+              amount.toFixed(axisPrecision(metric)) +
+              (showUnit ? ` ${metricUnit(metric, weight, distance)}` : '')
+            }
+            opacity={opacity}
+          />
+        ) : null}
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          {([1, 3, 6, 12, 'All'] as Range[]).map((r) => (
+            <AnimatedTextSelector
+              key={r}
+              label={rangeLabel(r, es)}
+              selected={range === r}
+              role="button"
+              reduceMotion={reduceMotion}
+              onPress={() => {
+                animate();
+                setRange(r);
+                setSelected(null);
+              }}
+            />
+          ))}
+        </View>
+      </SurfaceCard>
       <MetricInfoSheet
         visible={info}
         onClose={() => setInfo(false)}
@@ -376,6 +389,8 @@ function MetricInfoSheet({
             style={{
               maxHeight: '100%',
               backgroundColor: p['surface-200'],
+              borderTopWidth: 1,
+              borderTopColor: p.line,
               padding: 20,
               borderTopLeftRadius: 20,
               borderTopRightRadius: 20,

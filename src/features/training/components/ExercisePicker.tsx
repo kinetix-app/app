@@ -17,7 +17,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppAction } from '@/components/AppAction';
 import { Badge } from '@/components/Badge';
 import { IconButton } from '@/components/IconButton';
@@ -50,7 +50,6 @@ export function ExercisePicker({
   const p = usePalette();
   const language = useLanguage();
   const t = getTranslation(language);
-  const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const submitting = useRef(false);
   const list = useRef<FlatList<ExerciseSummary>>(null);
@@ -203,7 +202,7 @@ export function ExercisePicker({
       <SafeAreaView style={[ui.screen, { backgroundColor: p['surface-100'] }]}>
         <KeyboardAvoidingView
           style={ui.screen}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={Platform.OS === 'web' ? undefined : 'padding'}
         >
           {mode === 'create' ? (
             <CustomExerciseForm
@@ -287,7 +286,7 @@ export function ExercisePicker({
               <ExerciseSelectionAction
                 count={selection.length}
                 hidden={filterOpen || detailId !== null}
-                bottom={insets.bottom}
+                bottom={0}
                 adding={adding}
                 addError={addError}
                 onSubmit={() => void submit()}

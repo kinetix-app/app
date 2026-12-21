@@ -50,9 +50,9 @@ export function TrainingWorkspace({
   const [jamError, setJamError] = useState('');
   const [editing, setEditing] = useState<number | 'new' | null>(null);
   useEffect(() => {
-    onEditingChange?.(editing !== null);
+    onEditingChange?.(editing !== null || jamView !== null);
     return () => onEditingChange?.(false);
-  }, [editing, onEditingChange]);
+  }, [editing, jamView, onEditingChange]);
   const [actions, setActions] = useState<{
     item: RoutineSummary;
     restoreFocus: () => void;
@@ -267,7 +267,10 @@ export function TrainingWorkspace({
     );
   }
   return (
-    <SafeAreaView style={[ui.screen, { backgroundColor: p['surface-100'] }]}>
+    <SafeAreaView
+      edges={['top', 'left', 'right']}
+      style={[ui.screen, { backgroundColor: p['surface-100'] }]}
+    >
       <FlatList
         aria-hidden={Boolean(actions)}
         accessibilityElementsHidden={Boolean(actions)}

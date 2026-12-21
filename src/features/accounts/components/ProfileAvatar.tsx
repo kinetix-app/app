@@ -3,14 +3,13 @@ import { useLanguage } from '@/i18n/Language';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { radii, spacing, textStyles, usePalette } from '@/theme/tokens';
+import { radii, textStyles, usePalette } from '@/theme/tokens';
 import { getProfilePicture } from '../api';
 import { profilePicturePath, type Account } from '../schemas';
-import { SetupButton } from './SetupUI';
 
 /**
- * `compact` is for header-sized avatars: it adds a brand ring and omits the inline retry,
- * falling back to the initial.
+ * `compact` is for header-sized avatars: it adds a brand ring.
+ * If loading fails, falls back cleanly to the initial placeholder.
  */
 type ProfileAvatarProps = Readonly<{
   account: Account;
@@ -36,6 +35,7 @@ export function ProfileAvatar({ account, preview, size = 112, compact }: Profile
   const p = usePalette();
   const language = useLanguage();
   const [decoded, setDecoded] = useState<{ blob: Blob; uri?: string; failed?: boolean }>();
+  const [failedUri, setFailedUri] = useState<string | null>(null);
   const privatePhoto = account.profile.picture_url === profilePicturePath && !preview;
   const photo = useQuery({
     queryKey: ['accounts', account.id, 'picture', account.profile.updated_at],
@@ -65,13 +65,17 @@ export function ProfileAvatar({ account, preview, size = 112, compact }: Profile
     photo.data,
     account.profile.picture_url,
   );
-  const failed = photo.isError || (decoded?.blob === photo.data && decoded?.failed);
+  const failed =
+    photo.isError ||
+    (decoded?.blob === photo.data && decoded?.failed) ||
+    Boolean(uri && failedUri === uri);
   let picture: React.ReactNode;
-  if (uri) {
+  if (uri && !failed) {
     picture = (
       <Image
         accessibilityLabel={getTranslation(language)('accountsUi.profile_picture')}
         source={{ uri }}
+        onError={() => setFailedUri(uri)}
         style={{ width: '100%', height: '100%' }}
       />
     );
@@ -93,35 +97,19 @@ export function ProfileAvatar({ account, preview, size = 112, compact }: Profile
     );
   }
   return (
-    <View style={{ alignItems: 'center', gap: spacing['space-2'] }}>
-      <View
-        style={{
-          width: size,
-          height: size,
-          borderRadius: radii['radius-pill'],
-          backgroundColor: p['brand-soft'],
-          alignItems: 'center',
-          justifyContent: 'center',
-          overflow: 'hidden',
-          ...(compact ? { borderWidth: 2, borderColor: p.brand } : null),
-        }}
-      >
-        {picture}
-      </View>
-      {privatePhoto && failed && !compact ? (
-        <>
-          <Text accessibilityRole="alert" style={{ color: p.danger }}>
-            {getTranslation(language)('accountsUi.could_not_load_your_picture')}
-          </Text>
-          <SetupButton
-            title={getTranslation(language)('accountsUi.retry_picture')}
-            secondary
-            onPress={() => {
-              void photo.refetch();
-            }}
-          />
-        </>
-      ) : null}
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: radii['radius-pill'],
+        backgroundColor: p['brand-soft'],
+        alignItems: 'center',
+        justifyContent: 'center',
+        overflow: 'hidden',
+        ...(compact ? { borderWidth: 2, borderColor: p.brand } : null),
+      }}
+    >
+      {picture}
     </View>
   );
 }

@@ -120,10 +120,10 @@ function MinimizedWorkoutCard({
   return (
     <SafeAreaView
       pointerEvents="box-none"
-      edges={['bottom']}
+      edges={inFlow ? [] : ['bottom']}
       style={
         inFlow
-          ? { paddingHorizontal: spacing['space-4'], paddingBottom: spacing['space-4'] }
+          ? { paddingHorizontal: spacing['space-4'], paddingBottom: spacing['space-2'] }
           : {
               position: 'absolute',
               bottom: spacing['space-4'],

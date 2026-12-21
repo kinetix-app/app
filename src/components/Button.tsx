@@ -12,7 +12,7 @@ export function Button({
   accessibilityLabel,
   tone,
   icon,
-  shape = 'pill',
+  shape = 'rounded',
 }: Readonly<{
   title: string;
   onPress: () => void;

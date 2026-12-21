@@ -7,13 +7,14 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { inboxApi } from './api';
 import type { Notification } from './schemas';
 import { useLanguage } from '@/i18n/Language';
-import { Button, IconButton } from '@/features/training/components/ui';
+import { AppAction } from '@/components/AppAction';
+import { PageHeader } from '@/components/PageHeader';
+import { IconButton } from '@/features/training/components/ui';
 import { PersonScreen } from '@/features/friends';
 import { CommentsScreen } from '@/features/feed/components/CommentsScreen';
 import { LeaguesScreen } from '@/features/leagues';
 import { DirectInvitationDetail } from '@/features/leagues/components/DirectInvitations';
 import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
-import { ScreenHeader } from '@/components/ScreenHeader';
 
 function notificationTime(value: string, es: boolean) {
   const date = new Date(value);
@@ -34,13 +35,23 @@ const eventIcons: Record<string, React.ComponentProps<typeof Feather>['name']> =
   jam: 'users',
 };
 
-export function NotificationInbox({ accountId }: { accountId: number }) {
+export function NotificationInbox({
+  accountId,
+  onVisibleChange,
+}: {
+  accountId: number;
+  onVisibleChange?: (visible: boolean) => void;
+}) {
   const es = useLanguage() === 'es';
   const p = usePalette();
   const cache = useQueryClient();
   const key = ['notifications', accountId];
   const [visible, setVisible] = useState(false);
   const [target, setTarget] = useState<Notification | null>(null);
+  useEffect(() => {
+    onVisibleChange?.(visible);
+    return () => onVisibleChange?.(false);
+  }, [visible, onVisibleChange]);
   useEffect(() => {
     const open = (url: string | null | undefined) => {
       if (!url) return;
@@ -171,177 +182,186 @@ export function NotificationInbox({ accountId }: { accountId: number }) {
             <DirectInvitationDetail accountId={accountId} id={target.target_id} onBack={back} />
           ) : target?.kind === 'league' || target?.kind === 'league_accepted' ? (
             <>
-              <Button title={es ? 'Volver' : 'Back'} onPress={back} />
+              <PageHeader
+                sticky
+                title={es ? 'Liga' : 'League'}
+                onBack={back}
+                backLabel={es ? 'Volver' : 'Back'}
+                navigationLabel={es ? 'Volver' : 'Back'}
+              />
               <LeaguesScreen accountId={accountId} initialLeagueId={target.target_id} />
             </>
           ) : (
-            <View style={{ flex: 1, padding: spacing['space-4'], gap: spacing['space-3'] }}>
-              <ScreenHeader
+            <View style={{ flex: 1 }}>
+              <PageHeader
+                sticky
                 title={es ? 'Notificaciones' : 'Notifications'}
-                leading={
-                  <IconButton
-                    icon="arrow-left"
-                    label={es ? 'Volver' : 'Back'}
-                    onPress={() => {
-                      setVisible(false);
-                      setTarget(null);
-                    }}
-                  />
-                }
-              />
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: spacing['space-3'],
+                onBack={() => {
+                  setVisible(false);
+                  setTarget(null);
                 }}
-              >
-                <Text style={[textStyles['body-sm'], { flex: 1, color: p['ink-muted'] }]}>
-                  {count.data
-                    ? es
-                      ? `${count.data} sin leer`
-                      : `${count.data} unread`
-                    : es
-                      ? 'Estás al día'
-                      : "You're all caught up"}
-                </Text>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={es ? 'Marcar todas como leídas' : 'Mark all as read'}
-                  accessibilityState={{ disabled: read.isPending || !count.data }}
-                  style={({ pressed }) => ({
-                    minHeight: sizes['tap-min'],
-                    justifyContent: 'center',
-                    opacity: pressed || !count.data ? 0.5 : 1,
-                  })}
-                  disabled={read.isPending || !count.data}
-                  onPress={() => read.mutate(null)}
-                >
-                  <Text style={[textStyles.label, { color: p.brand }]}>
-                    {es ? 'Marcar todas' : 'Mark all as read'}
-                  </Text>
-                </Pressable>
-              </View>
-              {read.isError && (
-                <Text accessibilityRole="alert" style={{ color: p.danger }}>
-                  {es
-                    ? 'No se pudo marcar como leído. Inténtalo otra vez.'
-                    : 'Could not mark as read. Please try again.'}
-                </Text>
-              )}
-              {target && (
-                <Text style={{ color: p.ink }}>
-                  {es
-                    ? 'Este contenido ya no está disponible.'
-                    : 'This content is no longer available.'}
-                </Text>
-              )}
-              {inbox.isPending ? (
-                <ActivityIndicator />
-              ) : inbox.isError ? (
-                <Button
-                  title={es ? 'Error al cargar. Reintentar' : 'Could not load. Retry'}
-                  onPress={() => void inbox.refetch()}
-                />
-              ) : (
-                <FlatList
-                  data={inbox.data?.pages.flat() ?? []}
-                  keyExtractor={(item) => String(item.id)}
-                  refreshing={inbox.isRefetching}
-                  onRefresh={() => void inbox.refetch()}
-                  onEndReached={() => {
-                    if (inbox.hasNextPage && !inbox.isFetchingNextPage) void inbox.fetchNextPage();
+                backLabel={es ? 'Volver' : 'Back'}
+                navigationLabel={es ? 'Volver' : 'Back'}
+              />
+              <View style={{ flex: 1, padding: spacing['space-4'], gap: spacing['space-3'] }}>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: spacing['space-3'],
                   }}
-                  ListEmptyComponent={
-                    <View
-                      style={{
-                        alignItems: 'center',
-                        paddingVertical: spacing['space-12'],
-                        gap: spacing['space-4'],
-                      }}
-                    >
-                      <Feather name="bell" size={32} color={p['ink-muted']} />
-                      <Text style={[textStyles['title-md'], { color: p.ink }]}>
-                        {es ? 'Todo al día' : 'All caught up'}
-                      </Text>
-                      <Text
-                        style={[textStyles.body, { color: p['ink-muted'], textAlign: 'center' }]}
+                >
+                  <Text style={[textStyles['body-sm'], { flex: 1, color: p['ink-muted'] }]}>
+                    {count.data
+                      ? es
+                        ? `${count.data} sin leer`
+                        : `${count.data} unread`
+                      : es
+                        ? 'Estás al día'
+                        : "You're all caught up"}
+                  </Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={es ? 'Marcar todas como leídas' : 'Mark all as read'}
+                    accessibilityState={{ disabled: read.isPending || !count.data }}
+                    style={({ pressed }) => ({
+                      minHeight: sizes['tap-min'],
+                      justifyContent: 'center',
+                      opacity: pressed || !count.data ? 0.5 : 1,
+                    })}
+                    disabled={read.isPending || !count.data}
+                    onPress={() => read.mutate(null)}
+                  >
+                    <Text style={[textStyles.label, { color: p.brand }]}>
+                      {es ? 'Marcar todas' : 'Mark all as read'}
+                    </Text>
+                  </Pressable>
+                </View>
+                {read.isError && (
+                  <Text accessibilityRole="alert" style={{ color: p.danger }}>
+                    {es
+                      ? 'No se pudo marcar como leído. Inténtalo otra vez.'
+                      : 'Could not mark as read. Please try again.'}
+                  </Text>
+                )}
+                {target && (
+                  <Text style={{ color: p.ink }}>
+                    {es
+                      ? 'Este contenido ya no está disponible.'
+                      : 'This content is no longer available.'}
+                  </Text>
+                )}
+                {inbox.isPending ? (
+                  <ActivityIndicator />
+                ) : inbox.isError ? (
+                  <AppAction
+                    label={es ? 'Error al cargar. Reintentar' : 'Could not load. Retry'}
+                    variant="neutral"
+                    onPress={() => void inbox.refetch()}
+                  />
+                ) : (
+                  <FlatList
+                    data={inbox.data?.pages.flat() ?? []}
+                    keyExtractor={(item) => String(item.id)}
+                    refreshing={inbox.isRefetching}
+                    onRefresh={() => void inbox.refetch()}
+                    onEndReached={() => {
+                      if (inbox.hasNextPage && !inbox.isFetchingNextPage)
+                        void inbox.fetchNextPage();
+                    }}
+                    ListEmptyComponent={
+                      <View
+                        style={{
+                          alignItems: 'center',
+                          paddingVertical: spacing['space-12'],
+                          gap: spacing['space-4'],
+                        }}
                       >
-                        {es
-                          ? 'Aquí verás las novedades de tus amigos y tu actividad.'
-                          : 'Updates from your friends and activity will appear here.'}
-                      </Text>
-                    </View>
-                  }
-                  renderItem={({ item }) => (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`${item.actor_name ?? (es ? 'Una persona' : 'Someone')} ${events[item.kind] ?? item.kind}. ${item.read_at ? (es ? 'Leída' : 'Read') : es ? 'Sin leer' : 'Unread'}`}
-                      accessibilityState={{ disabled: read.isPending }}
-                      style={({ pressed }) => ({
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: spacing['space-3'],
-                        padding: spacing['space-4'],
-                        marginBottom: spacing['space-2'],
-                        borderRadius: radii['radius-lg'],
-                        backgroundColor: pressed
-                          ? p['surface-300']
-                          : !item.read_at
-                            ? p['surface-200']
-                            : p['surface-100'],
-                        opacity: read.isPending ? 0.6 : 1,
-                      })}
-                      disabled={read.isPending}
-                      onPress={() => read.mutate(item)}
-                    >
-                      <View style={{ alignSelf: 'flex-start' }}>
-                        <InitialAvatar name={item.actor_name} size={sizes['control-height']} />
-                        <View
-                          style={{
-                            position: 'absolute',
-                            bottom: -spacing['space-1'],
-                            right: -spacing['space-1'],
-                            padding: spacing['space-1'],
-                            borderRadius: radii['radius-pill'],
-                            backgroundColor: p['surface-300'],
-                          }}
+                        <Feather name="bell" size={32} color={p['ink-muted']} />
+                        <Text style={[textStyles['title-md'], { color: p.ink }]}>
+                          {es ? 'Todo al día' : 'All caught up'}
+                        </Text>
+                        <Text
+                          style={[textStyles.body, { color: p['ink-muted'], textAlign: 'center' }]}
                         >
-                          <Feather
-                            name={eventIcons[item.kind] ?? 'bell'}
-                            size={14}
-                            color={p.brand}
-                          />
+                          {es
+                            ? 'Aquí verás las novedades de tus amigos y tu actividad.'
+                            : 'Updates from your friends and activity will appear here.'}
+                        </Text>
+                      </View>
+                    }
+                    renderItem={({ item }) => (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`${item.actor_name ?? (es ? 'Una persona' : 'Someone')} ${events[item.kind] ?? item.kind}. ${item.read_at ? (es ? 'Leída' : 'Read') : es ? 'Sin leer' : 'Unread'}`}
+                        accessibilityState={{ disabled: read.isPending }}
+                        style={({ pressed }) => ({
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: spacing['space-3'],
+                          padding: spacing['space-4'],
+                          marginBottom: spacing['space-2'],
+                          borderRadius: radii['radius-lg'],
+                          borderWidth: 1,
+                          borderColor: p.line,
+                          backgroundColor: pressed
+                            ? p['surface-300']
+                            : !item.read_at
+                              ? p['surface-200']
+                              : p['surface-100'],
+                          opacity: read.isPending ? 0.6 : 1,
+                        })}
+                        disabled={read.isPending}
+                        onPress={() => read.mutate(item)}
+                      >
+                        <View style={{ alignSelf: 'flex-start' }}>
+                          <InitialAvatar name={item.actor_name} size={sizes['control-height']} />
+                          <View
+                            style={{
+                              position: 'absolute',
+                              bottom: -spacing['space-1'],
+                              right: -spacing['space-1'],
+                              padding: spacing['space-1'],
+                              borderRadius: radii['radius-pill'],
+                              backgroundColor: p['surface-300'],
+                            }}
+                          >
+                            <Feather
+                              name={eventIcons[item.kind] ?? 'bell'}
+                              size={14}
+                              color={p.brand}
+                            />
+                          </View>
                         </View>
-                      </View>
-                      <View style={{ flex: 1, gap: spacing['space-1'] }}>
-                        <Text style={[textStyles.body, { color: p.ink }]}>
-                          <Text style={{ fontWeight: '700' }}>
-                            {item.actor_name ?? (es ? 'Una persona' : 'Someone')}
-                          </Text>{' '}
-                          {events[item.kind] ?? item.kind}
-                        </Text>
-                        <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
-                          {notificationTime(item.created_at, es)}
-                        </Text>
-                      </View>
-                      {!item.read_at ? (
-                        <View
-                          style={{
-                            width: spacing['space-2'],
-                            height: spacing['space-2'],
-                            borderRadius: radii['radius-pill'],
-                            backgroundColor: p.brand,
-                          }}
-                        />
-                      ) : (
-                        <Feather name="chevron-right" size={16} color={p['ink-muted']} />
-                      )}
-                    </Pressable>
-                  )}
-                />
-              )}
+                        <View style={{ flex: 1, gap: spacing['space-1'] }}>
+                          <Text style={[textStyles.body, { color: p.ink }]}>
+                            <Text style={{ fontWeight: '700' }}>
+                              {item.actor_name ?? (es ? 'Una persona' : 'Someone')}
+                            </Text>{' '}
+                            {events[item.kind] ?? item.kind}
+                          </Text>
+                          <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+                            {notificationTime(item.created_at, es)}
+                          </Text>
+                        </View>
+                        {!item.read_at ? (
+                          <View
+                            style={{
+                              width: spacing['space-2'],
+                              height: spacing['space-2'],
+                              borderRadius: radii['radius-pill'],
+                              backgroundColor: p.brand,
+                            }}
+                          />
+                        ) : (
+                          <Feather name="chevron-right" size={16} color={p['ink-muted']} />
+                        )}
+                      </Pressable>
+                    )}
+                  />
+                )}
+              </View>
             </View>
           )}
         </SafeAreaView>

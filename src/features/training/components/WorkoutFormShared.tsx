@@ -10,13 +10,14 @@ import {
   type FieldValues,
 } from 'react-hook-form';
 import { BackHandler, Keyboard, Modal, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { AppAction } from '@/components/AppAction';
 import { TextField } from '@/components/TextField';
 import { spacing, textStyles, usePalette } from '@/theme/tokens';
 import { cardioInput, type CardioValues } from '../cardio';
 import { validWeight, type ExerciseSummary, type WeightUnit } from '../schemas';
 import DraggableFlatList from './ExerciseDragList';
 import { SetFields } from './SetFields';
-import { Button, Failure, ui } from './ui';
+import { Failure, ui } from './ui';
 import { WorkoutExerciseCard, WorkoutExerciseSummary } from './WorkoutEditor';
 
 export type EditableDraftSet = CardioValues & {
@@ -243,7 +244,11 @@ export function DiscardEditsModal({
       >
         <View
           accessibilityViewIsModal
-          style={[ui.card, styles.modalCard, { backgroundColor: p['surface-200'] }]}
+          style={[
+            ui.card,
+            styles.modalCard,
+            { backgroundColor: p['surface-200'], borderWidth: 1, borderColor: p.line },
+          ]}
         >
           <Text accessibilityRole="alert" style={[ui.heading, { color: p.ink }]}>
             {t('training.discardYourUnsavedChanges_ec01af')}
@@ -251,8 +256,12 @@ export function DiscardEditsModal({
           <Text style={{ color: p['ink-muted'] }}>
             {t('training.yourChangesHaveNotBeenSaved_5fa8fc')}
           </Text>
-          <Button title={t('training.keepEditing_ba7ea4')} onPress={onKeepEditing} secondary />
-          <Button title={t('training.discard_671592')} onPress={onDiscard} tone="danger" />
+          <AppAction
+            variant="neutral"
+            label={t('training.keepEditing_ba7ea4')}
+            onPress={onKeepEditing}
+          />
+          <AppAction variant="danger" label={t('training.discard_671592')} onPress={onDiscard} />
         </View>
       </View>
     </Modal>
@@ -410,11 +419,12 @@ export function EditableExercisesList<T extends ExercisesFormValues>({
       }}
       ListFooterComponent={
         <View style={ui.gap}>
-          <Button
-            title={getTranslation(language)('training.addExercise_89dbcf')}
+          <AppAction
+            variant="positive"
+            icon="add"
+            label={getTranslation(language)('training.addExercise_89dbcf')}
             onPress={() => setPicker(true)}
             disabled={disabled || fields.length >= 500}
-            tone="positive"
           />
           {rootError ? (
             <Text accessibilityRole="alert" style={{ color: p.danger }}>

@@ -3,12 +3,24 @@ import { getTranslation } from '@/i18n/catalog';
 import { Feather } from '@expo/vector-icons';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import React from 'react';
-import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Animated,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { selectCopy, useLanguage } from '@/i18n/Language';
+import { AppAction } from '@/components/AppAction';
 import { CalendarGrid } from '@/components/CalendarGrid';
-import { ScreenHeader, screenContentStyle } from '@/components/ScreenHeader';
+import { PageHeader } from '@/components/PageHeader';
+import { screenContentStyle } from '@/components/ScreenHeader';
 import { TextField } from '@/components/TextField';
 import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
 
@@ -213,143 +225,174 @@ export function NutritionDiaryScreen({
   }
 
   return (
-    <SafeAreaView style={[styles.screen, { backgroundColor: p['surface-100'] }]}>
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <View style={[screenContentStyle, styles.content]}>
-          <ScreenHeader
-            title={getTranslation(language)('nutrition.NutritionDiaryScreen.nutrition')}
-            leading={
-              onBack ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={getTranslation(language)(
-                    'nutrition.NutritionDiaryScreen.backToFeed',
-                  )}
-                  onPress={onBack}
-                  style={({ pressed }) => [
-                    styles.backButton,
-                    { backgroundColor: p['surface-300'], opacity: pressed ? 0.55 : 1 },
-                  ]}
-                >
-                  <Feather name="arrow-left" size={24} color={p.ink} />
-                </Pressable>
-              ) : undefined
-            }
-          >
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={getTranslation(language)(
-                'nutrition.NutritionDiaryScreen.openCalendar',
-              )}
-              onPress={openCalendar}
-              style={styles.dateButton}
-            >
-              <Text style={[textStyles.label, { color: p['ink-muted'] }]}>
-                {selected.isToday
-                  ? getTranslation(language)('nutrition.NutritionDiaryScreen.today')
-                  : `${selected.weekday}, ${selected.month} ${selected.day}, ${dateFromId(selectedDay).getFullYear()}`}
-              </Text>
-              <Feather name="calendar" size={18} color={p['ink-muted']} />
-            </Pressable>
-          </ScreenHeader>
-
-          <View
-            accessibilityRole="tablist"
+    <SafeAreaView
+      edges={['top', 'left', 'right']}
+      style={[styles.screen, { backgroundColor: p['surface-100'] }]}
+    >
+      <PageHeader
+        sticky
+        title={getTranslation(language)('nutrition.NutritionDiaryScreen.nutrition')}
+        onBack={onBack}
+        backLabel={
+          onBack ? getTranslation(language)('nutrition.NutritionDiaryScreen.backToFeed') : undefined
+        }
+        navigationLabel={onBack ? selectCopy(language === 'es', 'Inicio', 'Feed') : undefined}
+        actions={
+          <Pressable
+            accessibilityRole="button"
             accessibilityLabel={getTranslation(language)(
-              'nutrition.NutritionDiaryScreen.nutritionWeek',
+              'nutrition.NutritionDiaryScreen.openCalendar',
             )}
-            style={styles.weekNavigation}
+            onPress={openCalendar}
+            style={({ pressed }) => [
+              styles.dateButton,
+              {
+                backgroundColor: p['surface-300'],
+                borderColor: p['line-strong'],
+                opacity: pressed ? 0.7 : 1,
+              },
+            ]}
           >
-            <Pressable
-              accessibilityRole="button"
+            <Text style={[textStyles.label, { color: p.ink }]}>
+              {selected.isToday
+                ? getTranslation(language)('nutrition.NutritionDiaryScreen.today')
+                : `${selected.weekday}, ${selected.month} ${selected.day}, ${dateFromId(selectedDay).getFullYear()}`}
+            </Text>
+            <Feather name="calendar" size={16} color={p['ink-muted']} />
+          </Pressable>
+        }
+      />
+      <KeyboardAvoidingView
+        style={styles.screen}
+        behavior={Platform.OS === 'web' ? undefined : 'padding'}
+      >
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={[screenContentStyle, styles.content]}>
+            <View
+              accessibilityRole="tablist"
               accessibilityLabel={getTranslation(language)(
-                'nutrition.NutritionDiaryScreen.previousWeek',
+                'nutrition.NutritionDiaryScreen.nutritionWeek',
               )}
-              accessibilityState={{ disabled: isWeekAnimating }}
-              disabled={isWeekAnimating}
-              onPress={() => changeWeek(-1)}
-              style={({ pressed }) => [styles.weekNavButton, pressed && styles.pressed]}
+              style={styles.weekNavigation}
             >
-              <Feather name="chevron-left" size={24} color={p['ink-muted']} />
-            </Pressable>
-            <Animated.View style={styles.weekStrip}>
-              <View style={styles.weekdayRow}>
-                {week.map((day) => {
-                  const isSelected = day.id === selectedDay;
-                  return (
-                    <Text
-                      key={day.weekday}
-                      style={[
-                        textStyles.caption,
-                        { color: isSelected ? p['brand-ink'] : p['ink-muted'] },
-                      ]}
-                    >
-                      {day.weekday}
-                    </Text>
-                  );
-                })}
-              </View>
-              <Animated.View
-                style={[styles.weekNumberRow, { transform: [{ translateX: weekTranslate }] }]}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={getTranslation(language)(
+                  'nutrition.NutritionDiaryScreen.previousWeek',
+                )}
+                accessibilityState={{ disabled: isWeekAnimating }}
+                disabled={isWeekAnimating}
+                onPress={() => changeWeek(-1)}
+                style={({ pressed }) => [styles.weekNavButton, pressed && styles.pressed]}
               >
-                {week.map((day) => {
-                  const isSelected = day.id === selectedDay;
-                  return (
-                    <Pressable
-                      key={day.id}
-                      accessibilityRole="tab"
-                      accessibilityLabel={`${day.weekday} ${day.month} ${day.day}${day.isToday ? getTranslation(language)('nutrition.NutritionDiaryScreen.today2') : ''}`}
-                      accessibilityState={{ selected: isSelected }}
-                      onPress={() => {
-                        setSelectedDay(day.id);
-                        setEditingMeal(null);
-                        setDraftAmounts({});
-                      }}
-                      style={({ pressed }) => [styles.dayButton, pressed && styles.pressed]}
-                    >
-                      <View
+                <Feather name="chevron-left" size={24} color={p['ink-muted']} />
+              </Pressable>
+              <Animated.View style={styles.weekStrip}>
+                <View style={styles.weekdayRow}>
+                  {week.map((day) => {
+                    const isSelected = day.id === selectedDay;
+                    return (
+                      <Text
+                        key={day.weekday}
                         style={[
-                          styles.dayNumber,
-                          isSelected && { borderColor: p.brand, borderWidth: 2 },
-                          day.isToday &&
-                            !isSelected && { borderColor: `${p.brand}66`, borderWidth: 2 },
+                          textStyles.caption,
+                          { color: isSelected ? p['brand-ink'] : p['ink-muted'] },
                         ]}
                       >
-                        <Text
+                        {day.weekday}
+                      </Text>
+                    );
+                  })}
+                </View>
+                <Animated.View
+                  style={[styles.weekNumberRow, { transform: [{ translateX: weekTranslate }] }]}
+                >
+                  {week.map((day) => {
+                    const isSelected = day.id === selectedDay;
+                    return (
+                      <Pressable
+                        key={day.id}
+                        accessibilityRole="tab"
+                        accessibilityLabel={`${day.weekday} ${day.month} ${day.day}${day.isToday ? getTranslation(language)('nutrition.NutritionDiaryScreen.today2') : ''}`}
+                        accessibilityState={{ selected: isSelected }}
+                        onPress={() => {
+                          setSelectedDay(day.id);
+                          setEditingMeal(null);
+                          setDraftAmounts({});
+                        }}
+                        style={({ pressed }) => [styles.dayButton, pressed && styles.pressed]}
+                      >
+                        <View
                           style={[
-                            textStyles.label,
-                            { color: isSelected || day.isToday ? p['brand-ink'] : p.ink },
+                            styles.dayNumber,
+                            isSelected && { borderColor: p.brand, borderWidth: 2 },
+                            day.isToday &&
+                              !isSelected && { borderColor: `${p.brand}66`, borderWidth: 2 },
                           ]}
                         >
-                          {day.day}
-                        </Text>
-                      </View>
-                    </Pressable>
-                  );
-                })}
+                          <Text
+                            style={[
+                              textStyles.label,
+                              { color: isSelected || day.isToday ? p['brand-ink'] : p.ink },
+                            ]}
+                          >
+                            {day.day}
+                          </Text>
+                        </View>
+                      </Pressable>
+                    );
+                  })}
+                </Animated.View>
               </Animated.View>
-            </Animated.View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={getTranslation(language)(
-                'nutrition.NutritionDiaryScreen.nextWeek',
-              )}
-              accessibilityState={{ disabled: isWeekAnimating }}
-              disabled={isWeekAnimating}
-              onPress={() => changeWeek(1)}
-              style={({ pressed }) => [styles.weekNavButton, pressed && styles.pressed]}
-            >
-              <Feather name="chevron-right" size={24} color={p['ink-muted']} />
-            </Pressable>
-          </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={getTranslation(language)(
+                  'nutrition.NutritionDiaryScreen.nextWeek',
+                )}
+                accessibilityState={{ disabled: isWeekAnimating }}
+                disabled={isWeekAnimating}
+                onPress={() => changeWeek(1)}
+                style={({ pressed }) => [styles.weekNavButton, pressed && styles.pressed]}
+              >
+                <Feather name="chevron-right" size={24} color={p['ink-muted']} />
+              </Pressable>
+            </View>
 
-          <View style={[styles.summaryCard, { backgroundColor: p['surface-200'] }]}>
-            <View style={styles.calorieRow}>
-              <View style={styles.calorieCopy}>
-                <Text style={[textStyles['metric-md'], styles.tabular, { color: p.ink }]}>
-                  {formatNumber(consumed.calories)} kcal
-                </Text>
-                <Text style={[textStyles.body, styles.tabular, { color: p['ink-muted'] }]}>
+            <View
+              style={[
+                styles.summaryCard,
+                { backgroundColor: p['surface-200'], borderColor: p.line },
+              ]}
+            >
+              <View style={styles.calorieHeader}>
+                <View style={styles.calorieRow}>
+                  <Text style={[textStyles['metric-md'], styles.tabular, { color: p.ink }]}>
+                    {formatNumber(consumed.calories)} kcal
+                  </Text>
+                  {onEditGoal ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={getTranslation(language)(
+                        'nutrition.NutritionDiaryScreen.editNutritionGoal',
+                      )}
+                      hitSlop={spacing['space-2']}
+                      onPress={onEditGoal}
+                      style={({ pressed }) => ({ opacity: pressed ? 0.65 : 1 })}
+                    >
+                      <Text style={[textStyles.label, { color: p['brand-ink'] }]}>
+                        {getTranslation(language)('nutrition.NutritionDiaryScreen.editGoal')}
+                      </Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+                <Text
+                  numberOfLines={1}
+                  style={[textStyles['body-sm'], styles.tabular, { color: p['ink-muted'] }]}
+                >
                   {getTranslation(language)('nutrition.NutritionDiaryScreen.of')}{' '}
                   {goal.data ? formatNumber(goal.data.calories) : '—'} kcal
                   {goal.data?.objective
@@ -357,276 +400,268 @@ export function NutritionDiaryScreen({
                     : ''}
                 </Text>
               </View>
-              {onEditGoal ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={getTranslation(language)(
-                    'nutrition.NutritionDiaryScreen.editNutritionGoal',
-                  )}
-                  onPress={onEditGoal}
-                >
-                  <Text style={[textStyles.label, { color: p['brand-ink'] }]}>
-                    {getTranslation(language)('nutrition.NutritionDiaryScreen.editGoal')}
-                  </Text>
-                </Pressable>
-              ) : null}
-            </View>
-            {macroProgress.map((macro) => (
-              <View key={macro.label} style={styles.macro}>
-                <View style={styles.macroLabelRow}>
-                  <Text style={[textStyles['title-md'], { color: p.ink }]}>{macro.label}</Text>
-                  <Text style={[textStyles.body, styles.tabular, { color: p['ink-muted'] }]}>
-                    {formatNumber(macro.value)} /{' '}
-                    {macro.goalValue === undefined ? '—' : formatNumber(macro.goalValue)} g
-                  </Text>
-                </View>
-                <View
-                  accessibilityLabel={
-                    language === 'es'
-                      ? `${macro.label}: ${macro.value} de ${macro.goalValue ?? 'desconocido'} gramos`
-                      : `${macro.label}: ${macro.value} of ${macro.goalValue ?? 'unknown'} grams`
-                  }
-                  accessibilityRole="progressbar"
-                  accessibilityValue={
-                    macro.goalValue === undefined || macro.goalValue === 0
-                      ? undefined
-                      : {
-                          min: 0,
-                          max: macro.goalValue,
-                          now: Math.min(macro.value, macro.goalValue),
-                        }
-                  }
-                  style={[styles.progressTrack, { backgroundColor: p['surface-300'] }]}
-                >
+              {macroProgress.map((macro) => (
+                <View key={macro.label} style={styles.macro}>
+                  <View style={styles.macroLabelRow}>
+                    <Text style={[textStyles['title-md'], { color: p.ink }]}>{macro.label}</Text>
+                    <Text style={[textStyles.body, styles.tabular, { color: p['ink-muted'] }]}>
+                      {formatNumber(macro.value)} /{' '}
+                      {macro.goalValue === undefined ? '—' : formatNumber(macro.goalValue)} g
+                    </Text>
+                  </View>
                   <View
-                    style={[
-                      styles.progressValue,
-                      {
-                        backgroundColor: p[macro.color],
-                        width: `${macro.progress}%`,
-                      },
-                    ]}
+                    accessibilityLabel={
+                      language === 'es'
+                        ? `${macro.label}: ${macro.value} de ${macro.goalValue ?? 'desconocido'} gramos`
+                        : `${macro.label}: ${macro.value} of ${macro.goalValue ?? 'unknown'} grams`
+                    }
+                    accessibilityRole="progressbar"
+                    accessibilityValue={
+                      macro.goalValue === undefined || macro.goalValue === 0
+                        ? undefined
+                        : {
+                            min: 0,
+                            max: macro.goalValue,
+                            now: Math.min(macro.value, macro.goalValue),
+                          }
+                    }
+                    style={[styles.progressTrack, { backgroundColor: p['surface-300'] }]}
+                  >
+                    <View
+                      style={[
+                        styles.progressValue,
+                        {
+                          backgroundColor: p[macro.color],
+                          width: `${macro.progress}%`,
+                        },
+                      ]}
+                    />
+                  </View>
+                </View>
+              ))}
+              {goal.data === null ? (
+                <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+                  {getTranslation(language)(
+                    'nutrition.NutritionDiaryScreen.noNutritionTargetYetYouCanKeepRecordingFoodAndSetOneLater',
+                  )}
+                </Text>
+              ) : null}
+              {goal.isError ? (
+                <View style={styles.goalError}>
+                  <Text
+                    accessibilityRole="alert"
+                    style={[textStyles['body-sm'], { color: p.danger }]}
+                  >
+                    {getTranslation(language)(
+                      'nutrition.NutritionDiaryScreen.weCouldNotLoadYourNutritionGoal',
+                    )}
+                  </Text>
+                  <AppAction
+                    variant="neutral"
+                    compact
+                    label={getTranslation(language)('nutrition.NutritionDiaryScreen.retry')}
+                    accessibilityLabel={getTranslation(language)(
+                      'nutrition.NutritionDiaryScreen.retryLoadingNutritionGoal',
+                    )}
+                    onPress={() => void goal.refetch()}
                   />
                 </View>
-              </View>
-            ))}
-            {goal.data === null ? (
-              <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
-                {getTranslation(language)(
-                  'nutrition.NutritionDiaryScreen.noNutritionTargetYetYouCanKeepRecordingFoodAndSetOneLater',
-                )}
-              </Text>
-            ) : null}
-            {goal.isError ? (
-              <View style={styles.goalError}>
-                <Text
-                  accessibilityRole="alert"
-                  style={[textStyles['body-sm'], { color: p.danger }]}
-                >
-                  {getTranslation(language)(
-                    'nutrition.NutritionDiaryScreen.weCouldNotLoadYourNutritionGoal',
-                  )}
-                </Text>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={getTranslation(language)(
-                    'nutrition.NutritionDiaryScreen.retryLoadingNutritionGoal',
-                  )}
-                  onPress={() => void goal.refetch()}
-                >
-                  <Text style={[textStyles.label, { color: p['brand-ink'] }]}>
-                    {getTranslation(language)('nutrition.NutritionDiaryScreen.retry')}
-                  </Text>
-                </Pressable>
-              </View>
-            ) : null}
-          </View>
+              ) : null}
+            </View>
 
-          {mealTypes.map((meal) => (
-            <View key={meal} style={styles.mealGroup}>
-              <View style={styles.mealHeading}>
-                <Text style={[textStyles.overline, { color: p['ink-muted'] }]}>
-                  {(language === 'es'
-                    ? {
-                        Breakfast: 'Desayuno',
-                        Lunch: 'Comida',
-                        Dinner: 'Cena',
-                        Snacks: 'Tentempiés',
-                      }[meal]
-                    : meal
-                  ).toUpperCase()}
-                </Text>
-                <View style={styles.mealHeaderActions}>
-                  {consumed.items.some((item) => item.meal_type === mealTypeId(meal)) ? (
-                    <NutritionSummary
-                      values={consumed.items
-                        .filter((item) => item.meal_type === mealTypeId(meal))
-                        .reduce(
-                          (total, item) => ({
-                            calories: total.calories + item.calories,
-                            carbohydrates: total.carbohydrates + item.carbohydrates,
-                            protein: total.protein + item.protein,
-                            fats: total.fats + item.fats,
-                          }),
-                          { calories: 0, carbohydrates: 0, protein: 0, fats: 0 },
-                        )}
-                    />
-                  ) : null}
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={mealEditLabel(meal, editingMeal === meal, language)}
-                    onPress={() => toggleMealEditing(meal)}
-                  >
-                    <Text style={[textStyles.label, { color: p['brand-ink'] }]}>
-                      {editingMeal === meal
-                        ? getTranslation(language)('nutrition.NutritionDiaryScreen.done')
-                        : getTranslation(language)('nutrition.NutritionDiaryScreen.edit')}
-                    </Text>
-                  </Pressable>
+            {mealTypes.map((meal) => (
+              <View key={meal} style={styles.mealGroup}>
+                <View style={styles.mealHeading}>
+                  <Text style={[textStyles.overline, { color: p['ink-muted'] }]}>
+                    {(language === 'es'
+                      ? {
+                          Breakfast: 'Desayuno',
+                          Lunch: 'Comida',
+                          Dinner: 'Cena',
+                          Snacks: 'Tentempiés',
+                        }[meal]
+                      : meal
+                    ).toUpperCase()}
+                  </Text>
+                  <View style={styles.mealHeaderActions}>
+                    {consumed.items.some((item) => item.meal_type === mealTypeId(meal)) ? (
+                      <NutritionSummary
+                        values={consumed.items
+                          .filter((item) => item.meal_type === mealTypeId(meal))
+                          .reduce(
+                            (total, item) => ({
+                              calories: total.calories + item.calories,
+                              carbohydrates: total.carbohydrates + item.carbohydrates,
+                              protein: total.protein + item.protein,
+                              fats: total.fats + item.fats,
+                            }),
+                            { calories: 0, carbohydrates: 0, protein: 0, fats: 0 },
+                          )}
+                      />
+                    ) : null}
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={mealEditLabel(meal, editingMeal === meal, language)}
+                      onPress={() => toggleMealEditing(meal)}
+                    >
+                      <Text style={[textStyles.label, { color: p['brand-ink'] }]}>
+                        {editingMeal === meal
+                          ? getTranslation(language)('nutrition.NutritionDiaryScreen.done')
+                          : getTranslation(language)('nutrition.NutritionDiaryScreen.edit')}
+                      </Text>
+                    </Pressable>
+                  </View>
                 </View>
-              </View>
-              <View style={[styles.mealCard, { backgroundColor: p['surface-200'] }]}>
-                <View style={styles.mealCardContent}>
-                  {consumed.items
-                    .filter((item) => item.meal_type === mealTypeId(meal))
-                    .map((item) => (
-                      <View key={item.id} style={styles.loggedItem}>
-                        {editingMeal === meal ? (
-                          <>
-                            <Text style={[textStyles.body, { color: p.ink }]}>{item.name}</Text>
+                <View
+                  style={[
+                    styles.mealCard,
+                    { backgroundColor: p['surface-200'], borderColor: p.line },
+                  ]}
+                >
+                  <View style={styles.mealCardContent}>
+                    {consumed.items
+                      .filter((item) => item.meal_type === mealTypeId(meal))
+                      .map((item) => (
+                        <View key={item.id} style={styles.loggedItem}>
+                          {editingMeal === meal ? (
+                            <>
+                              <Text style={[textStyles.body, { color: p.ink }]}>{item.name}</Text>
+                              <View style={styles.itemLine}>
+                                <TextField
+                                  accessibilityLabel={getTranslation(language)(
+                                    'dynamicMessages.editQuantity_a400d2',
+                                    { value1: item.name },
+                                  )}
+                                  keyboardType="decimal-pad"
+                                  value={draftAmounts[item.id] ?? ''}
+                                  onChangeText={(value) =>
+                                    setDraftAmounts((current) => ({ ...current, [item.id]: value }))
+                                  }
+                                  containerStyle={styles.quantityField}
+                                  inputStyle={styles.quantityInput}
+                                  trailing={
+                                    <Text
+                                      style={[textStyles['body-sm'], { color: p['ink-muted'] }]}
+                                    >
+                                      {item.recipe_id
+                                        ? getTranslation(language)(
+                                            'nutrition.NutritionDiaryScreen.servings',
+                                          )
+                                        : 'g'}
+                                    </Text>
+                                  }
+                                />
+                                <Text
+                                  style={[
+                                    textStyles['body-sm'],
+                                    styles.itemCalories,
+                                    styles.tabular,
+                                    { color: p['ink-muted'] },
+                                  ]}
+                                >
+                                  {formatNumber(item.calories)} kcal
+                                </Text>
+                                <View style={styles.itemEditActions}>
+                                  <Pressable
+                                    accessibilityRole="button"
+                                    accessibilityLabel={getTranslation(language)(
+                                      'dynamicMessages.saveQuantity_7bdad5',
+                                      { value1: item.name },
+                                    )}
+                                    accessibilityState={{
+                                      disabled:
+                                        updateItem.isPending || Number(draftAmounts[item.id]) <= 0,
+                                    }}
+                                    disabled={
+                                      updateItem.isPending || Number(draftAmounts[item.id]) <= 0
+                                    }
+                                    onPress={() =>
+                                      updateItem.mutate({
+                                        id: item.id,
+                                        value: Number(draftAmounts[item.id]),
+                                        isRecipe: Boolean(item.recipe_id),
+                                      })
+                                    }
+                                    style={styles.deleteItem}
+                                  >
+                                    <Feather name="check" size={19} color={p['brand-ink']} />
+                                  </Pressable>
+                                  <Pressable
+                                    accessibilityRole="button"
+                                    accessibilityLabel={getTranslation(language)(
+                                      'dynamicMessages.delete_602940',
+                                      { value1: item.name },
+                                    )}
+                                    disabled={removeItem.isPending}
+                                    onPress={() => removeItem.mutate(item.id)}
+                                    style={styles.deleteItem}
+                                  >
+                                    <Feather name="trash-2" size={18} color={p.danger} />
+                                  </Pressable>
+                                </View>
+                              </View>
+                            </>
+                          ) : (
                             <View style={styles.itemLine}>
-                              <TextField
-                                accessibilityLabel={getTranslation(language)(
-                                  'dynamicMessages.editQuantity_a400d2',
-                                  { value1: item.name },
-                                )}
-                                keyboardType="decimal-pad"
-                                value={draftAmounts[item.id] ?? ''}
-                                onChangeText={(value) =>
-                                  setDraftAmounts((current) => ({ ...current, [item.id]: value }))
-                                }
-                                containerStyle={styles.quantityField}
-                                inputStyle={styles.quantityInput}
-                                trailing={
-                                  <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
-                                    {item.recipe_id
-                                      ? getTranslation(language)(
-                                          'nutrition.NutritionDiaryScreen.servings',
-                                        )
-                                      : 'g'}
-                                  </Text>
-                                }
-                              />
+                              <View style={styles.itemCopy}>
+                                <Text style={[textStyles.body, { color: p.ink }]}>{item.name}</Text>
+                                <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+                                  {item.recipe_id
+                                    ? servingLabel(item.servings, language)
+                                    : `${item.quantity_grams} g`}
+                                </Text>
+                              </View>
                               <Text
-                                style={[
-                                  textStyles['body-sm'],
-                                  styles.itemCalories,
-                                  styles.tabular,
-                                  { color: p['ink-muted'] },
-                                ]}
+                                style={[textStyles.body, styles.tabular, { color: p['ink-muted'] }]}
                               >
                                 {formatNumber(item.calories)} kcal
                               </Text>
-                              <View style={styles.itemEditActions}>
-                                <Pressable
-                                  accessibilityRole="button"
-                                  accessibilityLabel={getTranslation(language)(
-                                    'dynamicMessages.saveQuantity_7bdad5',
-                                    { value1: item.name },
-                                  )}
-                                  accessibilityState={{
-                                    disabled:
-                                      updateItem.isPending || Number(draftAmounts[item.id]) <= 0,
-                                  }}
-                                  disabled={
-                                    updateItem.isPending || Number(draftAmounts[item.id]) <= 0
-                                  }
-                                  onPress={() =>
-                                    updateItem.mutate({
-                                      id: item.id,
-                                      value: Number(draftAmounts[item.id]),
-                                      isRecipe: Boolean(item.recipe_id),
-                                    })
-                                  }
-                                  style={styles.deleteItem}
-                                >
-                                  <Feather name="check" size={19} color={p['brand-ink']} />
-                                </Pressable>
-                                <Pressable
-                                  accessibilityRole="button"
-                                  accessibilityLabel={getTranslation(language)(
-                                    'dynamicMessages.delete_602940',
-                                    { value1: item.name },
-                                  )}
-                                  disabled={removeItem.isPending}
-                                  onPress={() => removeItem.mutate(item.id)}
-                                  style={styles.deleteItem}
-                                >
-                                  <Feather name="trash-2" size={18} color={p.danger} />
-                                </Pressable>
-                              </View>
                             </View>
-                          </>
-                        ) : (
-                          <View style={styles.itemLine}>
-                            <View style={styles.itemCopy}>
-                              <Text style={[textStyles.body, { color: p.ink }]}>{item.name}</Text>
-                              <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
-                                {item.recipe_id
-                                  ? servingLabel(item.servings, language)
-                                  : `${item.quantity_grams} g`}
-                              </Text>
-                            </View>
-                            <Text
-                              style={[textStyles.body, styles.tabular, { color: p['ink-muted'] }]}
-                            >
-                              {formatNumber(item.calories)} kcal
-                            </Text>
-                          </View>
+                          )}
+                        </View>
+                      ))}
+                    {editingMeal === meal && updateItem.isError ? (
+                      <Text
+                        accessibilityRole="alert"
+                        style={[textStyles['body-sm'], { color: p.danger }]}
+                      >
+                        {getTranslation(language)(
+                          'nutrition.NutritionDiaryScreen.weCouldNotUpdateThisEntry',
                         )}
-                      </View>
-                    ))}
-                  {editingMeal === meal && updateItem.isError ? (
-                    <Text
-                      accessibilityRole="alert"
-                      style={[textStyles['body-sm'], { color: p.danger }]}
+                      </Text>
+                    ) : null}
+                    {!consumed.items.some((item) => item.meal_type === mealTypeId(meal)) ? (
+                      <Text style={[textStyles.body, { color: p['ink-muted'] }]}>
+                        {getTranslation(language)('nutrition.NutritionDiaryScreen.noFoodLoggedYet')}
+                      </Text>
+                    ) : null}
+                  </View>
+                  {editingMeal !== meal ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        language === 'es'
+                          ? `Añadir alimentos a ${{ Breakfast: 'desayuno', Lunch: 'comida', Dinner: 'cena', Snacks: 'tentempiés' }[meal]}`
+                          : `Add food to ${meal}`
+                      }
+                      onPress={() => {
+                        setSelectedMeal(meal);
+                        onAddFoodOpenChange?.(true);
+                      }}
+                      style={({ pressed }) => [
+                        styles.mealAddButton,
+                        { backgroundColor: p['brand-soft'], opacity: pressed ? 0.65 : 1 },
+                      ]}
                     >
-                      {getTranslation(language)(
-                        'nutrition.NutritionDiaryScreen.weCouldNotUpdateThisEntry',
-                      )}
-                    </Text>
-                  ) : null}
-                  {!consumed.items.some((item) => item.meal_type === mealTypeId(meal)) ? (
-                    <Text style={[textStyles.body, { color: p['ink-muted'] }]}>
-                      {getTranslation(language)('nutrition.NutritionDiaryScreen.noFoodLoggedYet')}
-                    </Text>
+                      <Feather name="plus" size={20} color={p['brand-ink']} />
+                    </Pressable>
                   ) : null}
                 </View>
-                {editingMeal !== meal ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={
-                      language === 'es'
-                        ? `Añadir alimentos a ${{ Breakfast: 'desayuno', Lunch: 'comida', Dinner: 'cena', Snacks: 'tentempiés' }[meal]}`
-                        : `Add food to ${meal}`
-                    }
-                    onPress={() => {
-                      setSelectedMeal(meal);
-                      onAddFoodOpenChange?.(true);
-                    }}
-                    style={({ pressed }) => [
-                      styles.mealAddButton,
-                      { backgroundColor: p['brand-soft'], opacity: pressed ? 0.65 : 1 },
-                    ]}
-                  >
-                    <Feather name="plus" size={20} color={p['brand-ink']} />
-                  </Pressable>
-                ) : null}
               </View>
-            </View>
-          ))}
-        </View>
-      </ScrollView>
+            ))}
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
       <CalendarModal
         visible={calendarVisible}
         month={calendarMonth}
@@ -665,7 +700,7 @@ function CalendarModal({
       <View style={[styles.calendarBackdrop, { backgroundColor: p.scrim }]}>
         <View
           accessibilityViewIsModal
-          style={[styles.calendarCard, { backgroundColor: p['surface-200'] }]}
+          style={[styles.calendarCard, { backgroundColor: p['surface-200'], borderColor: p.line }]}
         >
           <View style={styles.calendarHeader}>
             <Pressable
@@ -696,15 +731,12 @@ function CalendarModal({
             selected={selectedDay}
             onSelect={(day) => onSelect(dateFromId(day))}
           />
-          <Pressable
-            accessibilityRole="button"
+          <AppAction
+            variant="neutral"
+            compact
+            label={getTranslation(language)('nutrition.NutritionDiaryScreen.cancel')}
             onPress={onClose}
-            style={[styles.calendarClose, { backgroundColor: p['surface-300'] }]}
-          >
-            <Text style={[textStyles.label, { color: p.ink }]}>
-              {getTranslation(language)('nutrition.NutritionDiaryScreen.cancel')}
-            </Text>
-          </Pressable>
+          />
         </View>
       </View>
     </Modal>
@@ -727,15 +759,9 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   scrollContent: { flexGrow: 1 },
   content: {
+    paddingTop: spacing['space-4'],
     paddingBottom: spacing['space-6'],
     gap: spacing['space-6'],
-  },
-  backButton: {
-    width: sizes['tap-min'],
-    height: sizes['tap-min'],
-    borderRadius: radii['radius-pill'],
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   weekNavigation: {
     flexDirection: 'row',
@@ -767,12 +793,28 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.65 },
   summaryCard: {
     borderRadius: radii['radius-xl'],
+    borderWidth: 1,
     padding: spacing['space-4'],
     gap: spacing['space-3'],
   },
-  calorieRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  calorieCopy: { gap: spacing['space-1'] },
-  dateButton: { flexDirection: 'row', alignItems: 'center', gap: spacing['space-2'] },
+  calorieHeader: {
+    gap: spacing['space-1'],
+  },
+  calorieRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: spacing['space-3'],
+  },
+  dateButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing['space-2'],
+    minHeight: sizes['tap-min'],
+    paddingHorizontal: spacing['space-3'],
+    borderRadius: radii['radius-md'],
+    borderWidth: 1,
+  },
   macro: { gap: spacing['space-2'] },
   macroLabelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   goalError: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
@@ -783,6 +825,7 @@ const styles = StyleSheet.create({
   mealHeaderActions: { flexDirection: 'row', alignItems: 'center', gap: spacing['space-3'] },
   mealCard: {
     borderRadius: radii['radius-lg'],
+    borderWidth: 1,
     padding: spacing['space-4'],
     flexDirection: 'row',
     alignItems: 'center',
@@ -814,7 +857,7 @@ const styles = StyleSheet.create({
   mealAddButton: {
     width: sizes['tap-min'],
     height: sizes['tap-min'],
-    borderRadius: radii['radius-pill'],
+    borderRadius: radii['radius-md'],
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -829,6 +872,7 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 400,
     borderRadius: radii['radius-xl'],
+    borderWidth: 1,
     padding: spacing['space-4'],
     gap: spacing['space-3'],
   },
@@ -840,12 +884,6 @@ const styles = StyleSheet.create({
   calendarArrow: {
     width: sizes['tap-min'],
     height: sizes['tap-min'],
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  calendarClose: {
-    minHeight: sizes['control-height-sm'],
-    borderRadius: radii['radius-pill'],
     alignItems: 'center',
     justifyContent: 'center',
   },

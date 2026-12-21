@@ -7,22 +7,16 @@ import {
   type InfiniteData,
   type QueryClient,
 } from '@tanstack/react-query';
-import { Feather, Ionicons } from '@expo/vector-icons';
+import { Feather } from '@expo/vector-icons';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  FlatList,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { FlatList, KeyboardAvoidingView, Platform, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { AppAction } from '@/components/AppAction';
+import { PageHeader } from '@/components/PageHeader';
 import { PersonAvatar } from '@/features/friends/components/PersonAvatar';
 import { TextField } from '@/components/TextField';
-import { Button, IconButton, Loading, ui } from '@/features/training/components/ui';
-import { sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
+import { IconButton, Loading, ui } from '@/features/training/components/ui';
+import { radii, spacing, textStyles, usePalette } from '@/theme/tokens';
 import { ApiError } from '@/services/apiClient';
 import { PostCard } from './PostCard';
 import { feedApi } from '../api';
@@ -179,7 +173,11 @@ function PostCommentsContent({
         <Text accessibilityRole="alert" style={{ color: p.danger }}>
           {getTranslation(language)('feed.couldNotLoadThisPost')}
         </Text>
-        <Button title={getTranslation(language)('feed.retry')} secondary onPress={onRetry} />
+        <AppAction
+          label={getTranslation(language)('feed.retry')}
+          variant="neutral"
+          onPress={onRetry}
+        />
       </View>
     );
   if (!post) return null;
@@ -246,34 +244,23 @@ export function CommentsScreen({
       edges={['top', 'bottom', 'left', 'right']}
       style={[ui.screen, { backgroundColor: p['surface-100'] }]}
     >
-      <View style={[styles.header, { borderBottomColor: p.line }]}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('feed.backToFeed')}
-          onPress={onBack}
-          hitSlop={spacing['space-1']}
-          style={({ pressed }) => [styles.headerAction, { opacity: pressed ? 0.55 : 1 }]}
-        >
-          <Ionicons name="chevron-back" size={22} color={p.ink} />
-        </Pressable>
-        <Text
-          accessibilityRole="header"
-          numberOfLines={1}
-          style={[textStyles['title-lg'], styles.headerTitle, { color: p.ink }]}
-        >
-          {t('feed.post')}
-        </Text>
-        {showOptions && currentPost && onOptions ? (
-          <IconButton
-            icon={<Feather name="more-horizontal" size={24} color={p.ink} />}
-            label={t('feed.postOptions')}
-            bare
-            onPress={() => onOptions(currentPost)}
-          />
-        ) : (
-          <View style={styles.headerSpacer} />
-        )}
-      </View>
+      <PageHeader
+        sticky
+        title={t('feed.post')}
+        backLabel={t('feed.backToFeed')}
+        navigationLabel={t('navigation.home')}
+        onBack={onBack}
+        actions={
+          showOptions && currentPost && onOptions ? (
+            <IconButton
+              icon={<Feather name="more-horizontal" size={24} color={p.ink} />}
+              label={t('feed.postOptions')}
+              bare
+              onPress={() => onOptions(currentPost)}
+            />
+          ) : undefined
+        }
+      />
       <PostCommentsContent
         accountId={accountId}
         gone={gone}
@@ -339,12 +326,12 @@ function CommentsList({
   else if (nextPageError) footer = <CommentsPageError language={language} onRetry={onNextPage} />;
   return (
     <FlatList
-      contentContainerStyle={ui.content}
+      contentContainerStyle={[ui.content, styles.commentsListContent]}
       keyboardShouldPersistTaps="handled"
       data={items}
       keyExtractor={(item) => String(item.id)}
       ListHeaderComponent={
-        <View style={ui.gap}>
+        <View style={[ui.gap, styles.listHeader]}>
           <PostCard
             accountId={accountId}
             post={post}
@@ -360,10 +347,11 @@ function CommentsList({
         </View>
       }
       ListEmptyComponent={hasData ? <CommentsEmpty language={language} /> : undefined}
-      renderItem={({ item }) => (
+      renderItem={({ item, index }) => (
         <CommentRow
           accountId={accountId}
           item={item}
+          isLast={index === items.length - 1}
           postIsMine={post.is_mine}
           language={language}
           removing={removing}
@@ -389,7 +377,11 @@ function CommentsPageError({
       <Text accessibilityRole="alert" style={{ color: p.danger }}>
         {getTranslation(language)('feed.couldNotLoadMoreComments')}
       </Text>
-      <Button title={getTranslation(language)('feed.retry')} secondary onPress={onRetry} />
+      <AppAction
+        label={getTranslation(language)('feed.retry')}
+        variant="neutral"
+        onPress={onRetry}
+      />
     </View>
   );
 }
@@ -404,7 +396,11 @@ function CommentsLoadError({
       <Text accessibilityRole="alert" style={{ color: p.danger }}>
         {getTranslation(language)('feed.couldNotLoadComments')}
       </Text>
-      <Button title={getTranslation(language)('feed.retry')} secondary onPress={onRetry} />
+      <AppAction
+        label={getTranslation(language)('feed.retry')}
+        variant="neutral"
+        onPress={onRetry}
+      />
     </View>
   );
 }
@@ -412,15 +408,23 @@ function CommentsLoadError({
 function CommentsEmpty({ language }: Readonly<{ language: 'en' | 'es' }>) {
   const p = usePalette();
   return (
-    <Text style={{ color: p['ink-muted'] }}>
-      {getTranslation(language)('feed.noCommentsYetStartTheConversation')}
-    </Text>
+    <View style={styles.commentRowWrap}>
+      <View style={styles.treeGutter}>
+        <View style={[styles.treeElbow, { borderColor: p['line-strong'] }]} />
+      </View>
+      <View style={styles.commentEmptyBody}>
+        <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+          {getTranslation(language)('feed.noCommentsYetStartTheConversation')}
+        </Text>
+      </View>
+    </View>
   );
 }
 
 function CommentRow({
   accountId,
   item,
+  isLast,
   postIsMine,
   language,
   removing,
@@ -428,6 +432,7 @@ function CommentRow({
 }: Readonly<{
   accountId: number;
   item: Comment;
+  isLast: boolean;
   postIsMine: boolean;
   language: 'en' | 'es';
   removing: number | null;
@@ -436,24 +441,39 @@ function CommentRow({
   const p = usePalette();
   const author = authorName(item.author.display_name);
   return (
-    <View style={styles.comment}>
-      <PersonAvatar accountId={accountId} person={item.author} size={36} />
-      <View style={{ flex: 1, gap: spacing['space-1'] }}>
-        <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
-          <Text style={[textStyles.label, { color: p.ink }]}>{author}</Text>
-          {' · '}
-          {relativeTime(item.created_at, undefined, language)}
-        </Text>
-        <Text style={[textStyles.body, { color: p.ink }]}>{item.comment}</Text>
+    <View style={styles.commentRowWrap}>
+      <View style={styles.treeGutter}>
+        {!isLast ? (
+          <View style={[styles.treeTrunk, { backgroundColor: p['line-strong'] }]} />
+        ) : null}
+        <View style={[styles.treeElbow, { borderColor: p['line-strong'] }]} />
       </View>
-      {item.is_mine || postIsMine ? (
-        <IconButton
-          icon="trash-2"
-          label={getTranslation(language)('feed.deleteCommentBy', { author })}
-          disabled={removing !== null}
-          onPress={() => onRemove(item)}
-        />
-      ) : null}
+      <View
+        style={[
+          styles.commentBodyWrap,
+          !isLast && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: p.line },
+        ]}
+      >
+        <View style={styles.comment}>
+          <PersonAvatar accountId={accountId} person={item.author} size={36} />
+          <View style={{ flex: 1, gap: spacing['space-1'] }}>
+            <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+              <Text style={[textStyles.label, { color: p.ink }]}>{author}</Text>
+              {' · '}
+              {relativeTime(item.created_at, undefined, language)}
+            </Text>
+            <Text style={[textStyles.body, { color: p.ink }]}>{item.comment}</Text>
+          </View>
+          {item.is_mine || postIsMine ? (
+            <IconButton
+              icon="trash-2"
+              label={getTranslation(language)('feed.deleteCommentBy', { author })}
+              disabled={removing !== null}
+              onPress={() => onRemove(item)}
+            />
+          ) : null}
+        </View>
+      </View>
     </View>
   );
 }
@@ -592,7 +612,7 @@ function PostComments({
   return (
     <KeyboardAvoidingView
       style={ui.screen}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'web' ? undefined : 'padding'}
     >
       <CommentsList
         accountId={accountId}
@@ -628,27 +648,53 @@ function PostComments({
 }
 
 const styles = StyleSheet.create({
-  header: {
+  commentsListContent: {
+    gap: 0,
+  },
+  listHeader: {
+    paddingBottom: spacing['space-1'],
+  },
+  commentRowWrap: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing['space-2'],
-    width: '100%',
-    maxWidth: 640,
-    alignSelf: 'center',
-    minHeight: sizes['tap-min'],
-    paddingHorizontal: spacing['space-4'],
-    paddingVertical: spacing['space-2'],
-    borderBottomWidth: 1,
+    alignItems: 'stretch',
+    paddingLeft: spacing['space-3'],
   },
-  headerAction: {
-    minWidth: sizes['tap-min'],
-    minHeight: sizes['tap-min'],
+  treeGutter: {
+    width: 22,
+    position: 'relative',
+  },
+  treeTrunk: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    bottom: 0,
+    width: 2,
+  },
+  treeElbow: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    width: 16,
+    height: 30,
+    borderLeftWidth: 2,
+    borderBottomWidth: 2,
+    borderBottomLeftRadius: radii['radius-md'],
+  },
+  commentBodyWrap: {
+    flex: 1,
+    minWidth: 0,
+  },
+  commentEmptyBody: {
+    flex: 1,
+    paddingTop: spacing['space-4'],
+    paddingBottom: spacing['space-2'],
+  },
+  comment: {
+    flexDirection: 'row',
     alignItems: 'flex-start',
-    justifyContent: 'center',
+    gap: spacing['space-3'],
+    paddingVertical: spacing['space-3'],
   },
-  headerTitle: { flex: 1, minWidth: 0 },
-  headerSpacer: { width: sizes['tap-min'] },
-  comment: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing['space-3'] },
   composer: {
     borderTopWidth: 1,
     padding: spacing['space-3'],

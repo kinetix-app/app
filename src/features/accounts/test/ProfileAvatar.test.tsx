@@ -53,3 +53,20 @@ test('owned photo loads authenticated bytes and reloads when the persisted revis
   view.unmount();
   globalThis.FileReader = originalReader;
 });
+
+test('falls back to initial placeholder without error banner when photo fetch fails', async () => {
+  jest.mocked(getProfilePicture).mockRejectedValue(new Error('storage offline'));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const account = {
+    ...completeAccount,
+    profile: { ...completeAccount.profile, picture_url: '/api/v1/me/profile/picture' },
+  };
+  render(
+    <QueryClientProvider client={client}>
+      <ProfileAvatar account={account} />
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByLabelText('No profile picture')).toBeTruthy();
+  expect(screen.queryByText('Could not load your picture.')).toBeNull();
+  expect(screen.queryByText('Retry picture')).toBeNull();
+});

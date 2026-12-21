@@ -2,17 +2,22 @@ import type { Language } from '@/i18n/Language';
 import { getTranslation } from '@/i18n/catalog';
 import React from 'react';
 import { Controller, useWatch, type UseFormReturn } from 'react-hook-form';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
-import { useLanguage } from '@/i18n/Language';
+import { selectCopy, useLanguage } from '@/i18n/Language';
+import { Badge, type BadgeTone } from '@/components/Badge';
+import { SegmentedControl } from '@/components/SegmentedControl';
 import { TextField } from '@/components/TextField';
 import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
 import {
   hundredths,
+  macroBudget,
   macroFields,
+  percentageTotal,
   convertMacroDraft,
   rebalanceGrams,
   rebalancePercentages,
+  type Macro,
   type MacroGoalValues,
   type MacroMode,
 } from '../macroSplit';
@@ -33,6 +38,12 @@ const macroLabelsEs = {
   fats: 'Grasas',
 } as const;
 
+const macroColorToken: Record<Macro, 'macro-carbs' | 'macro-protein' | 'macro-fat'> = {
+  carbohydrates: 'macro-carbs',
+  protein: 'macro-protein',
+  fats: 'macro-fat',
+};
+
 function macroModeLabel(mode: MacroMode, language: Language) {
   if (mode === 'grams') return getTranslation(language)('nutrition.MacroSplitFields.grams');
   return getTranslation(language)('nutrition.MacroSplitFields.percentages');
@@ -41,6 +52,36 @@ function macroModeLabel(mode: MacroMode, language: Language) {
 function unitLabel(mode: MacroMode, language: Language) {
   if (mode === 'grams') return getTranslation(language)('nutrition.MacroSplitFields.grams2');
   return getTranslation(language)('nutrition.MacroSplitFields.percentage');
+}
+
+function totalBadgeState(
+  values: MacroGoalValues,
+  mode: MacroMode,
+  invalidAmounts: boolean,
+  language: Language,
+): { tone: BadgeTone; label: string } {
+  if (invalidAmounts) {
+    return { tone: 'danger', label: selectCopy(language === 'es', 'Inválido', 'Invalid') };
+  }
+  if (mode === 'percentages') {
+    const total = percentageTotal(values);
+    if (total === 100) return { tone: 'success', label: '100% ✓' };
+    if (total !== undefined && total > 100)
+      return { tone: 'danger', label: `${Math.round(total)}%` };
+    const partial = macroFields.reduce((sum, [macro]) => {
+      const value = hundredths(values[macro]);
+      return value !== undefined ? sum + value / 100 : sum;
+    }, 0);
+    if (partial > 100) return { tone: 'danger', label: `${Math.round(partial)}%` };
+    if (partial > 0) return { tone: 'warning', label: `${Math.round(partial)}% / 100%` };
+    return { tone: 'neutral', label: '0% / 100%' };
+  }
+  const budget = macroBudget(values, 'grams');
+  if (!budget) return { tone: 'neutral', label: '—' };
+  if (budget.overBudget) return { tone: 'danger', label: `${Math.round(budget.percentage)}%` };
+  const pct = Math.round(budget.percentage);
+  if (pct >= 99 && pct <= 101) return { tone: 'success', label: '100% ✓' };
+  return { tone: 'warning', label: `${pct}%` };
 }
 
 export function MacroSplitFields({ form, calories, mode, onModeChange, saving }: Props) {
@@ -60,7 +101,9 @@ export function MacroSplitFields({ form, calories, mode, onModeChange, saving }:
   );
   const equivalents = convertMacroDraft(values, mode);
   const energy = hundredths(calories);
-  const updateMacro = (macro: (typeof macroFields)[number][0], value: string) => {
+  const badge = totalBadgeState(values, mode, invalidAmounts, language);
+
+  const updateMacro = (macro: Macro, value: string) => {
     if (mode === 'grams') {
       const balanced = rebalanceGrams(values, macro, value);
       if (!balanced) {
@@ -81,40 +124,28 @@ export function MacroSplitFields({ form, calories, mode, onModeChange, saving }:
     }
     macroFields.forEach(([field]) => form.setValue(field, balanced[field], { shouldDirty: true }));
   };
+
   return (
-    <>
+    <View style={styles.section}>
       <View style={styles.sectionHeader}>
         <Text style={[textStyles['title-md'], { color: p.ink }]}>
           {getTranslation(language)('nutrition.MacroSplitFields.dailyMacros')}
         </Text>
-        <View
-          accessibilityRole="radiogroup"
-          accessibilityLabel={getTranslation(language)('nutrition.MacroSplitFields.macroEntryMode')}
-          style={[styles.modes, { backgroundColor: p['surface-300'] }]}
-        >
-          {(['percentages', 'grams'] as const).map((entry) => (
-            <Pressable
-              key={entry}
-              accessibilityRole="radio"
-              accessibilityLabel={macroModeLabel(entry, language)}
-              accessibilityState={{ checked: mode === entry, disabled: saving }}
-              disabled={saving}
-              onPress={() => onModeChange(entry)}
-              style={[styles.mode, mode === entry && { backgroundColor: p['brand-soft'] }]}
-            >
-              <Text
-                style={[
-                  textStyles.label,
-                  { color: mode === entry ? p['brand-ink'] : p['ink-muted'] },
-                ]}
-              >
-                {entry === 'grams' ? macroModeLabel(entry, language) : '%'}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
+        <Badge tone={badge.tone} label={badge.label} />
       </View>
-      <View style={[styles.card, { backgroundColor: p['surface-200'] }]}>
+
+      <SegmentedControl
+        accessibilityLabel={getTranslation(language)('nutrition.MacroSplitFields.macroEntryMode')}
+        disabled={saving}
+        value={mode}
+        onChange={onModeChange}
+        options={[
+          { value: 'percentages', label: macroModeLabel('percentages', language) },
+          { value: 'grams', label: macroModeLabel('grams', language) },
+        ]}
+      />
+
+      <View style={[styles.card, { backgroundColor: p['surface-200'], borderColor: p.line }]}>
         {macroFields.map(([macro, englishLabel, factor], index) => {
           const label = language === 'es' ? macroLabelsEs[macro] : englishLabel;
           return (
@@ -124,6 +155,7 @@ export function MacroSplitFields({ form, calories, mode, onModeChange, saving }:
             >
               <View style={styles.row}>
                 <View style={styles.name}>
+                  <View style={[styles.dot, { backgroundColor: p[macroColorToken[macro]] }]} />
                   <Text style={[textStyles.label, { color: p.ink }]}>{label}</Text>
                   <MacroEnergyInfo label={label} factor={factor} />
                 </View>
@@ -201,35 +233,33 @@ export function MacroSplitFields({ form, calories, mode, onModeChange, saving }:
           )}
         </Text>
       ) : null}
-    </>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  section: { gap: spacing['space-3'] },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing['space-2'],
   },
-  modes: { flexDirection: 'row', borderRadius: radii['radius-md'], padding: spacing['space-1'] },
-  mode: {
-    minHeight: sizes['tap-min'],
-    minWidth: 56,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radii['radius-sm'],
-    paddingHorizontal: spacing['space-2'],
+  card: {
+    borderRadius: radii['radius-lg'],
+    borderWidth: 1,
+    paddingHorizontal: spacing['space-4'],
+    paddingVertical: spacing['space-1'],
   },
-  card: { borderRadius: radii['radius-lg'], paddingHorizontal: spacing['space-3'] },
-  macro: { paddingVertical: spacing['space-1'] },
+  macro: { paddingVertical: spacing['space-2'] },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing['space-2'],
   },
-  name: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
+  name: { flexDirection: 'row', alignItems: 'center', gap: spacing['space-2'], flexShrink: 1 },
+  dot: { width: 8, height: 8, borderRadius: radii['radius-pill'] },
   number: { width: 112, minHeight: sizes['tap-min'], paddingHorizontal: spacing['space-2'] },
   numberInput: {
     minHeight: sizes['tap-min'] - 2,

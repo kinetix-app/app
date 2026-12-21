@@ -3,7 +3,8 @@ import { useLanguage } from '@/i18n/Language';
 import { useQueryClient } from '@tanstack/react-query';
 import React, { useState } from 'react';
 import { Modal, Text, View } from 'react-native';
-import { Button, ui } from '@/features/training/components/ui';
+import { AppAction } from '@/components/AppAction';
+import { ui } from '@/features/training/components/ui';
 import { personName } from '@/components/InitialAvatar';
 import { spacing, textStyles, usePalette } from '@/theme/tokens';
 import { friendsApi, friendsKey } from '../api';
@@ -138,7 +139,16 @@ export function FriendActions({
         >
           <View
             accessibilityViewIsModal
-            style={[ui.card, { backgroundColor: p['surface-200'], width: '100%', maxWidth: 420 }]}
+            style={[
+              ui.card,
+              {
+                backgroundColor: p['surface-200'],
+                borderColor: p.line,
+                borderWidth: 1,
+                width: '100%',
+                maxWidth: 420,
+              },
+            ]}
           >
             <Text accessibilityRole="alert" style={[ui.heading, { color: p.ink }]}>
               {getTranslation(language)('friends.remove_602068', { name })}
@@ -151,15 +161,17 @@ export function FriendActions({
                 {error}
               </Text>
             ) : null}
-            <Button
-              title={getTranslation(language)('friends.cancel')}
-              secondary
+            <AppAction
+              label={getTranslation(language)('friends.cancel')}
+              variant="neutral"
+              icon="close-outline"
               disabled={busy}
               onPress={() => setConfirmRemove(false)}
             />
-            <Button
-              title={actionTitle('remove', pending, language)}
-              tone="danger"
+            <AppAction
+              label={actionTitle('remove', pending, language)}
+              variant="danger"
+              icon="person-remove-outline"
               disabled={busy}
               onPress={() => void run('remove')}
             />
@@ -190,11 +202,12 @@ function Controls({
   const busy = pending !== null;
   if (relationship === 'none')
     return (
-      <Button
-        title={actionTitle('request', pending, language)}
+      <AppAction
+        label={actionTitle('request', pending, language)}
         accessibilityLabel={accessibilityLabel('add', name, language)}
-        tone="positive"
-        icon="user-plus"
+        variant="positive"
+        icon="person-add-outline"
+        compact={compact}
         disabled={busy}
         onPress={() => onRun('request')}
       />
@@ -207,10 +220,11 @@ function Controls({
             {getTranslation(language)('friends.requestSentWaitingFor', { name })}
           </Text>
         ) : null}
-        <Button
-          title={requestCancelTitle(pending, language)}
+        <AppAction
+          label={requestCancelTitle(pending, language)}
           accessibilityLabel={accessibilityLabel('cancel', name, language)}
-          secondary
+          variant="neutral"
+          compact={compact}
           disabled={busy}
           onPress={() => onRun('remove')}
         />
@@ -219,16 +233,19 @@ function Controls({
   if (relationship === 'incoming')
     return (
       <>
-        <Button
-          title={actionTitle('accept', pending, language)}
+        <AppAction
+          label={actionTitle('accept', pending, language)}
           accessibilityLabel={accessibilityLabel('accept', name, language)}
+          variant="primary"
+          compact={compact}
           disabled={busy}
           onPress={() => onRun('accept')}
         />
-        <Button
-          title={declineTitle(pending, language)}
+        <AppAction
+          label={declineTitle(pending, language)}
           accessibilityLabel={accessibilityLabel('decline', name, language)}
-          secondary
+          variant="neutral"
+          compact={compact}
           disabled={busy}
           onPress={() => onRun('remove')}
         />
@@ -241,10 +258,11 @@ function Controls({
           {getTranslation(language)('friends.youAreFriends')}
         </Text>
       ) : null}
-      <Button
-        title={getTranslation(language)('friends.removeFriend')}
+      <AppAction
+        label={getTranslation(language)('friends.removeFriend')}
         accessibilityLabel={accessibilityLabel('remove', name, language)}
-        tone="danger"
+        variant="danger"
+        compact={compact}
         disabled={busy}
         onPress={onRemove}
       />

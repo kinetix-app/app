@@ -3,12 +3,13 @@ import React, { useEffect, useState } from 'react';
 import { useLanguage } from '@/i18n/Language';
 import { Platform, Pressable, Text, View, type PressableProps } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { radii, spacing, textStyles, usePalette } from '@/theme/tokens';
+import { AppAction } from '@/components/AppAction';
+import { AppDialog } from '@/components/AppDialog';
+import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
 import { formatCardioTime, type CardioValues } from '../cardio';
 import type { ExerciseSummary } from '../schemas';
 import { ExerciseImage } from './ExerciseImage';
-import { Button, IconButton, ui } from './ui';
-import { ActionMenu } from './ActionMenu';
+import { IconButton, ui } from './ui';
 import { SetColumnHeaders } from './SetFields';
 import { displayWeight, type ActualSet } from '../sessionDraft';
 
@@ -89,7 +90,7 @@ export function WorkoutExerciseSummary({
   const setLabel = sets.length === 1 ? 'set' : 'sets';
   return (
     <View style={{ gap: spacing['space-2'] }}>
-      <Text style={[textStyles.label, { color: p['brand-ink'] }]}>
+      <Text style={[textStyles.label, { color: p['brand-ink'], fontVariant: ['tabular-nums'] }]}>
         {savedCount === undefined
           ? `${sets.length} ${setLabel}`
           : getTranslation(language)('dynamicMessages.setsSaved_d4a1f9', {
@@ -97,7 +98,9 @@ export function WorkoutExerciseSummary({
               value2: sets.length,
             })}
       </Text>
-      <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+      <Text
+        style={[textStyles['body-sm'], { color: p['ink-muted'], fontVariant: ['tabular-nums'] }]}
+      >
         {cardio ? cardioSummary(sets) : `${range('reps')} reps · ${range('value')} kg`}
       </Text>
     </View>
@@ -201,7 +204,7 @@ export function WorkoutExerciseCard({
           {
             backgroundColor: active ? p['surface-300'] : p['surface-200'],
             borderWidth: 1,
-            borderColor: active ? p.brand : p['surface-200'],
+            borderColor: active ? p.brand : p.line,
           },
         ]}
       >
@@ -290,7 +293,22 @@ export function WorkoutExerciseCard({
                 onPress={() => setActions(true)}
               />
             </View>
-            {summary}
+            <Pressable
+              accessibilityRole="button"
+              aria-expanded={expanded}
+              accessibilityState={{ expanded, disabled }}
+              disabled={disabled}
+              onPress={onSets}
+              onLongPress={onDrag}
+              delayLongPress={250}
+              style={({ pressed }) => ({
+                minHeight: sizes['tap-min'],
+                justifyContent: 'center',
+                opacity: pressed && !disabled ? 0.7 : 1,
+              })}
+            >
+              {summary}
+            </Pressable>
           </View>
         </View>
         {expanded ? (
@@ -299,29 +317,41 @@ export function WorkoutExerciseCard({
               <SetColumnHeaders confirmation={confirmSets} />
             ) : null}
             {children}
-            <Button
-              title={getTranslation(language)('training.addSet_11e7f7')}
+            <AppAction
+              variant="positive"
+              icon="add"
+              label={getTranslation(language)('training.addSet_11e7f7')}
               accessibilityLabel={addSetLabel}
               onPress={onAddSet}
-              tone="positive"
               disabled={disabled || !canAddSet}
             />
           </View>
         ) : null}
       </Pressable>
       {actions ? (
-        <ActionMenu
+        <AppDialog
           title={getTranslation(language)('training.exerciseActions_0fee7f')}
           onClose={() => setActions(false)}
-          actions={[
-            {
-              title: getTranslation(language)('training.removeExercise_6427a5'),
-              tone: 'danger',
-              onPress: onRemove,
-              disabled,
-            },
-          ]}
-        />
+        >
+          <View style={ui.gap}>
+            <AppAction
+              variant="danger"
+              icon="trash-outline"
+              label={getTranslation(language)('training.removeExercise_6427a5')}
+              disabled={disabled}
+              onPress={() => {
+                setActions(false);
+                onRemove();
+              }}
+            />
+            <AppAction
+              variant="neutral"
+              icon="close-outline"
+              label={getTranslation(language)('training.cancel_a25d0b')}
+              onPress={() => setActions(false)}
+            />
+          </View>
+        </AppDialog>
       ) : null}
     </>
   );

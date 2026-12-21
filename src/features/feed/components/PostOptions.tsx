@@ -2,11 +2,13 @@ import { getTranslation } from '@/i18n/catalog';
 import { useLanguage } from '@/i18n/Language';
 import { useQueryClient } from '@tanstack/react-query';
 import React, { useRef, useState } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Button, ui } from '@/features/training/components/ui';
+import { ScrollView, Text, View } from 'react-native';
+import { AppAction } from '@/components/AppAction';
+import { AppDialog } from '@/components/AppDialog';
+import { ui } from '@/features/training/components/ui';
 import type { SharedWorkoutSeed } from '@/features/training/sessionDraft';
 import { ApiError } from '@/services/apiClient';
-import { spacing, usePalette } from '@/theme/tokens';
+import { usePalette } from '@/theme/tokens';
 import { feedApi } from '../api';
 import type { Post, WorkoutTemplate } from '../schemas';
 
@@ -81,71 +83,63 @@ export function PostOptions({
     if (!busy.current) onClose();
   }
 
+  if (workoutActions?.expandedDraft) return null;
+
   return (
-    <Modal
-      visible={!workoutActions?.expandedDraft}
-      transparent
-      animationType="fade"
-      onRequestClose={close}
-    >
-      <View style={[styles.scrim, { backgroundColor: p.scrim }]}>
-        <View
-          accessibilityViewIsModal
-          style={[styles.dialog, { backgroundColor: p['surface-200'] }]}
-        >
-          <ScrollView contentContainerStyle={ui.card}>
-            <Text accessibilityRole="header" style={[ui.heading, { color: p.ink }]}>
-              {getTranslation(language)('feed.postOptions')}
-            </Text>
-            {post.is_mine ? (
-              <Button
-                title={getTranslation(language)('feed.editPost')}
-                secondary
-                disabled={pending}
-                onPress={() => onEdit(post)}
-              />
-            ) : null}
-            {post.workout && workoutActions ? (
-              <PerformAction
-                mine={post.is_mine}
-                activeDraft={workoutActions.activeDraft}
-                disabled={!workoutActions.available || pending}
-                template={template}
-                onPerform={(accepted) => void perform(accepted)}
-                onResume={() => {
-                  onClose();
-                  workoutActions.resume();
-                }}
-              />
-            ) : null}
-            {pending ? (
-              <Text accessibilityRole="progressbar">
-                {getTranslation(language)('feed.startingWorkout')}
-              </Text>
-            ) : null}
-            {error ? (
-              <Text accessibilityRole="alert" style={{ color: p.danger }}>
-                {error}
-              </Text>
-            ) : null}
-            {post.is_mine ? (
-              <Button
-                title={getTranslation(language)('feed.deletePost')}
-                tone="danger"
-                disabled={pending}
-                onPress={() => onDelete(post)}
-              />
-            ) : null}
-            <Button
-              title={getTranslation(language)('feed.close')}
-              secondary
-              disabled={pending}
-              onPress={close}
-            />
-          </ScrollView>
+    <AppDialog title={getTranslation(language)('feed.postOptions')} busy={pending} onClose={close}>
+      <ScrollView contentContainerStyle={ui.gap}>
+        {post.is_mine ? (
+          <AppAction
+            variant="neutral"
+            icon="pencil-outline"
+            label={getTranslation(language)('feed.editPost')}
+            disabled={pending}
+            onPress={() => onEdit(post)}
+          />
+        ) : null}
+        {post.workout && workoutActions ? (
+          <PerformAction
+            mine={post.is_mine}
+            activeDraft={workoutActions.activeDraft}
+            disabled={!workoutActions.available || pending}
+            template={template}
+            onPerform={(accepted) => void perform(accepted)}
+            onResume={() => {
+              onClose();
+              workoutActions.resume();
+            }}
+          />
+        ) : null}
+        {pending ? (
+          <Text accessibilityRole="progressbar" style={{ color: p['ink-muted'] }}>
+            {getTranslation(language)('feed.startingWorkout')}
+          </Text>
+        ) : null}
+        {error ? (
+          <Text accessibilityRole="alert" style={{ color: p.danger }}>
+            {error}
+          </Text>
+        ) : null}
+        {post.is_mine ? (
+          <AppAction
+            variant="danger"
+            icon="trash-outline"
+            label={getTranslation(language)('feed.deletePost')}
+            disabled={pending}
+            onPress={() => onDelete(post)}
+          />
+        ) : null}
+        <View>
+          <AppAction
+            variant="neutral"
+            icon="close-outline"
+            label={getTranslation(language)('feed.close')}
+            disabled={pending}
+            onPress={close}
+          />
         </View>
-      </View>
-    </Modal>
+      </ScrollView>
+    </AppDialog>
   );
 }
 
@@ -172,8 +166,10 @@ function PerformAction({
         <Text style={{ color: p.ink }}>
           {getTranslation(language)('feed.youAlreadyHaveAnActiveWorkout')}
         </Text>
-        <Button
-          title={getTranslation(language)('feed.resumeActiveWorkout')}
+        <AppAction
+          variant="primary"
+          icon="play-outline"
+          label={getTranslation(language)('feed.resumeActiveWorkout')}
           disabled={disabled}
           onPress={onResume}
         />
@@ -203,8 +199,10 @@ function PerformAction({
             {getTranslation(language)('feed.theseExercisesWillBeSkipped')}: {skipped.join(', ')}.
           </Text>
         ) : null}
-        <Button
-          title={getTranslation(language)(
+        <AppAction
+          variant="primary"
+          icon="play-outline"
+          label={getTranslation(language)(
             unsavedCustom.length ? 'feed.saveAndStartWorkout' : 'feed.startAvailableExercises',
           )}
           disabled={disabled}
@@ -214,7 +212,13 @@ function PerformAction({
     );
   }
   return (
-    <Button title={performTitle(mine, language)} disabled={disabled} onPress={() => onPerform()} />
+    <AppAction
+      variant="primary"
+      icon="play-outline"
+      label={performTitle(mine, language)}
+      disabled={disabled}
+      onPress={() => onPerform()}
+    />
   );
 }
 
@@ -222,8 +226,3 @@ function performTitle(mine: boolean, language: 'en' | 'es') {
   if (mine) return getTranslation(language)('feed.performAgain');
   return getTranslation(language)('feed.performWorkout');
 }
-
-const styles = StyleSheet.create({
-  scrim: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: spacing['space-6'] },
-  dialog: { width: '100%', maxWidth: 420, maxHeight: '90%', overflow: 'hidden' },
-});

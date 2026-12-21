@@ -11,23 +11,23 @@
     "tokens": [
       {
         "name": "surface-100",
-        "value": "#0e1410",
+        "value": "#0c120e",
         "usage": "Fondo de pantalla. Todo el contenido se apoya sobre esta capa."
       },
       {
         "name": "surface-200",
-        "value": "#161d18",
+        "value": "#151e18",
         "usage": "Tarjetas, hojas inferiores y la barra de pesta\u00f1as, sobre surface-100."
       },
       {
         "name": "surface-300",
-        "value": "#1e2721",
+        "value": "#1f2b23",
         "usage": "Campos de texto, chips sin seleccionar y pistas de barras de progreso, sobre surface-100 y surface-200."
       },
       {
         "name": "line",
-        "value": "#2c3830",
-        "usage": "Divisores finos entre filas. Decorativo: nunca es el \u00fanico indicador de un l\u00edmite."
+        "value": "#2d3c32",
+        "usage": "Divisores finos entre filas y borde sutil de tarjeta."
       },
       {
         "name": "line-strong",
@@ -124,8 +124,8 @@
   "type": {
     "fonts": [],
     "families": {
-      "display": "\"Bricolage Grotesque\", \"Figtree\", system-ui, sans-serif",
-      "sans": "\"Figtree\", system-ui, -apple-system, \"Segoe UI\", sans-serif"
+      "display": "\"Space Grotesk\", \"Inter\", system-ui, sans-serif",
+      "sans": "\"Inter\", system-ui, -apple-system, \"Segoe UI\", sans-serif"
     },
     "groups": [
       {

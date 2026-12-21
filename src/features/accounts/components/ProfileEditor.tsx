@@ -1,6 +1,7 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLanguage, useLanguagePreview, useTranslation, type Language } from '@/i18n/Language';
 import { getTranslation } from '@/i18n/catalog';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, type ComponentProps } from 'react';
 import {
   Controller,
   useForm,
@@ -8,38 +9,32 @@ import {
   type FieldErrors,
   type UseFormReturn,
 } from 'react-hook-form';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  Text,
-  View,
-  Pressable,
-  StyleSheet,
-} from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useHardwareBack } from '@/hooks/useHardwareBack';
-import { ProfileBack } from './ProfileBack';
-import { MeasurementSystemSelector } from '@/components/MeasurementSystemSelector';
-import { ScreenHeader } from '@/components/ScreenHeader';
+import { AnchoredPicker, type PickerOption } from '@/components/AnchoredPicker';
+import { AppAction } from '@/components/AppAction';
+import { PageHeader } from '@/components/PageHeader';
+import { SelectableOption } from '@/components/SelectableOption';
+import { SurfaceCard } from '@/components/SurfaceCard';
 import { TextField } from '@/components/TextField';
+import { useHardwareBack } from '@/hooks/useHardwareBack';
 import { apiClient } from '@/services/apiClient';
 import { createImageFormData } from '@/services/imagePicker';
-import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
-import { removeProfilePicture, uploadProfilePicture, updateProfile } from '../api';
+import { radii, spacing, textStyles, usePalette } from '@/theme/tokens';
+import { removeProfilePicture, updateProfile, uploadProfilePicture } from '../api';
 import type { Account } from '../schemas';
 import {
-  savedWeight,
-  savedHeight,
   displayHeight,
   displayWeight,
   profileDefaults,
   profileFormSchema,
+  savedHeight,
+  savedWeight,
   type ProfileFormValues,
 } from '../profileForm';
-import { SetupButton, setupStyles as s } from './SetupUI';
-import { ProfilePictureEditor, type ProfilePictureDraft } from './ProfilePictureEditor';
 import { ProfileAvatar } from './ProfileAvatar';
+import { ProfilePictureEditor, type ProfilePictureDraft } from './ProfilePictureEditor';
+import { setupStyles as s } from './SetupUI';
 
 const profileErrors: Record<string, string> = {
   'Enter your name.': 'Introduce tu nombre.',
@@ -60,6 +55,7 @@ const profileErrors: Record<string, string> = {
   'Choose your usual activity level.': 'Elige tu nivel de actividad habitual.',
   'Choose Metric or Imperial.': 'Elige métrico o imperial.',
 };
+
 function localError(message: string | undefined, es: boolean) {
   return message && es ? (profileErrors[message] ?? message) : message;
 }
@@ -72,6 +68,7 @@ const fields = [
   ['height_in', 'Height (inches)'],
   ['weight', 'Weight'],
 ] as const;
+
 type ProfileEditorProps = Readonly<{
   account: Account;
   onSaved: (account: Account) => void;
@@ -82,6 +79,11 @@ type ProfileEditorProps = Readonly<{
 type ProfileFieldName = (typeof fields)[number][0];
 type ProfileFormApi = Pick<UseFormReturn<ProfileFormValues>, 'control' | 'getValues' | 'setValue'>;
 
+const languageOptions: readonly PickerOption<Language>[] = [
+  { value: 'en', label: 'English' },
+  { value: 'es', label: 'Español' },
+];
+
 function currentStepIssues(values: ProfileFormValues, currentFields: string[]) {
   const parsed = profileFormSchema.safeParse(values);
   if (parsed.success) return [];
@@ -91,10 +93,16 @@ function currentStepIssues(values: ProfileFormValues, currentFields: string[]) {
 function submittedProfileValues(
   raw: ProfileFormValues,
   setError: (name: keyof ProfileFormValues, error: { message: string }) => void,
+  mode: 'onboarding' | 'edit',
 ): ProfileFormValues | undefined {
   const parsed = profileFormSchema.safeParse(raw);
   if (parsed.success) return parsed.data;
-  parsed.error.issues.forEach((issue) =>
+  const relevant =
+    mode === 'edit'
+      ? parsed.error.issues.filter((issue) => issue.path[0] !== 'activity_level')
+      : parsed.error.issues;
+  if (!relevant.length) return { ...raw, display_name: raw.display_name.trim() };
+  relevant.forEach((issue) =>
     setError(issue.path[0] as keyof ProfileFormValues, { message: issue.message }),
   );
   return undefined;
@@ -182,103 +190,123 @@ function LanguageFields({ form, disabled }: Readonly<{ form: ProfileFormApi; dis
       control={form.control}
       name="language"
       render={({ field: { value, onChange } }) => (
-        <View
-          accessibilityRole="radiogroup"
-          accessibilityLabel={t('profile.label')}
-          style={{ gap: spacing['space-2'] }}
-        >
+        <View style={wizard.fieldGroup}>
           <Text style={[textStyles.label, { color: p.ink }]}>Language / Idioma</Text>
-          <View style={{ flexDirection: 'row', gap: spacing['space-3'] }}>
-            {(
-              [
-                ['en', 'English'],
-                ['es', 'Español'],
-              ] as const
-            ).map(([code, label]) => (
-              <Pressable
-                key={code}
-                accessibilityRole="radio"
-                accessibilityLabel={label}
-                accessibilityState={{ checked: value === code, disabled }}
-                aria-checked={value === code}
-                disabled={disabled}
-                onPress={() => {
-                  onChange(code);
-                  setPreview(code);
-                }}
-                style={{
-                  minHeight: sizes['tap-min'],
-                  padding: spacing['space-3'],
-                  borderRadius: radii['radius-md'],
-                  borderWidth: 2,
-                  borderColor: value === code ? p.brand : p['line-strong'],
-                  backgroundColor: value === code ? p['brand-soft'] : p['surface-200'],
-                }}
-              >
-                <Text
-                  style={[textStyles.label, { color: value === code ? p['brand-ink'] : p.ink }]}
-                >
-                  {label}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
+          <AnchoredPicker
+            compact
+            icon="globe-outline"
+            selection={value}
+            options={languageOptions}
+            labelPrefix={t('profile.label')}
+            fallbackLabel={t('accountsUi.select')}
+            closeLabel={t('accountsUi.cancel')}
+            disabled={disabled}
+            onSelect={(code) => {
+              onChange(code);
+              setPreview(code);
+            }}
+          />
         </View>
       )}
     />
   );
 }
 
-type MeasurementSystemFieldsProps = Readonly<{
-  account: Account;
-  disabled: boolean;
-  error?: string;
-  form: ProfileFormApi;
-  compact?: boolean;
-}>;
-
-function MeasurementSystemFields({
+function UnitsAndSexRow({
   account,
   disabled,
-  error,
+  errors,
   form,
-  compact = false,
-}: MeasurementSystemFieldsProps) {
+}: Readonly<{
+  account: Account;
+  disabled: boolean;
+  errors: FieldErrors<ProfileFormValues>;
+  form: ProfileFormApi;
+}>) {
   const p = usePalette();
   const language = useLanguage();
   const es = language === 'es';
+  const t = getTranslation(language);
+
+  const unitOptions: readonly PickerOption<'metric' | 'imperial' | null>[] = [
+    {
+      value: 'metric',
+      label: t('accountsUi.metric'),
+      detail: es ? 'kg y cm' : 'kg and cm',
+    },
+    {
+      value: 'imperial',
+      label: 'Imperial',
+      detail: es ? 'lb, pies y pulgadas' : 'lb, ft and in',
+    },
+  ];
+  const sexOptions: readonly PickerOption<'male' | 'female' | null>[] = [
+    { value: 'male', label: t('accountsUi.male') },
+    { value: 'female', label: t('accountsUi.female') },
+  ];
+
   return (
-    <>
-      <Text style={[textStyles.label, { color: p.ink }]}>
-        {getTranslation(language)('accountsUi.measurement_system')}
-      </Text>
-      <Controller
-        control={form.control}
-        name="measurement_system"
-        render={({ field: { value, onChange } }) => (
-          <MeasurementSystemSelector
-            value={value}
-            disabled={disabled}
-            onChange={(unit) => {
-              updateMeasurementsForUnit(unit, value, account, form);
-              onChange(unit);
-            }}
-          />
-        )}
-      />
-      {error ? (
-        <Text accessibilityRole="alert" style={{ color: p.danger }}>
-          {localError(error, es)}
+    <View style={wizard.twoColRow}>
+      <View style={wizard.twoColItem}>
+        <Text numberOfLines={1} style={[textStyles.label, { color: p.ink }]}>
+          {t('accountsUi.measurement_system')}
         </Text>
-      ) : null}
-      {!compact ? (
-        <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
-          {getTranslation(language)(
-            'accountsUi.metric_uses_kg_and_cm_imperial_uses_lb_feet_and_inches_switc',
+        <Controller
+          control={form.control}
+          name="measurement_system"
+          render={({ field: { value, onChange } }) => (
+            <AnchoredPicker
+              compact
+              selection={value}
+              options={unitOptions}
+              labelPrefix={t('accountsUi.measurement_system')}
+              fallbackLabel={t('accountsUi.select')}
+              closeLabel={t('accountsUi.cancel')}
+              disabled={disabled}
+              onSelect={(nextUnit) => {
+                if (!nextUnit) return;
+                updateMeasurementsForUnit(nextUnit, value, account, form);
+                onChange(nextUnit);
+              }}
+            />
           )}
+        />
+        {errors.measurement_system?.message ? (
+          <Text accessibilityRole="alert" style={[textStyles['body-sm'], { color: p.danger }]}>
+            {localError(errors.measurement_system.message, es)}
+          </Text>
+        ) : null}
+      </View>
+
+      <View style={wizard.twoColItem}>
+        <Text numberOfLines={1} style={[textStyles.label, { color: p.ink }]}>
+          {t('accountsUi.sex')}
         </Text>
-      ) : null}
-    </>
+        <Controller
+          control={form.control}
+          name="sex"
+          render={({ field: { value, onChange } }) => (
+            <AnchoredPicker
+              compact
+              selection={value}
+              options={sexOptions}
+              labelPrefix={t('accountsUi.sex')}
+              fallbackLabel={t('accountsUi.select')}
+              closeLabel={t('accountsUi.cancel')}
+              disabled={disabled}
+              onSelect={(nextSex) => {
+                if (nextSex) onChange(nextSex);
+              }}
+            />
+          )}
+        />
+        {errors.sex?.message ? (
+          <Text accessibilityRole="alert" style={[textStyles['body-sm'], { color: p.danger }]}>
+            {localError(errors.sex.message, es)}
+          </Text>
+        ) : null}
+      </View>
+    </View>
   );
 }
 
@@ -312,14 +340,8 @@ function ProfileFields({
         (group === 'ageWeight' ? name === 'age' || name === 'weight' : name.startsWith('height_')),
     )
     .map(([name, label]) => (
-      <View
-        key={name}
-        style={[
-          { gap: spacing['space-2'], marginTop: compact ? 0 : spacing['space-2'] },
-          compact && { flexGrow: 1, flexBasis: 140 },
-        ]}
-      >
-        <Text style={[textStyles.label, { color: p.ink }]}>
+      <View key={name} style={[wizard.fieldGroup, compact && wizard.twoColItem]}>
+        <Text numberOfLines={1} style={[textStyles.label, { color: p.ink }]}>
           {es
             ? (
                 {
@@ -375,7 +397,7 @@ function ProfileFields({
           )}
         />
         {errors[name] ? (
-          <Text accessibilityRole="alert" style={{ color: p.danger }}>
+          <Text accessibilityRole="alert" style={[textStyles['body-sm'], { color: p.danger }]}>
             {localError(errors[name]?.message, es)}
           </Text>
         ) : null}
@@ -383,97 +405,66 @@ function ProfileFields({
     ));
 }
 
+function NumericProfileRows({
+  disabled,
+  errors,
+  form,
+  unit,
+}: Readonly<{
+  disabled: boolean;
+  errors: FieldErrors<ProfileFormValues>;
+  form: ProfileFormApi;
+  unit: ProfileFormValues['measurement_system'];
+}>) {
+  return (
+    <>
+      <View style={wizard.twoColRow}>
+        <ProfileFields
+          compact
+          group="ageWeight"
+          disabled={disabled}
+          errors={errors}
+          form={form}
+          step={1}
+          unit={unit}
+        />
+        {!unit ? <View style={wizard.twoColItem} /> : null}
+      </View>
+      {unit ? (
+        <View style={wizard.twoColRow}>
+          <ProfileFields
+            compact
+            group="height"
+            disabled={disabled}
+            errors={errors}
+            form={form}
+            step={1}
+            unit={unit}
+          />
+        </View>
+      ) : null}
+    </>
+  );
+}
+
 function accountForPictureDraft(account: Account, draft: ProfilePictureDraft) {
   if (draft.kind !== 'remove') return account;
   return { ...account, profile: { ...account.profile, picture_url: null } };
 }
 
-function fieldOpacity(disabled: boolean, pressed: boolean): number {
-  if (disabled) return 0.5;
-  return pressed ? 0.75 : 1;
-}
+type ActivityOption = Readonly<{
+  value: 'sedentary' | 'light' | 'moderate' | 'high' | 'very_high';
+  icon: ComponentProps<typeof Ionicons>['name'];
+  label: string;
+  labelEs: string;
+  description: string;
+  descriptionEs: string;
+}>;
 
-function SexFields({
-  form,
-  disabled,
-  error,
-}: Readonly<{
-  form: ProfileFormApi;
-  disabled: boolean;
-  error?: string;
-}>) {
-  const p = usePalette();
-  const language = useLanguage();
-  const es = language === 'es';
-  return (
-    <View style={{ gap: spacing['space-3'], marginTop: spacing['space-2'] }}>
-      <Text style={[textStyles.label, { color: p.ink }]}>
-        {getTranslation(language)('accountsUi.sex')}
-      </Text>
-      <Controller
-        control={form.control}
-        name="sex"
-        render={({ field: { value, onChange } }) => (
-          <View
-            accessibilityRole="radiogroup"
-            accessibilityLabel={getTranslation(language)('accountsUi.sex')}
-            style={{ flexDirection: 'row', gap: 12 }}
-          >
-            {(['male', 'female'] as const).map((sex) => (
-              <Pressable
-                key={sex}
-                accessibilityRole="radio"
-                accessibilityLabel={
-                  sex === 'male'
-                    ? getTranslation(language)('accountsUi.male')
-                    : getTranslation(language)('accountsUi.female')
-                }
-                accessibilityState={{ checked: value === sex, disabled }}
-                aria-checked={value === sex}
-                disabled={disabled}
-                onPress={() => onChange(sex)}
-                style={({ pressed }) => [
-                  s.field,
-                  {
-                    flex: 1,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    borderRadius: 999,
-                    borderWidth: 2,
-                    borderColor: value === sex ? p.brand : p['line-strong'],
-                    backgroundColor: value === sex ? p.brand : p['surface-200'],
-                    opacity: fieldOpacity(disabled, pressed),
-                    transform: [{ scale: pressed ? 0.98 : 1 }],
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    textStyles.label,
-                    { color: value === sex ? p['on-brand'] : p.ink, textAlign: 'center' },
-                  ]}
-                >
-                  {sex === 'male'
-                    ? getTranslation(language)('accountsUi.male')
-                    : getTranslation(language)('accountsUi.female')}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-        )}
-      />
-      {error ? (
-        <Text accessibilityRole="alert" style={{ color: p.danger }}>
-          {localError(error, es)}
-        </Text>
-      ) : null}
-    </View>
-  );
-}
-
-export const activityOptions = [
+export const activityOptions: readonly ActivityOption[] = [
   {
     value: 'sedentary',
+    icon: 'desktop-outline',
     label: 'Sedentary',
     labelEs: 'Sedentario',
     descriptionEs:
@@ -482,6 +473,7 @@ export const activityOptions = [
   },
   {
     value: 'light',
+    icon: 'walk-outline',
     label: 'Light',
     labelEs: 'Ligero',
     descriptionEs: '1–3 sesiones de fuerza por semana, trabajo de oficina y sin cardio.',
@@ -489,6 +481,7 @@ export const activityOptions = [
   },
   {
     value: 'moderate',
+    icon: 'fitness-outline',
     label: 'Moderate',
     labelEs: 'Moderado',
     descriptionEs:
@@ -498,6 +491,7 @@ export const activityOptions = [
   },
   {
     value: 'high',
+    icon: 'barbell-outline',
     label: 'High',
     labelEs: 'Alto',
     descriptionEs:
@@ -507,6 +501,7 @@ export const activityOptions = [
   },
   {
     value: 'very_high',
+    icon: 'flame-outline',
     label: 'Very high',
     labelEs: 'Muy alto',
     descriptionEs:
@@ -514,7 +509,7 @@ export const activityOptions = [
     description:
       '5+ strength sessions per week, intense physical activity and physical work, plus more than 3 cardio sessions per week.',
   },
-] as const;
+];
 
 export function ActivityFields({
   form,
@@ -536,47 +531,22 @@ export function ActivityFields({
         <View
           accessibilityRole="radiogroup"
           accessibilityLabel={getTranslation(language)('accountsUi.usual_activity')}
-          style={{ gap: spacing['space-3'] }}
+          style={{ gap: spacing['space-2'] }}
         >
           {activityOptions.map((option) => (
-            <Pressable
+            <SelectableOption
               key={option.value}
-              accessibilityRole="radio"
-              accessibilityLabel={`${es ? option.labelEs : option.label}. ${es ? option.descriptionEs : option.description}`}
-              accessibilityState={{ checked: value === option.value, disabled }}
-              aria-checked={value === option.value}
+              compact
+              icon={option.icon}
+              title={es ? option.labelEs : option.label}
+              description={es ? option.descriptionEs : option.description}
+              selected={value === option.value}
               disabled={disabled}
               onPress={() => onChange(option.value)}
-              style={({ pressed }) => ({
-                padding: spacing['space-4'],
-                gap: spacing['space-2'],
-                borderRadius: radii['radius-md'],
-                borderWidth: 2,
-                borderColor: value === option.value ? p.brand : p['line-strong'],
-                backgroundColor: value === option.value ? p['brand-soft'] : p['surface-200'],
-                opacity: fieldOpacity(disabled, pressed),
-              })}
-            >
-              <Text
-                style={[
-                  textStyles.label,
-                  { color: value === option.value ? p['brand-ink'] : p.ink },
-                ]}
-              >
-                {es ? option.labelEs : option.label}
-              </Text>
-              <Text
-                style={[
-                  textStyles['body-sm'],
-                  { color: value === option.value ? p['brand-ink'] : p['ink-muted'] },
-                ]}
-              >
-                {es ? option.descriptionEs : option.description}
-              </Text>
-            </Pressable>
+            />
           ))}
           {error ? (
-            <Text accessibilityRole="alert" style={{ color: p.danger }}>
+            <Text accessibilityRole="alert" style={[textStyles['body-sm'], { color: p.danger }]}>
               {localError(error, es)}
             </Text>
           ) : null}
@@ -588,6 +558,7 @@ export function ActivityFields({
 
 function profileReviewRows(form: ProfileFormApi, unit: 'metric' | 'imperial', language: Language) {
   const es = language === 'es';
+  const t = getTranslation(language);
   const values = form.getValues();
   const height =
     unit === 'imperial'
@@ -597,29 +568,20 @@ function profileReviewRows(form: ProfileFormApi, unit: 'metric' | 'imperial', la
   const sexLabels = es ? { male: 'Hombre', female: 'Mujer' } : { male: 'Male', female: 'Female' };
   const sex = values.sex ? (sexLabels[values.sex] ?? '—') : '—';
   return [
-    [getTranslation(language)('accountsUi.name'), values.display_name],
+    [t('accountsUi.name'), values.display_name],
+    [t('accountsUi.age'), `${values.age} ${t('accountsUi.years')}`],
     [
-      getTranslation(language)('accountsUi.age'),
-      `${values.age} ${getTranslation(language)('accountsUi.years')}`,
-    ],
-    [
-      getTranslation(language)('accountsUi.activity'),
+      t('accountsUi.activity'),
       (() => {
         const option = activityOptions.find((item) => item.value === values.activity_level);
         const label = es ? option?.labelEs : option?.label;
         return label ?? '—';
       })(),
     ],
-    [getTranslation(language)('accountsUi.sex'), sex],
-    [
-      getTranslation(language)('accountsUi.system'),
-      unit === 'metric' ? getTranslation(language)('accountsUi.metric') : 'Imperial',
-    ],
-    [getTranslation(language)('accountsUi.height'), height],
-    [
-      getTranslation(language)('accountsUi.weight'),
-      `${Number(values.weight).toFixed(2)} ${weightUnit}`,
-    ],
+    [t('accountsUi.sex'), sex],
+    [t('accountsUi.system'), unit === 'metric' ? t('accountsUi.metric') : 'Imperial'],
+    [t('accountsUi.height'), height],
+    [t('accountsUi.weight'), `${Number(values.weight).toFixed(2)} ${weightUnit}`],
   ];
 }
 
@@ -634,16 +596,29 @@ function ProfileReview({ account, draft, form, unit }: ProfileReviewProps) {
   const p = usePalette();
   const language = useLanguage();
   const preview = draft.kind === 'select' ? draft.asset.uri : undefined;
+  const rows = profileReviewRows(form, unit, language);
   return (
-    <>
-      <ProfileAvatar account={accountForPictureDraft(account, draft)} preview={preview} />
-      {profileReviewRows(form, unit, language).map(([label, value]) => (
-        <View key={label} style={wizard.reviewRow}>
-          <Text style={[textStyles.body, { color: p['ink-muted'] }]}>{label}</Text>
-          <Text style={[textStyles.label, { color: p.ink, flexShrink: 1 }]}>{value}</Text>
-        </View>
-      ))}
-    </>
+    <View style={{ gap: spacing['space-3'] }}>
+      <View style={{ alignItems: 'center' }}>
+        <ProfileAvatar account={accountForPictureDraft(account, draft)} preview={preview} />
+      </View>
+      <View>
+        {rows.map(([label, value], index) => (
+          <View
+            key={label}
+            style={[
+              wizard.reviewRow,
+              index < rows.length - 1 && { borderBottomWidth: 1, borderBottomColor: p.line },
+            ]}
+          >
+            <Text style={[textStyles.body, { color: p['ink-muted'] }]}>{label}</Text>
+            <Text style={[textStyles.label, { color: p.ink, flexShrink: 1, textAlign: 'right' }]}>
+              {value}
+            </Text>
+          </View>
+        ))}
+      </View>
+    </View>
   );
 }
 
@@ -662,6 +637,7 @@ export function ProfileEditor({
 }: ProfileEditorProps) {
   const p = usePalette();
   const language = useLanguage();
+  const t = getTranslation(language);
   const setPreview = useLanguagePreview();
   useEffect(() => () => setPreview(null), [setPreview]);
   const es = language === 'es';
@@ -684,12 +660,27 @@ export function ProfileEditor({
   const steps = es
     ? ['Sobre ti', 'Información personal', 'Actividad habitual', 'Confirmación']
     : ['About you', 'Personal information', 'Usual activity', 'Confirmation'];
+  const stepDescriptions = es
+    ? [
+        'Empieza con tu nombre y una foto de perfil opcional.',
+        'Añade tu edad, elige el sistema de medidas e introduce tus medidas.',
+        'Elige la opción que mejor describa tu semana habitual. La usaremos para estimar tus calorías diarias.',
+        'Revisa tus datos antes de guardar.',
+      ]
+    : [
+        'Start with your name and an optional profile picture.',
+        'Add your age, choose your measurement system and enter your measurements.',
+        'Choose the option that best describes your usual week. We’ll use it to estimate your daily calorie needs.',
+        'Take a moment to check your details before saving.',
+      ];
   const disabled = pending || photoBusy;
+
   function back() {
     if (disabled) return;
     if (mode === 'onboarding' && step > 0) setStep((value) => value - 1);
     else onCancel?.();
   }
+
   useHardwareBack(
     () => {
       back();
@@ -697,6 +688,7 @@ export function ProfileEditor({
     },
     active && (step > 0 || Boolean(onCancel)),
   );
+
   function advance() {
     clearErrors();
     const issues = currentStepIssues(getValues(), fieldsForStep(step));
@@ -705,13 +697,15 @@ export function ProfileEditor({
     );
     if (!issues.length) setStep((value) => value + 1);
   }
+
   const [failure, setFailure] = useState(false);
   const busy = useRef(false);
+
   async function save() {
     await handleSubmit(async (raw) => {
       if (busy.current) return;
       clearErrors();
-      const value = submittedProfileValues(raw, setError);
+      const value = submittedProfileValues(raw, setError, mode);
       if (!value?.measurement_system) return;
       busy.current = true;
       setPending(true);
@@ -726,7 +720,7 @@ export function ProfileEditor({
           weight_kg: savedWeight(value.weight, value.measurement_system, account.profile.weight_kg),
           measurement_system: value.measurement_system,
           sex: value.sex,
-          activity_level: value.activity_level,
+          ...(mode === 'onboarding' ? { activity_level: value.activity_level } : {}),
         });
         onSaved(result);
       } catch {
@@ -737,6 +731,7 @@ export function ProfileEditor({
       }
     })();
   }
+
   if (mode === 'edit')
     return (
       <ProfileEditForm
@@ -755,6 +750,7 @@ export function ProfileEditor({
         onSave={() => void save()}
       />
     );
+
   return (
     <SafeAreaView
       style={[s.screen, { backgroundColor: p['surface-100'] }]}
@@ -762,59 +758,27 @@ export function ProfileEditor({
     >
       <KeyboardAvoidingView
         style={s.screen}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'web' ? undefined : 'padding'}
       >
+        <ProfileWizardHeader
+          step={step}
+          steps={steps}
+          disabled={disabled}
+          onCancel={onCancel}
+          onBack={back}
+        />
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
-          <ProfileWizardHeader step={step} disabled={disabled} onCancel={onCancel} onBack={back} />
-          <View style={{ gap: spacing['space-2'] }}>
-            <Text
-              accessibilityLiveRegion="polite"
-              style={[textStyles.label, { color: p['ink-muted'] }]}
-            >
-              {getTranslation(language)('accountsUi.step')} {step + 1}{' '}
-              {getTranslation(language)('accountsUi.of')} 4 · {steps[step]}
-            </Text>
-            <View
-              accessibilityRole="progressbar"
-              accessibilityLabel={getTranslation(language)('accountsUi.profile_setup_progress')}
-              accessibilityValue={{ min: 1, max: 4, now: step + 1 }}
-              style={wizard.progress}
-            >
-              {steps.map((label, index) => (
-                <View
-                  key={label}
-                  style={[
-                    wizard.segment,
-                    { backgroundColor: index <= step ? p.brand : p['surface-300'] },
-                  ]}
-                />
-              ))}
-            </View>
-          </View>
-          <View style={{ gap: spacing['space-2'] }}>
-            <Text accessibilityRole="header" style={[textStyles['title-lg'], { color: p.ink }]}>
+          <View style={{ gap: spacing['space-1'] }}>
+            <Text accessibilityRole="header" style={[textStyles['title-md'], { color: p.ink }]}>
               {steps[step]}
             </Text>
-            <Text style={[textStyles.body, { color: p['ink-muted'] }]}>
-              {
-                (es
-                  ? [
-                      'Empieza con tu nombre y una foto de perfil opcional.',
-                      'Añade tu edad, elige el sistema de medidas e introduce tus medidas.',
-                      'Elige la opción que mejor describa tu semana habitual. La usaremos para estimar tus calorías diarias.',
-                      'Revisa tus datos antes de guardar.',
-                    ]
-                  : [
-                      'Start with your name and an optional profile picture.',
-                      'Add your age, choose your measurement system and enter your measurements.',
-                      'Choose the option that best describes your usual week. We’ll use it to estimate your daily calorie needs.',
-                      'Take a moment to check your details before saving.',
-                    ])[step]
-              }
+            <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+              {stepDescriptions[step]}
             </Text>
           </View>
-          <View style={[s.card, { backgroundColor: p['surface-200'] }]}>
-            <View style={step === 0 ? undefined : { display: 'none' }}>
+
+          <View style={step === 0 ? undefined : { display: 'none' }}>
+            <SurfaceCard>
               <ProfilePictureEditor
                 account={photoAccount}
                 draft={photoDraft}
@@ -822,106 +786,89 @@ export function ProfileEditor({
                 disabled={pending}
                 onBusy={setPhotoBusy}
               />
-            </View>
-            <ProfileWizardFields
-              account={account}
-              photoAccount={photoAccount}
-              photoDraft={photoDraft}
-              disabled={disabled}
-              errors={errors}
-              form={form}
-              step={step}
-              unit={unit}
-            />
+              {step === 0 ? (
+                <>
+                  <LanguageFields form={form} disabled={disabled} />
+                  <ProfileFields
+                    disabled={disabled}
+                    errors={errors}
+                    form={form}
+                    step={0}
+                    unit={unit}
+                  />
+                </>
+              ) : null}
+            </SurfaceCard>
           </View>
-          {failure ? (
-            <Text accessibilityRole="alert" style={{ color: p.danger }}>
-              {getTranslation(language)('accountsUi.could_not_save_your_profile')}
-            </Text>
+
+          {step === 1 ? (
+            <SurfaceCard>
+              <UnitsAndSexRow account={account} disabled={disabled} errors={errors} form={form} />
+              <NumericProfileRows disabled={disabled} errors={errors} form={form} unit={unit} />
+              <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+                {t('accountsUi.metric_uses_kg_and_cm_imperial_uses_lb_feet_and_inches_switc')}
+              </Text>
+            </SurfaceCard>
           ) : null}
-          <SetupButton
-            title={saveButtonTitle(pending, step, language)}
-            disabled={disabled}
-            onPress={() => {
-              if (step === 3) void save();
-              else advance();
-            }}
-          />
-          {onCancel ? (
-            <SetupButton
-              title={getTranslation(language)('accountsUi.cancel')}
-              secondary
+
+          {step === 2 ? (
+            <ActivityFields
+              form={form}
               disabled={disabled}
-              onPress={() => {
-                onCancel();
-              }}
+              error={errors.activity_level?.message}
             />
+          ) : null}
+
+          {step === 3 ? (
+            <SurfaceCard>
+              <ProfileReview
+                account={photoAccount}
+                draft={photoDraft}
+                form={form}
+                unit={unit ?? 'metric'}
+              />
+            </SurfaceCard>
           ) : null}
         </ScrollView>
+
+        <View style={[s.footer, { backgroundColor: p['surface-100'], borderTopColor: p.line }]}>
+          {failure ? (
+            <Text
+              accessibilityRole="alert"
+              style={[
+                textStyles['body-sm'],
+                { color: p.danger, width: '100%', maxWidth: 640, alignSelf: 'center' },
+              ]}
+            >
+              {t('accountsUi.could_not_save_your_profile')}
+            </Text>
+          ) : null}
+          <View style={s.footerRow}>
+            {step === 0 && onCancel ? (
+              <AppAction
+                label={t('accountsUi.cancel')}
+                variant="neutral"
+                fill
+                disabled={disabled}
+                onPress={onCancel}
+              />
+            ) : null}
+            <AppAction
+              label={saveButtonTitle(pending, step, language)}
+              variant="primary"
+              fill
+              disabled={disabled}
+              onPress={() => {
+                if (step === 3) void save();
+                else advance();
+              }}
+            />
+          </View>
+        </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
-
-function ProfileWizardFields({
-  account,
-  photoAccount,
-  photoDraft,
-  disabled,
-  errors,
-  form,
-  step,
-  unit,
-}: Readonly<{
-  account: Account;
-  photoAccount: Account;
-  photoDraft: ProfilePictureDraft;
-  disabled: boolean;
-  errors: FieldErrors<ProfileFormValues>;
-  form: ProfileFormApi;
-  step: number;
-  unit: ProfileFormValues['measurement_system'];
-}>) {
-  return (
-    <>
-      {step === 0 ? <LanguageFields form={form} disabled={disabled} /> : null}
-      {step === 1 ? (
-        <MeasurementSystemFields
-          account={account}
-          disabled={disabled}
-          error={errors.measurement_system?.message}
-          form={form}
-        />
-      ) : null}
-      <ProfileFields disabled={disabled} errors={errors} form={form} step={step} unit={unit} />
-      {step === 2 ? (
-        <ActivityFields form={form} disabled={disabled} error={errors.activity_level?.message} />
-      ) : null}
-      {step === 3 ? (
-        <ProfileReview
-          account={photoAccount}
-          draft={photoDraft}
-          form={form}
-          unit={unit ?? 'metric'}
-        />
-      ) : null}
-      {step === 1 ? (
-        <SexFields form={form} disabled={disabled} error={errors.sex?.message} />
-      ) : null}
-    </>
-  );
-}
-
-const wizard = StyleSheet.create({
-  progress: { flexDirection: 'row', gap: spacing['space-2'] },
-  segment: { flex: 1, height: spacing['space-1'], borderRadius: radii['radius-pill'] },
-  reviewRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: spacing['space-4'],
-    paddingVertical: spacing['space-2'],
-  },
-});
 
 function ProfileEditForm({
   account,
@@ -954,6 +901,7 @@ function ProfileEditForm({
 }>) {
   const p = usePalette();
   const language = useLanguage();
+  const t = getTranslation(language);
   return (
     <SafeAreaView
       edges={['top', 'left', 'right']}
@@ -961,39 +909,20 @@ function ProfileEditForm({
     >
       <KeyboardAvoidingView
         style={s.screen}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'web' ? undefined : 'padding'}
       >
+        <PageHeader
+          sticky
+          title={t('accountsUi.edit_profile')}
+          onBack={onBack}
+          backLabel={onBack ? t('accountsUi.back_to_profile') : undefined}
+          navigationLabel={onBack ? t('accountsUi.profile') : undefined}
+          disabled={disabled}
+        />
         <ScrollView
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={[s.content, { gap: spacing['space-4'] }]}
         >
-          <ScreenHeader
-            title={getTranslation(language)('accountsUi.edit_profile')}
-            leading={onBack ? <ProfileBack disabled={disabled} onPress={onBack} /> : undefined}
-          >
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={getTranslation(language)('accountsUi.save_profile')}
-              accessibilityState={{ disabled }}
-              disabled={disabled}
-              onPress={onSave}
-              style={{
-                minHeight: sizes['tap-min'],
-                paddingHorizontal: spacing['space-4'],
-                alignItems: 'center',
-                justifyContent: 'center',
-                borderRadius: radii['radius-md'],
-                backgroundColor: p.brand,
-                opacity: disabled ? 0.55 : 1,
-              }}
-            >
-              <Text style={[textStyles.label, { color: p['on-brand'] }]}>
-                {pending
-                  ? getTranslation(language)('accountsUi.saving')
-                  : getTranslation(language)('accountsUi.save')}
-              </Text>
-            </Pressable>
-          </ScreenHeader>
           <ProfilePictureEditor
             compact
             account={photoAccount}
@@ -1004,37 +933,26 @@ function ProfileEditForm({
           />
           <LanguageFields form={form} disabled={disabled} />
           <ProfileFields disabled={disabled} errors={errors} form={form} step={0} unit={unit} />
-          <MeasurementSystemFields
-            compact
-            account={account}
-            disabled={disabled}
-            error={errors.measurement_system?.message}
-            form={form}
-          />
-          {(['ageWeight', 'height'] as const).map((group) => (
-            <View
-              key={group}
-              style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing['space-3'] }}
-            >
-              <ProfileFields
-                compact
-                group={group}
-                disabled={disabled}
-                errors={errors}
-                form={form}
-                step={1}
-                unit={unit}
-              />
-            </View>
-          ))}
-          <SexFields form={form} disabled={disabled} error={errors.sex?.message} />
-          <ActivityFields form={form} disabled={disabled} error={errors.activity_level?.message} />
+          <UnitsAndSexRow account={account} disabled={disabled} errors={errors} form={form} />
+          <NumericProfileRows disabled={disabled} errors={errors} form={form} unit={unit} />
           {failure ? (
             <Text accessibilityRole="alert" style={[textStyles['body-sm'], { color: p.danger }]}>
-              {getTranslation(language)('accountsUi.could_not_save_your_profile')}
+              {t('accountsUi.could_not_save_your_profile')}
             </Text>
           ) : null}
         </ScrollView>
+        <View style={[s.footer, { backgroundColor: p['surface-100'], borderTopColor: p.line }]}>
+          <View style={s.footerRow}>
+            <AppAction
+              variant="primary"
+              fill
+              label={pending ? t('accountsUi.saving') : t('accountsUi.save_profile')}
+              accessibilityLabel={t('accountsUi.save_profile')}
+              disabled={disabled}
+              onPress={onSave}
+            />
+          </View>
+        </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -1042,32 +960,92 @@ function ProfileEditForm({
 
 function ProfileWizardHeader({
   step,
+  steps,
   disabled,
   onCancel,
   onBack,
 }: Readonly<{
   step: number;
+  steps: readonly string[];
   disabled: boolean;
   onCancel?: () => void;
   onBack: () => void;
 }>) {
+  const p = usePalette();
   const language = useLanguage();
-  const backLabel =
-    step > 0
-      ? getTranslation(language)('accountsUi.back')
-      : getTranslation(language)('accountsUi.back_to_profile');
+  const t = getTranslation(language);
+  const canGoBack = step > 0 || Boolean(onCancel);
+  const backLabel = step > 0 ? t('accountsUi.back') : t('accountsUi.back_to_profile');
+  const navigationLabel = step > 0 ? t('accountsUi.back') : t('accountsUi.profile');
   return (
-    <ScreenHeader
-      leading={
-        step > 0 || onCancel ? (
-          <ProfileBack label={backLabel} disabled={disabled} onPress={onBack} />
-        ) : undefined
-      }
-      title={
-        onCancel
-          ? getTranslation(language)('accountsUi.edit_profile')
-          : getTranslation(language)('accountsUi.your_profile')
+    <PageHeader
+      sticky
+      title={onCancel ? t('accountsUi.edit_profile') : t('accountsUi.your_profile')}
+      onBack={canGoBack ? onBack : undefined}
+      backLabel={canGoBack ? backLabel : undefined}
+      navigationLabel={canGoBack ? navigationLabel : undefined}
+      disabled={disabled}
+      meta={
+        <View style={wizard.progressWrap}>
+          <Text
+            accessibilityLiveRegion="polite"
+            style={[textStyles['body-sm'], { color: p['ink-muted'] }]}
+          >
+            {t('accountsUi.step')} {step + 1} {t('accountsUi.of')} 4 · {steps[step]}
+          </Text>
+          <View
+            accessibilityRole="progressbar"
+            accessibilityLabel={t('accountsUi.profile_setup_progress')}
+            accessibilityValue={{ min: 1, max: 4, now: step + 1 }}
+            style={wizard.progress}
+          >
+            {steps.map((label, index) => (
+              <View
+                key={label}
+                style={[
+                  wizard.segment,
+                  { backgroundColor: index <= step ? p.brand : p['surface-300'] },
+                ]}
+              />
+            ))}
+          </View>
+        </View>
       }
     />
   );
 }
+
+const wizard = StyleSheet.create({
+  progressWrap: {
+    gap: spacing['space-2'],
+    marginTop: spacing['space-2'],
+  },
+  progress: {
+    flexDirection: 'row',
+    gap: spacing['space-2'],
+  },
+  segment: {
+    flex: 1,
+    height: spacing['space-1'],
+    borderRadius: radii['radius-pill'],
+  },
+  fieldGroup: {
+    gap: spacing['space-2'],
+  },
+  twoColRow: {
+    flexDirection: 'row',
+    gap: spacing['space-3'],
+    alignItems: 'flex-start',
+  },
+  twoColItem: {
+    flex: 1,
+    minWidth: 0,
+    gap: spacing['space-2'],
+  },
+  reviewRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: spacing['space-4'],
+    paddingVertical: spacing['space-3'],
+  },
+});

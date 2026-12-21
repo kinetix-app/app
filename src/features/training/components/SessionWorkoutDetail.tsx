@@ -80,7 +80,6 @@ export function SessionWorkoutDetail({
         onShare={onShare ? () => onShare(sessionId) : undefined}
         onEdit={editable && detail.isSuccess ? () => setEditing(true) : undefined}
         onSelectExercise={setSelectedExerciseId}
-        closedRoundNotice={Boolean(detail.data?.has_closed_league_round)}
       />
       {selectedExerciseId !== null ? (
         <ExerciseDetails

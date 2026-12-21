@@ -2,13 +2,14 @@ import { getTranslation } from '@/i18n/catalog';
 import { useLanguage } from '@/i18n/Language';
 import { useQuery } from '@tanstack/react-query';
 import React, { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { PageHeader } from '@/components/PageHeader';
 import { PersonAvatar } from '@/features/friends/components/PersonAvatar';
 import { trainingApi } from '@/features/training/api';
 import { CompletedWorkoutEditor } from '@/features/training/components/CompletedWorkoutEditor';
 import { ExerciseDetails } from '@/features/training/components/ExerciseDetails';
-import { Failure, IconButton, Loading, ui } from '@/features/training/components/ui';
+import { Failure, Loading, ui } from '@/features/training/components/ui';
 import {
   WorkoutDetail,
   type WorkoutDetailData,
@@ -82,18 +83,13 @@ export function SharedWorkoutDetail({
     }
     return (
       <SafeAreaView style={[ui.screen, { backgroundColor: p['surface-100'] }]}>
-        <View style={[styles.header, { borderBottomColor: p.line }]}>
-          <View style={[styles.frame, ui.row, styles.headerContent]}>
-            <IconButton
-              icon="arrow-left"
-              label={t('training.backToWorkoutDetail')}
-              onPress={() => setEditing(false)}
-            />
-            <Text accessibilityRole="header" style={[ui.heading, styles.fill, { color: p.ink }]}>
-              {t('training.editWorkout')}
-            </Text>
-          </View>
-        </View>
+        <PageHeader
+          sticky
+          title={t('training.editWorkout')}
+          backLabel={t('training.backToWorkoutDetail')}
+          navigationLabel={t('training.back_c16499')}
+          onBack={() => setEditing(false)}
+        />
         <View style={[styles.frame, styles.body]}>
           {editableSession.isError ? (
             <Failure error={editableSession.error} retry={() => void editableSession.refetch()} />
@@ -160,11 +156,5 @@ function sharedDetail(workout: PostWorkout): WorkoutDetailData {
 
 const styles = StyleSheet.create({
   frame: { width: '100%', maxWidth: 640, alignSelf: 'center' },
-  fill: { flex: 1, minWidth: 0 },
-  header: { borderBottomWidth: StyleSheet.hairlineWidth },
-  headerContent: {
-    paddingHorizontal: spacing['space-4'],
-    paddingVertical: spacing['space-3'],
-  },
   body: { padding: spacing['space-4'] },
 });

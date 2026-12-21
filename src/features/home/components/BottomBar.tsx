@@ -1,4 +1,4 @@
-import { Feather } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -22,11 +22,22 @@ export function BottomBar({
   const p = usePalette();
   const t = useTranslation();
   const tabs = [
-    { id: 'home', icon: 'home', label: t('navigation.home') },
-    { id: 'workout', icon: 'activity', label: t('navigation.workout') },
-    { id: 'nutrition', icon: 'coffee', label: t('navigation.nutrition') },
-    { id: 'league', icon: 'award', label: t('navigation.league') },
+    { id: 'home', icon: 'home-outline', activeIcon: 'home', label: t('navigation.home') },
+    {
+      id: 'workout',
+      icon: 'barbell-outline',
+      activeIcon: 'barbell',
+      label: t('navigation.workout'),
+    },
+    {
+      id: 'nutrition',
+      icon: 'nutrition-outline',
+      activeIcon: 'nutrition',
+      label: t('navigation.nutrition'),
+    },
+    { id: 'league', icon: 'trophy-outline', activeIcon: 'trophy', label: t('navigation.league') },
   ] as const;
+
   return (
     <SafeAreaView edges={['bottom']} style={{ backgroundColor: p['surface-200'] }}>
       <View
@@ -34,62 +45,87 @@ export function BottomBar({
         accessibilityLabel={t('navigation.main')}
         style={[styles.bar, { backgroundColor: p['surface-200'], borderColor: p.line }]}
       >
-        {tabs.map((item, index) => (
-          <React.Fragment key={item.id}>
-            {index === 2 ? (
+        {tabs.map((item, index) => {
+          const selected = tab === item.id;
+          return (
+            <React.Fragment key={item.id}>
+              {index === 2 ? (
+                <View style={styles.addWrap}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t('navigation.startWorkout')}
+                    accessibilityState={{ disabled: !canStart }}
+                    disabled={!canStart}
+                    onPress={onStart}
+                    style={({ pressed }) => [
+                      styles.add,
+                      {
+                        backgroundColor: p.brand,
+                        borderColor: p['brand-soft'],
+                        opacity: startOpacity(canStart, pressed),
+                      },
+                    ]}
+                  >
+                    <Ionicons name="add" size={28} color={p['on-brand']} />
+                  </Pressable>
+                </View>
+              ) : null}
               <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t('navigation.startWorkout')}
-                accessibilityState={{ disabled: !canStart }}
-                disabled={!canStart}
-                onPress={onStart}
-                style={({ pressed }) => [
-                  styles.add,
-                  { backgroundColor: p.brand, opacity: startOpacity(canStart, pressed) },
-                ]}
+                accessibilityRole="tab"
+                aria-selected={selected}
+                accessibilityLabel={item.label}
+                accessibilityState={{ selected }}
+                onPress={() => {
+                  onSelect(item.id);
+                }}
+                style={({ pressed }) => [styles.tab, { opacity: pressed ? 0.65 : 1 }]}
               >
-                <Feather name="plus" size={36} color={p['on-brand']} />
-              </Pressable>
-            ) : null}
-            <Pressable
-              accessibilityRole="tab"
-              aria-selected={tab === item.id}
-              accessibilityLabel={item.label}
-              accessibilityState={{ selected: tab === item.id }}
-              onPress={() => {
-                onSelect(item.id);
-              }}
-              style={({ pressed }) => [styles.tab, { opacity: tabOpacity(false, pressed) }]}
-            >
-              <View style={[styles.icon, tab === item.id && { backgroundColor: p['brand-soft'] }]}>
-                <Feather
-                  name={item.icon}
-                  size={24}
-                  color={tab === item.id ? p['brand-ink'] : p['ink-muted']}
+                <View
+                  style={[
+                    styles.indicator,
+                    { backgroundColor: selected ? p.brand : 'transparent' },
+                  ]}
                 />
-              </View>
-              <Text
-                style={[
-                  textStyles.label,
-                  { color: tab === item.id ? p['brand-ink'] : p['ink-muted'] },
-                ]}
-              >
-                {item.label}
-              </Text>
-            </Pressable>
-          </React.Fragment>
-        ))}
+                <View
+                  style={[
+                    styles.iconWrap,
+                    selected && {
+                      backgroundColor: p['brand-soft'],
+                      borderColor: p.line,
+                      borderWidth: 1,
+                    },
+                  ]}
+                >
+                  <Ionicons
+                    name={selected ? item.activeIcon : item.icon}
+                    size={21}
+                    color={selected ? p['brand-ink'] : p['ink-muted']}
+                  />
+                </View>
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    textStyles.caption,
+                    {
+                      color: selected ? p['brand-ink'] : p['ink-muted'],
+                      fontWeight: selected ? '700' : '500',
+                    },
+                  ]}
+                >
+                  {item.label}
+                </Text>
+              </Pressable>
+            </React.Fragment>
+          );
+        })}
       </View>
     </SafeAreaView>
   );
 }
+
 function startOpacity(canStart: boolean, pressed: boolean) {
   if (!canStart) return 0.45;
-  return pressed ? 0.65 : 1;
-}
-function tabOpacity(disabled: boolean, pressed: boolean) {
-  if (disabled) return 0.45;
-  return pressed ? 0.65 : 1;
+  return pressed ? 0.72 : 1;
 }
 
 const styles = StyleSheet.create({
@@ -97,30 +133,45 @@ const styles = StyleSheet.create({
     minHeight: sizes['tab-bar-height'],
     borderTopWidth: 1,
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-around',
-    paddingTop: spacing['space-2'],
-    paddingHorizontal: spacing['space-1'],
+    paddingBottom: spacing['space-2'],
+    paddingHorizontal: spacing['space-2'],
+    gap: spacing['space-1'],
   },
   tab: {
     flex: 1,
     alignItems: 'center',
-    gap: spacing['space-1'],
+    justifyContent: 'center',
+    gap: 3,
     minWidth: 0,
     minHeight: sizes['tap-min'],
+    paddingTop: spacing['space-1'],
   },
-  icon: {
-    minWidth: sizes['control-height'],
-    height: 36,
+  indicator: {
+    position: 'absolute',
+    top: -1,
+    width: 24,
+    height: 2,
     borderRadius: radii['radius-pill'],
+  },
+  iconWrap: {
+    width: 44,
+    height: 30,
+    borderRadius: radii['radius-sm'],
     alignItems: 'center',
     justifyContent: 'center',
   },
+  addWrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing['space-1'],
+  },
   add: {
-    width: 72,
-    height: 72,
-    marginTop: -spacing['space-5'],
-    borderRadius: radii['radius-pill'],
+    width: 48,
+    height: 48,
+    borderRadius: radii['radius-md'],
+    borderWidth: 1,
     justifyContent: 'center',
     alignItems: 'center',
   },

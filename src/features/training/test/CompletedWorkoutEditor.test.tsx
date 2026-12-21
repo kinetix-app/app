@@ -291,7 +291,7 @@ test('preserves draft on save failure and rejects empty or invalid workout edits
   expect(await screen.findByRole('header', { name: 'Recovered Title' })).toBeTruthy();
 });
 
-test('shows closed league round tooltip on detail and editor, and supports cardio editing', async () => {
+test('hides closed league round tooltip on read-only detail, shows it in editor, and supports cardio editing', async () => {
   const cardioSession = makeSession({
     has_closed_league_round: true,
     exercises: [
@@ -317,15 +317,17 @@ test('shows closed league round tooltip on detail and editor, and supports cardi
 
   renderDetail();
 
-  // Closed round banner and tooltip toggle visible on WorkoutDetail
-  expect(await screen.findByTestId('closed-league-round-notice')).toBeTruthy();
+  // Closed round banner must NOT appear on read-only WorkoutDetail
+  expect(await screen.findByRole('header', { name: 'Strength A' })).toBeTruthy();
+  expect(screen.queryByTestId('closed-league-round-notice')).toBeNull();
+
+  // Shown only during workout edition inside CompletedWorkoutEditor
+  fireEvent.press(screen.getByRole('button', { name: 'Edit workout' }));
+  expect(screen.getByTestId('closed-league-round-notice')).toBeTruthy();
   expect(screen.queryByTestId('closed-league-round-tooltip')).toBeNull();
   fireEvent.press(screen.getByRole('button', { name: 'Closed league round info' }));
   expect(screen.getByTestId('closed-league-round-tooltip')).toBeTruthy();
 
-  // Also visible inside editor
-  fireEvent.press(screen.getByRole('button', { name: 'Edit workout' }));
-  expect(screen.getByTestId('closed-league-round-notice')).toBeTruthy();
   fireEvent.press(screen.getByRole('button', { name: 'Edit sets for Treadmill run' }));
   fireEvent.changeText(screen.getByLabelText('Exercise 1 set 1 distance'), '3.50');
   fireEvent.press(screen.getByRole('button', { name: 'Save workout' }));

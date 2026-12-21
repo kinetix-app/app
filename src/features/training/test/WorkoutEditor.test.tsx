@@ -4,7 +4,11 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { WorkoutExerciseCard, WorkoutExerciseSummary } from '../components/WorkoutEditor';
 import { exampleExercise } from './fixtures';
 
-jest.mock('@expo/vector-icons', () => ({ Feather: 'Icon' }));
+jest.mock('@expo/vector-icons', () => ({ Feather: 'Icon', Ionicons: 'Icon' }));
+jest.mock('@expo/vector-icons/Ionicons', () => () => null);
+jest.mock('react-native-safe-area-context', () => ({
+  SafeAreaView: jest.requireActual('react-native').View,
+}));
 
 test('session cards drag from their name and expose accessible reorder actions without changing expansion', () => {
   const onDrag = jest.fn();
@@ -38,6 +42,28 @@ test('session cards drag from their name and expose accessible reorder actions w
   });
   expect(onDrag).toHaveBeenCalledTimes(1);
   expect(onMove).toHaveBeenCalledTimes(2);
+});
+
+test('tapping either the exercise name or the set summary opens the set editor', () => {
+  const onSets = jest.fn();
+  const props = {
+    exercise: exampleExercise,
+    summary: <WorkoutExerciseSummary sets={[{ reps: '8', value: '50', unit: 'kg' as const }]} />,
+    onSets,
+    onDetails: jest.fn(),
+    disabled: false,
+    onRemove: jest.fn(),
+    onAddSet: jest.fn(),
+    addSetLabel: 'Add set to exercise 1',
+  };
+  const view = render(<WorkoutExerciseCard {...props} />);
+  fireEvent.press(screen.getByText('1 set'));
+  expect(onSets).toHaveBeenCalledTimes(1);
+  fireEvent.press(screen.getByLabelText('Edit sets for Bench press'));
+  expect(onSets).toHaveBeenCalledTimes(2);
+  view.rerender(<WorkoutExerciseCard {...props} disabled />);
+  fireEvent.press(screen.getByText('1 set'));
+  expect(onSets).toHaveBeenCalledTimes(2);
 });
 
 test('the shared summary shows live set counts and reps/kg ranges without inventing blank results', () => {

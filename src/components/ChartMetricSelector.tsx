@@ -2,6 +2,7 @@ import React from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 
 import { AnimatedTextSelector } from '@/components/AnimatedTextSelector';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { spacing } from '@/theme/tokens';
 
 export function ChartMetricSelector<Metric extends string>({
@@ -10,7 +11,7 @@ export function ChartMetricSelector<Metric extends string>({
   label,
   labelFor,
   onChange,
-  reduceMotion = true,
+  reduceMotion,
 }: Readonly<{
   metrics: readonly Metric[];
   value: Metric;
@@ -19,6 +20,8 @@ export function ChartMetricSelector<Metric extends string>({
   onChange: (metric: Metric) => void;
   reduceMotion?: boolean;
 }>) {
+  const systemReducedMotion = useReducedMotion();
+  const resolvedReduceMotion = reduceMotion ?? systemReducedMotion;
   return (
     <ScrollView
       horizontal
@@ -33,7 +36,7 @@ export function ChartMetricSelector<Metric extends string>({
           label={labelFor(metric)}
           selected={value === metric}
           role="tab"
-          reduceMotion={reduceMotion}
+          reduceMotion={resolvedReduceMotion}
           onPress={() => onChange(metric)}
         />
       ))}

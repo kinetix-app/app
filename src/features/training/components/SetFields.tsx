@@ -3,6 +3,8 @@ import React, { useState } from 'react';
 import { useLanguage } from '@/i18n/Language';
 import { Pressable, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
+import { AppAction } from '@/components/AppAction';
+import { AppDialog } from '@/components/AppDialog';
 import { TextField } from '@/components/TextField';
 import { radii, spacing, sizes, textStyles, usePalette } from '@/theme/tokens';
 import { formatCardioTime } from '../cardio';
@@ -10,7 +12,6 @@ import { setPlaceholders } from '../sessionPresentation';
 import type { ActualSet } from '../sessionDraft';
 import { displayWeight } from '../sessionDraft';
 import { validWeight, type WeightUnit } from '../schemas';
-import { ActionMenu } from './ActionMenu';
 import { ui } from './ui';
 
 export function SetFields({
@@ -59,7 +60,7 @@ export function SetFields({
             borderRadius: radii['radius-md'],
             backgroundColor: saved ? p['brand-soft'] : p['surface-200'],
             borderWidth: saved ? 0 : 1,
-            borderColor: p['line-strong'],
+            borderColor: p.line,
           },
         ]}
       >
@@ -82,7 +83,7 @@ export function SetFields({
                 value={displayWeight(set.value, set.unit, unit)}
                 maxLength={20}
                 placeholder={setPlaceholders(guidance, false, unit).first}
-                inputStyle={{ textAlign: 'center' }}
+                inputStyle={{ textAlign: 'center', fontVariant: ['tabular-nums'] }}
                 onChangeText={(value) => onChange({ ...set, value, unit })}
               />
             </View>
@@ -96,7 +97,7 @@ export function SetFields({
                 value={set.reps}
                 maxLength={10}
                 placeholder={setPlaceholders(guidance, false, unit).second}
-                inputStyle={{ textAlign: 'center' }}
+                inputStyle={{ textAlign: 'center', fontVariant: ['tabular-nums'] }}
                 onChangeText={(reps) => onChange({ ...set, reps })}
               />
             </View>
@@ -149,7 +150,7 @@ function CardioInputs({ set, label, disabled, onChange, guidance }: CardioFieldP
           editable={!disabled}
           value={set.distance ?? ''}
           placeholder={setPlaceholders(guidance, true).first}
-          inputStyle={{ textAlign: 'center' }}
+          inputStyle={{ textAlign: 'center', fontVariant: ['tabular-nums'] }}
           onChangeText={(distance) => onChange({ ...set, distance })}
         />
       </View>
@@ -272,19 +273,33 @@ function SetPosition({
           justifyContent: 'center',
         }}
       >
-        <Text style={{ color: p.ink }}>{number}</Text>
+        <Text style={[textStyles.label, { color: p.ink, fontVariant: ['tabular-nums'] }]}>
+          {number}
+        </Text>
       </Pressable>
       {open ? (
-        <ActionMenu
+        <AppDialog
           title={getTranslation(language)('dynamicMessages.set_1c9335', { value1: number })}
           onClose={() => setOpen(false)}
-          actions={[
-            {
-              title: getTranslation(language)('training.removeSet_00ca32'),
-              onPress: onRemove,
-            },
-          ]}
-        />
+        >
+          <View style={ui.gap}>
+            <AppAction
+              variant="danger"
+              icon="trash-outline"
+              label={getTranslation(language)('training.removeSet_00ca32')}
+              onPress={() => {
+                setOpen(false);
+                onRemove();
+              }}
+            />
+            <AppAction
+              variant="neutral"
+              icon="close-outline"
+              label={getTranslation(language)('training.cancel_a25d0b')}
+              onPress={() => setOpen(false)}
+            />
+          </View>
+        </AppDialog>
       ) : null}
     </>
   );

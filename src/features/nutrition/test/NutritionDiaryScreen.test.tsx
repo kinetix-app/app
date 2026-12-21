@@ -7,6 +7,7 @@ import { nutritionApi } from '../api';
 import type { NutritionGoal } from '../schemas';
 
 jest.mock('@expo/vector-icons', () => ({ Feather: 'Icon' }));
+jest.mock('@expo/vector-icons/Ionicons', () => 'Icon');
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: jest.requireActual('react-native').View,
 }));

@@ -121,6 +121,7 @@ export function AnchoredPicker<Value extends string | number | null>({
   menuFooter,
   triggerAction,
   showTriggerDetail = true,
+  compact = false,
 }: Readonly<{
   selection: Value;
   options: readonly PickerOption<Value>[];
@@ -129,11 +130,12 @@ export function AnchoredPicker<Value extends string | number | null>({
   fallbackLabel: string;
   closeLabel: string;
   menuTestId?: string;
-  icon: React.ComponentProps<typeof Ionicons>['name'];
+  icon?: React.ComponentProps<typeof Ionicons>['name'];
   disabled?: boolean;
   menuFooter?: React.ReactNode;
   triggerAction?: OptionAction | null;
   showTriggerDetail?: boolean;
+  compact?: boolean;
 }>) {
   const p = usePalette();
   const menu = usePickerMenu();
@@ -150,7 +152,14 @@ export function AnchoredPicker<Value extends string | number | null>({
       <View
         ref={trigger}
         testID="picker-trigger"
-        style={[styles.triggerFrame, { borderColor: p.line, backgroundColor: p['surface-200'] }]}
+        style={[
+          styles.triggerFrame,
+          compact && styles.triggerFrameCompact,
+          {
+            borderColor: compact ? p['line-strong'] : p.line,
+            backgroundColor: compact ? p['surface-300'] : p['surface-200'],
+          },
+        ]}
       >
         <Pressable
           accessibilityRole="button"
@@ -163,23 +172,35 @@ export function AnchoredPicker<Value extends string | number | null>({
           style={({ pressed }) => [
             styles.row,
             styles.triggerButton,
+            compact && styles.triggerButtonCompact,
             inlinePreview && styles.triggerWithPreview,
             pressed && { backgroundColor: p['surface-300'] },
           ]}
         >
-          <View
-            style={[styles.triggerIcon, !inlinePreview && { backgroundColor: p['surface-300'] }]}
-          >
-            <Ionicons testID="picker-trigger-icon" name={icon} size={19} color={p['ink-muted']} />
-          </View>
+          {icon ? (
+            <View
+              style={[
+                styles.triggerIcon,
+                compact && styles.triggerIconCompact,
+                !inlinePreview && !compact && { backgroundColor: p['surface-300'] },
+              ]}
+            >
+              <Ionicons
+                testID="picker-trigger-icon"
+                name={icon}
+                size={compact ? 17 : 19}
+                color={p['ink-muted']}
+              />
+            </View>
+          ) : null}
           <View style={inlinePreview ? styles.inlineLabel : styles.fillLabel}>
             <Text
-              numberOfLines={showTriggerDetail ? undefined : 1}
+              numberOfLines={showTriggerDetail && !compact ? undefined : 1}
               style={[textStyles.label, { color: p.ink }]}
             >
               {label}
             </Text>
-            {showTriggerDetail && selected?.detail ? (
+            {showTriggerDetail && !compact && selected?.detail ? (
               <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
                 {selected.detail}
               </Text>
@@ -429,8 +450,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderRadius: radii['radius-lg'],
+    borderRadius: radii['radius-md'],
     overflow: 'hidden',
+  },
+  triggerFrameCompact: {
+    borderRadius: radii['radius-md'],
   },
   triggerButton: {
     flexGrow: 1,
@@ -438,6 +462,11 @@ const styles = StyleSheet.create({
     minWidth: 0,
     minHeight: sizes['control-height'],
     padding: spacing['space-3'],
+  },
+  triggerButtonCompact: {
+    paddingHorizontal: spacing['space-3'],
+    paddingVertical: spacing['space-2'],
+    gap: spacing['space-2'],
   },
   triggerWithPreview: {
     flexGrow: 0,
@@ -450,6 +479,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radii['radius-md'],
+  },
+  triggerIconCompact: {
+    width: 22,
+    height: 22,
+    borderRadius: radii['radius-sm'],
   },
   inlineLabel: { flexShrink: 1, minWidth: 0 },
   fillLabel: { flex: 1, minWidth: 0 },

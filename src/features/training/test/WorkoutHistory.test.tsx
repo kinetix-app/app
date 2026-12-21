@@ -16,6 +16,7 @@ import type { CompletedSession } from '../schemas';
 import { exampleExercise } from './fixtures';
 
 jest.mock('@expo/vector-icons', () => ({ Feather: 'Icon' }));
+jest.mock('@expo/vector-icons/Ionicons', () => 'Icon');
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: jest.requireActual('react-native').View,
 }));

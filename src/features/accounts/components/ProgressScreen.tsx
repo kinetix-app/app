@@ -1,17 +1,30 @@
 import { getTranslation } from '@/i18n/catalog';
 import { Feather } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import React, { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  FlatList,
+  LayoutAnimation,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useLanguage } from '@/i18n/Language';
+import { AppAction } from '@/components/AppAction';
 import { ChartMetricSelector } from '@/components/ChartMetricSelector';
-import { Button } from '@/components/Button';
 import { EvolutionGraph } from '@/components/EvolutionGraph';
-import { ScreenHeader, screenContentStyle } from '@/components/ScreenHeader';
+import { FloatingActionButton } from '@/components/FloatingActionButton';
+import { PageHeader } from '@/components/PageHeader';
+import { screenContentStyle } from '@/components/ScreenHeader';
+import { SurfaceCard } from '@/components/SurfaceCard';
 import { Toast } from '@/components/Toast';
-import { radii, spacing, textStyles, usePalette } from '@/theme/tokens';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
+import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
 import type { MeasurementSystem } from '../profileForm';
 import { measurementKey, progressApi, targetKey } from '../progressApi';
 import {
@@ -29,12 +42,11 @@ import {
 } from '../progressSchemas';
 import type { Account, Objective } from '../schemas';
 import { objectiveOptions } from './ObjectiveEditor';
-import { ProfileBack } from './ProfileBack';
 import { MeasurementEditor, PhysicalTargetEditor } from './ProgressEditors';
 
 const noMeasurements: readonly BodyMeasurement[] = [];
 type Editor =
-  | { kind: 'measurement' }
+  | { kind: 'measurement'; entry?: BodyMeasurement }
   | { kind: 'target'; objective: Objective; target: PhysicalTarget['target'] };
 
 function updateMeasurementHistory(
@@ -110,30 +122,31 @@ export function ProgressScreen({
         importantForAccessibility={editor ? 'no-hide-descendants' : 'auto'}
         aria-hidden={Boolean(editor)}
       >
+        <PageHeader
+          sticky
+          title={getTranslation(language)('accountsUi.progress')}
+          onBack={onClose}
+          backLabel={getTranslation(language)('accountsUi.back_to_profile')}
+          navigationLabel={getTranslation(language)('accountsUi.profile')}
+        />
         <FlatList
           data={items}
           keyExtractor={(item) => String(item.id)}
-          renderItem={({ item }) => <MeasurementHistoryRow item={item} system={system} />}
+          renderItem={({ item }) => (
+            <MeasurementHistoryRow
+              item={item}
+              system={system}
+              onEdit={(entry) => {
+                dismissToast();
+                setEditor({ kind: 'measurement', entry });
+              }}
+            />
+          )}
           ItemSeparatorComponent={HistorySeparator}
           contentContainerStyle={[screenContentStyle, styles.content]}
           ListHeaderComponent={
             <View style={styles.sections}>
-              <ScreenHeader
-                title={getTranslation(language)('accountsUi.progress')}
-                leading={<ProfileBack onPress={onClose} />}
-              />
-              <Button
-                title={getTranslation(language)('accountsUi.log_measurements')}
-                tone="positive"
-                shape="rounded"
-                icon="plus"
-                disabled={measurements.isPending}
-                onPress={() => {
-                  dismissToast();
-                  setEditor({ kind: 'measurement' });
-                }}
-              />
-              <View style={[styles.card, { backgroundColor: p['surface-200'] }]}>
+              <SurfaceCard style={styles.card}>
                 <Text accessibilityRole="header" style={[textStyles['title-md'], { color: p.ink }]}>
                   {getTranslation(language)('accountsUi.measurement_trends')}
                 </Text>
@@ -188,8 +201,8 @@ export function ProgressScreen({
                     />
                   </>
                 ) : null}
-              </View>
-              <View style={[styles.card, { backgroundColor: p['surface-200'] }]}>
+              </SurfaceCard>
+              <SurfaceCard style={styles.card}>
                 <View style={styles.headingRow}>
                   <View style={[styles.icon, { backgroundColor: p['brand-soft'] }]}>
                     <Feather name="target" size={18} color={p['brand-ink']} />
@@ -227,7 +240,7 @@ export function ProgressScreen({
                     }}
                   />
                 ) : null}
-              </View>
+              </SurfaceCard>
               <View style={styles.historyHead}>
                 <Text accessibilityRole="header" style={[textStyles['title-md'], { color: p.ink }]}>
                   {getTranslation(language)('accountsUi.measurement_history')}
@@ -240,6 +253,15 @@ export function ProgressScreen({
               </View>
             </View>
           }
+        />
+        <FloatingActionButton
+          icon="add"
+          accessibilityLabel={getTranslation(language)('accountsUi.log_measurements')}
+          disabled={measurements.isPending}
+          onPress={() => {
+            dismissToast();
+            setEditor({ kind: 'measurement' });
+          }}
         />
       </View>
       {toast ? <Toast message={toast} onDismiss={dismissToast} /> : null}
@@ -282,6 +304,7 @@ function ProgressEditor({
         system={system}
         timeZone={timezone}
         history={history}
+        entry={editor.entry}
         onClose={onClose}
         onSaved={onMeasurementSaved}
       />
@@ -326,12 +349,12 @@ function LoadProblem({ message, onRetry }: Readonly<{ message: string; onRetry: 
       <Text accessibilityRole="alert" style={[textStyles['body-sm'], { color: p.danger }]}>
         {message}
       </Text>
-      <Button
-        title={getTranslation(language)('accountsUi.retry')}
-        shape="rounded"
+      <AppAction
+        label={getTranslation(language)('accountsUi.retry')}
         accessibilityLabel={`${getTranslation(language)('accountsUi.retry')}. ${message}`}
+        variant="neutral"
+        compact
         onPress={onRetry}
-        secondary
       />
     </View>
   );
@@ -387,50 +410,179 @@ function TargetCardContent({
           </Text>
         )}
       </View>
-      <Button
-        title={
+      <AppAction
+        label={
           target
             ? getTranslation(language)('accountsUi.edit_target')
             : getTranslation(language)('accountsUi.set_target')
         }
-        shape="rounded"
-        secondary
+        variant="neutral"
+        compact
         onPress={() => onEdit(objective, target)}
       />
     </View>
   );
 }
 
+function selectPrimaryMetrics(
+  item: BodyMeasurement,
+  recorded: readonly MeasurementMetric[],
+): MeasurementMetric[] {
+  const primary: MeasurementMetric[] = [];
+  if (item.weight_kg !== null) primary.push('weight_kg');
+  if (item.body_fat_percentage !== null) primary.push('body_fat_percentage');
+  for (const metric of recorded) {
+    if (primary.length >= 2) break;
+    if (!primary.includes(metric)) primary.push(metric);
+  }
+  return primary;
+}
+
 function MeasurementHistoryRow({
   item,
   system,
-}: Readonly<{ item: BodyMeasurement; system: MeasurementSystem }>) {
+  onEdit,
+}: Readonly<{
+  item: BodyMeasurement;
+  system: MeasurementSystem;
+  onEdit: (entry: BodyMeasurement) => void;
+}>) {
   const p = usePalette();
   const language = useLanguage();
   const es = language === 'es';
+  const reduceMotion = useReducedMotion();
+  const [expanded, setExpanded] = useState(false);
+
+  const dateLabel = displayProgressDate(item.date, language);
+  const recorded = useMemo(
+    () => measurementMetrics.filter((metric) => item[metric] !== null),
+    [item],
+  );
+  const primary = useMemo(() => selectPrimaryMetrics(item, recorded), [item, recorded]);
+  const extraCount = recorded.length - primary.length;
+  const hasMore = extraCount > 0;
+
+  function toggleExpanded() {
+    if (!reduceMotion && typeof LayoutAnimation?.configureNext === 'function') {
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    }
+    setExpanded((previous) => !previous);
+  }
+
+  const metricLabel = (metric: MeasurementMetric) =>
+    es ? measurementDefinitions[metric].labelEs : measurementDefinitions[metric].label;
+
+  const toggleLabel = expanded
+    ? es
+      ? `Ocultar medidas de ${dateLabel}`
+      : `Collapse measurements for ${dateLabel}`
+    : es
+      ? `Mostrar todas las medidas de ${dateLabel}`
+      : `Expand measurements for ${dateLabel}`;
+
+  const editLabel = es ? `Editar medidas de ${dateLabel}` : `Edit measurements for ${dateLabel}`;
+
   return (
-    <View style={[styles.historyCard, { backgroundColor: p['surface-200'] }]}>
-      <Text style={[textStyles.label, { color: p.ink }]}>
-        {displayProgressDate(item.date, language)}
-      </Text>
-      <View style={styles.historyMetrics}>
-        {measurementMetrics.map((metric) => {
-          const raw = item[metric];
-          if (raw === null) return null;
-          return (
-            <Text
-              key={metric}
-              style={[textStyles['body-sm'], styles.numbers, { color: p['ink-muted'] }]}
-            >
-              {es ? measurementDefinitions[metric].labelEs : measurementDefinitions[metric].label}{' '}
-              <Text style={[textStyles.label, { color: p.ink }]}>
-                {shownMeasurement(metric, raw, system)}
+    <SurfaceCard style={styles.historyCard}>
+      <View style={styles.historyHeaderRow}>
+        <View style={styles.historySummary}>
+          <Text style={[textStyles.label, { color: p.ink }]}>{dateLabel}</Text>
+          {!(expanded && hasMore) ? (
+            <View style={styles.historyPrimaryRow}>
+              {primary.map((metric) => {
+                const raw = item[metric];
+                if (raw === null) return null;
+                return (
+                  <View key={metric} style={styles.historyPrimaryItem}>
+                    <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+                      {metricLabel(metric)}
+                    </Text>
+                    <Text style={[textStyles.label, styles.numbers, { color: p.ink }]}>
+                      {shownMeasurement(metric, raw, system)}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          ) : null}
+        </View>
+        {hasMore ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={toggleLabel}
+            accessibilityState={{ expanded }}
+            onPress={toggleExpanded}
+            style={({ pressed }) => [
+              styles.expandButton,
+              {
+                backgroundColor: p['surface-300'],
+                borderColor: p['line-strong'],
+                opacity: pressed ? 0.72 : 1,
+              },
+            ]}
+          >
+            {!expanded ? (
+              <Text style={[textStyles.caption, styles.numbers, { color: p['ink-muted'] }]}>
+                +{extraCount}
               </Text>
-            </Text>
-          );
-        })}
+            ) : null}
+            <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color={p.ink} />
+          </Pressable>
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={editLabel}
+            onPress={() => onEdit(item)}
+            style={({ pressed }) => [
+              styles.iconActionButton,
+              {
+                backgroundColor: p['surface-300'],
+                borderColor: p['line-strong'],
+                opacity: pressed ? 0.72 : 1,
+              },
+            ]}
+          >
+            <Ionicons name="create-outline" size={18} color={p.ink} />
+          </Pressable>
+        )}
       </View>
-    </View>
+      {expanded && hasMore ? (
+        <View style={[styles.historyExpanded, { borderTopColor: p.line }]}>
+          <View style={styles.historyGrid}>
+            {recorded.map((metric) => {
+              const raw = item[metric];
+              if (raw === null) return null;
+              return (
+                <View
+                  key={metric}
+                  style={[
+                    styles.historyGridCell,
+                    { backgroundColor: p['surface-300'], borderColor: p.line },
+                  ]}
+                >
+                  <Text style={[textStyles.caption, { color: p['ink-muted'] }]}>
+                    {metricLabel(metric)}
+                  </Text>
+                  <Text style={[textStyles.label, styles.numbers, { color: p.ink }]}>
+                    {shownMeasurement(metric, raw, system)}
+                  </Text>
+                </View>
+              );
+            })}
+          </View>
+          <View style={styles.historyActions}>
+            <AppAction
+              compact
+              variant="neutral"
+              icon="create-outline"
+              label={es ? 'Editar' : 'Edit'}
+              accessibilityLabel={editLabel}
+              onPress={() => onEdit(item)}
+            />
+          </View>
+        </View>
+      ) : null}
+    </SurfaceCard>
   );
 }
 
@@ -440,9 +592,12 @@ function HistorySeparator() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { paddingBottom: spacing['space-8'] },
+  content: {
+    paddingTop: spacing['space-4'],
+    paddingBottom: sizes['control-height'] + spacing['space-10'],
+  },
   sections: { gap: spacing['space-4'] },
-  card: { borderRadius: radii['radius-lg'], padding: spacing['space-4'], gap: spacing['space-3'] },
+  card: { gap: spacing['space-3'] },
   metric: { gap: spacing['space-1'] },
   numbers: { fontVariant: ['tabular-nums'] },
   headingRow: { flexDirection: 'row', alignItems: 'center', gap: spacing['space-2'] },
@@ -456,15 +611,73 @@ const styles = StyleSheet.create({
   targetDetails: { flexGrow: 1, flexBasis: 124, gap: spacing['space-1'] },
   historyHead: { gap: spacing['space-1'], marginBottom: spacing['space-2'] },
   historyCard: {
-    borderRadius: radii['radius-md'],
     padding: spacing['space-3'],
+    borderRadius: radii['radius-md'],
+    gap: spacing['space-3'],
+  },
+  historyHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing['space-3'],
+  },
+  historySummary: {
+    flex: 1,
+    minWidth: 0,
     gap: spacing['space-2'],
   },
-  historyMetrics: {
+  historyPrimaryRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     columnGap: spacing['space-4'],
     rowGap: spacing['space-1'],
+  },
+  historyPrimaryItem: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: spacing['space-2'],
+  },
+  expandButton: {
+    minWidth: sizes['tap-min'],
+    minHeight: sizes['tap-min'],
+    paddingHorizontal: spacing['space-2'],
+    borderRadius: radii['radius-md'],
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing['space-1'],
+  },
+  iconActionButton: {
+    width: sizes['tap-min'],
+    height: sizes['tap-min'],
+    borderRadius: radii['radius-md'],
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  historyExpanded: {
+    borderTopWidth: 1,
+    paddingTop: spacing['space-3'],
+    gap: spacing['space-3'],
+  },
+  historyGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing['space-2'],
+  },
+  historyGridCell: {
+    flexBasis: '47%',
+    flexGrow: 1,
+    minWidth: 120,
+    paddingHorizontal: spacing['space-3'],
+    paddingVertical: spacing['space-2'],
+    borderRadius: radii['radius-sm'],
+    borderWidth: 1,
+    gap: spacing['space-1'],
+  },
+  historyActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
   },
   historySeparator: { height: spacing['space-2'] },
 });

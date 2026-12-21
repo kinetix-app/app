@@ -22,6 +22,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ActionButton } from '@/components/ActionButton';
 import { BrandHeader } from '@/components/BrandHeader';
+import { BrandLoader } from '@/components/BrandLogo';
 import { TextField } from '@/components/TextField';
 import { getAccount, type Account } from '@/features/accounts/api';
 import { HomeScreen } from '@/features/home';
@@ -368,18 +369,14 @@ export function ClerkSignInScreen({
     <SafeAreaView style={styles.screen}>
       <KeyboardAvoidingView
         style={styles.screen}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'web' ? undefined : 'padding'}
       >
         <ScrollView
           contentContainerStyle={styles.container}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {!isLoaded ? (
-            <ActivityIndicator accessibilityLabel="Restoring session" color={colors.accent} />
-          ) : (
-            <SignInForm />
-          )}
+          {!isLoaded ? <BrandLoader accessibilityLabel="Restoring session" /> : <SignInForm />}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

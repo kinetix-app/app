@@ -1,6 +1,7 @@
 import React from 'react';
 import { Modal, StyleSheet, Text, View } from 'react-native';
-import { Button, ui } from '@/features/training/components/ui';
+import { AppAction } from '@/components/AppAction';
+import { ui } from '@/features/training/components/ui';
 import { spacing, usePalette } from '@/theme/tokens';
 
 type Props = {
@@ -32,8 +33,8 @@ export function DiscardDialog({
           <Text accessibilityRole="header" style={[ui.heading, { color: p.ink }]}>
             {title}
           </Text>
-          <Button title={keepLabel} secondary onPress={onKeep} />
-          <Button title={discardLabel} tone="danger" onPress={onDiscard} />
+          <AppAction label={keepLabel} variant="neutral" onPress={onKeep} />
+          <AppAction label={discardLabel} variant="danger" onPress={onDiscard} />
         </View>
       </View>
     </Modal>

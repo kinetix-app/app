@@ -1,18 +1,23 @@
 import { getTranslation } from '@/i18n/catalog';
-import { useLanguage, type Language } from '@/i18n/Language';
+import { selectCopy, useLanguage, type Language } from '@/i18n/Language';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
 import React, { useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, Share, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { AppAction } from '@/components/AppAction';
+import { AppDialog } from '@/components/AppDialog';
+import { Badge, type BadgeTone } from '@/components/Badge';
+import { PageHeader } from '@/components/PageHeader';
+import { SurfaceCard } from '@/components/SurfaceCard';
 import type { WorkoutTemplate } from '@/features/feed/schemas';
 import { PersonAvatar } from '@/features/friends';
-import { Button, Failure, IconButton, Loading, ui } from '@/features/training/components/ui';
+import { Failure, Loading, ui } from '@/features/training/components/ui';
 import type { SharedWorkoutSeed } from '@/features/training/sessionDraft';
 import { useHardwareBack } from '@/hooks/useHardwareBack';
 import { ApiError } from '@/services/apiClient';
-import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
+import { radii, spacing, textStyles, usePalette } from '@/theme/tokens';
 import { jamKey, jamLinkUrl, jamProgressKey, jamsApi, jamsKey } from '../api';
 import { useJamLive } from '../live';
 import type { JamDetail, JamProgress, JamSummary } from '../schemas';
@@ -76,6 +81,10 @@ export function JamScreen({
   const busy = useRef(false);
 
   useHardwareBack(() => {
+    if (confirmingEnd) {
+      if (pending !== 'end') setConfirmingEnd(false);
+      return true;
+    }
     onBack();
     return true;
   }, active);
@@ -126,78 +135,71 @@ export function JamScreen({
   }
 
   const data = jam.data;
+  const headerSubtitle = data
+    ? `${jamStateText(data, language)} · ${t('jams.createdBy', { value1: data.creator.display_name ?? '—' })}`
+    : undefined;
+
   return (
     <SafeAreaView style={[ui.screen, { backgroundColor: p['surface-100'] }]}>
-      <ScrollView contentContainerStyle={ui.content}>
-        <View style={ui.row}>
-          <IconButton icon="arrow-left" label={t('jams.backToJams')} onPress={onBack} />
-          <Text accessibilityRole="header" style={[ui.heading, { color: p.ink, flex: 1 }]}>
-            {data?.title ?? t('jams.jam')}
-          </Text>
-        </View>
-        {jam.isPending ? <Loading /> : null}
-        {jam.isError && !data ? (
-          <Failure error={jam.error} retry={() => void jam.refetch()} />
-        ) : null}
-        {data ? (
-          <>
-            <Text style={[textStyles.body, { color: p['ink-muted'] }]}>
-              {jamStateText(data, language)}
-              {' · '}
-              {t('jams.createdBy', { value1: data.creator.display_name ?? '—' })}
-            </Text>
-
-            {data.is_creator && data.is_open ? (
-              <ShareLink
-                link={link}
-                pending={pending === 'link'}
-                onCreate={newLink}
-                onError={setError}
+      <View
+        aria-hidden={confirmingEnd}
+        accessibilityElementsHidden={confirmingEnd}
+        importantForAccessibility={confirmingEnd ? 'no-hide-descendants' : 'auto'}
+        style={ui.screen}
+      >
+        <PageHeader
+          sticky
+          title={data?.title ?? t('jams.jam')}
+          subtitle={headerSubtitle}
+          onBack={onBack}
+          backLabel={t('jams.backToJams')}
+          navigationLabel={t('jams.jams')}
+        />
+        <ScrollView contentContainerStyle={ui.content}>
+          {jam.isPending ? <Loading /> : null}
+          {jam.isError && !data ? (
+            <Failure error={jam.error} retry={() => void jam.refetch()} />
+          ) : null}
+          {data ? (
+            <>
+              <WorkoutAction
+                data={data}
+                template={template}
+                pending={pending === 'start'}
+                workoutActions={workoutActions}
+                onStart={start}
               />
-            ) : null}
 
-            <WorkoutAction
-              data={data}
-              template={template}
-              pending={pending === 'start'}
-              workoutActions={workoutActions}
-              onStart={start}
-            />
+              {data.is_creator && data.is_open ? (
+                <ShareLink
+                  link={link}
+                  pending={pending === 'link'}
+                  onCreate={newLink}
+                  onError={setError}
+                />
+              ) : null}
 
-            {error ? (
-              <Text accessibilityRole="alert" style={{ color: p.danger }}>
-                {error}
-              </Text>
-            ) : null}
+              {error ? (
+                <Text accessibilityRole="alert" style={[textStyles.body, { color: p.danger }]}>
+                  {error}
+                </Text>
+              ) : null}
 
-            <Text style={[textStyles['title-md'], { color: p.ink }]}>
-              {t('jams.participants', { count: data.participant_count })}
-            </Text>
-            <JamParticipants accountId={accountId} jam={data} active={active} live={live} />
+              <View style={styles.section}>
+                <Text style={[textStyles['title-md'], { color: p.ink }]}>
+                  {t('jams.participants', { count: data.participant_count })}
+                </Text>
+                <JamParticipants accountId={accountId} jam={data} active={active} live={live} />
+              </View>
 
-            {/* Kinetix-043: any participant can end the Jam for everyone. */}
-            {data.is_open ? (
-              confirmingEnd ? (
-                <View style={ui.gap}>
-                  <Text style={{ color: p.ink }}>{t('jams.endingStopsEveryLink')}</Text>
-                  <Button
-                    title={t('jams.keepJamOpen')}
-                    secondary
-                    disabled={pending === 'end'}
-                    onPress={() => setConfirmingEnd(false)}
-                  />
-                  <Button
-                    title={pending === 'end' ? t('jams.ending') : t('jams.endJam')}
-                    tone="danger"
-                    disabled={pending === 'end'}
-                    onPress={end}
-                  />
-                </View>
-              ) : (
-                <View style={ui.gap}>
-                  <Button
-                    title={t('jams.endJam')}
-                    secondary
+              {/* Kinetix-043: any participant can end the Jam for everyone. */}
+              {data.is_open ? (
+                <View style={[styles.endSection, { borderTopColor: p.line }]}>
+                  <AppAction
+                    variant="danger"
+                    compact
+                    icon="close-circle-outline"
+                    label={t('jams.endJam')}
                     disabled={pending !== null}
                     onPress={() => setConfirmingEnd(true)}
                   />
@@ -205,11 +207,39 @@ export function JamScreen({
                     {t('jams.endJamHint')}
                   </Text>
                 </View>
-              )
-            ) : null}
-          </>
-        ) : null}
-      </ScrollView>
+              ) : null}
+            </>
+          ) : null}
+        </ScrollView>
+      </View>
+
+      {confirmingEnd && data?.is_open ? (
+        <AppDialog
+          title={t('jams.endJam')}
+          busy={pending === 'end'}
+          onClose={() => setConfirmingEnd(false)}
+        >
+          <Text style={[textStyles.body, { color: p['ink-muted'] }]}>
+            {t('jams.endingStopsEveryLink')}
+          </Text>
+          <View style={styles.dialogActions}>
+            <AppAction
+              variant="neutral"
+              icon="close-outline"
+              label={t('jams.keepJamOpen')}
+              disabled={pending === 'end'}
+              onPress={() => setConfirmingEnd(false)}
+            />
+            <AppAction
+              variant="danger"
+              icon="stop-circle-outline"
+              label={pending === 'end' ? t('jams.ending') : t('jams.endJam')}
+              disabled={pending === 'end'}
+              onPress={end}
+            />
+          </View>
+        </AppDialog>
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -251,54 +281,63 @@ function ShareLink({
   }
 
   return (
-    <View style={[ui.card, { backgroundColor: p['surface-200'] }]}>
-      <Text style={[textStyles['title-md'], { color: p.ink }]}>{t('jams.inviteFriends')}</Text>
-      <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
-        {t('jams.onlyYourFriendsCanJoin')}
-      </Text>
+    <SurfaceCard style={styles.inviteStrip}>
+      <View style={styles.inviteHeader}>
+        <View style={styles.inviteTitleRow}>
+          <Ionicons name="link-outline" size={18} color={p['brand-ink']} />
+          <Text style={[textStyles.label, { color: p.ink }]}>{t('jams.inviteFriends')}</Text>
+        </View>
+        {copied ? (
+          <Text accessibilityLiveRegion="polite" style={[textStyles.caption, { color: p.success }]}>
+            {t('jams.linkCopied')}
+          </Text>
+        ) : null}
+      </View>
+
       {link ? (
         <>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('jams.copyLink')}
-            onPress={() => void copy(link)}
-            style={({ pressed }) => [
-              ui.row,
-              {
-                minHeight: sizes['control-height'],
-                borderRadius: radii['radius-md'],
-                borderWidth: 1,
-                borderColor: p['line-strong'],
-                padding: spacing['space-3'],
-                backgroundColor: p['surface-300'],
-                opacity: pressed ? 0.7 : 1,
-              },
-            ]}
+          <View
+            style={[styles.linkChip, { backgroundColor: p['surface-300'], borderColor: p.line }]}
           >
             <Text
-              numberOfLines={2}
-              style={[textStyles['body-sm'], { flex: 1, minWidth: 0, color: p.ink }]}
+              numberOfLines={1}
+              ellipsizeMode="middle"
+              style={[textStyles['body-sm'], { color: p['ink-muted'], flex: 1 }]}
             >
               {link}
             </Text>
-            <Ionicons name="copy-outline" size={20} color={p['brand-ink']} />
-          </Pressable>
-          {copied ? (
-            <Text accessibilityLiveRegion="polite" style={{ color: p.success }}>
-              {t('jams.linkCopied')}
-            </Text>
-          ) : null}
-          <Button title={t('jams.shareLink')} icon="share-2" onPress={() => void share(link)} />
+          </View>
+          <View style={styles.inviteActions}>
+            <AppAction
+              fill
+              compact
+              variant="neutral"
+              icon="copy-outline"
+              label={selectCopy(language === 'es', 'Copiar', 'Copy')}
+              accessibilityLabel={t('jams.copyLink')}
+              onPress={() => void copy(link)}
+            />
+            <AppAction
+              fill
+              compact
+              variant="positive"
+              icon="share-outline"
+              label={t('jams.shareLink')}
+              onPress={() => void share(link)}
+            />
+          </View>
         </>
       ) : (
-        <Button
-          title={pending ? t('jams.creatingLink') : t('jams.getALink')}
-          icon="link"
+        <AppAction
+          variant="positive"
+          compact
+          icon="link-outline"
+          label={pending ? t('jams.creatingLink') : t('jams.getALink')}
           disabled={pending}
           onPress={onCreate}
         />
       )}
-    </View>
+    </SurfaceCard>
   );
 }
 
@@ -319,40 +358,61 @@ function WorkoutAction({
   const t = getTranslation(language);
   const p = usePalette();
   if (data.my_session_id !== null)
-    return <Text style={{ color: p.success }}>{t('jams.youFinishedThisJamWorkout')}</Text>;
+    return (
+      <SurfaceCard style={styles.statusBanner}>
+        <View style={styles.bannerRow}>
+          <Ionicons name="checkmark-circle" size={20} color={p.success} />
+          <Text style={[textStyles.label, { color: p.success, flex: 1 }]}>
+            {t('jams.youFinishedThisJamWorkout')}
+          </Text>
+        </View>
+      </SurfaceCard>
+    );
   if (!data.is_open) return null;
   if (workoutActions.activeDraft)
     return (
-      <View style={ui.gap}>
-        <Text style={{ color: p.ink }}>{t('jams.youAlreadyHaveAnActiveWorkout')}</Text>
-        <Button title={t('jams.resumeActiveWorkout')} secondary onPress={workoutActions.resume} />
-      </View>
+      <SurfaceCard style={styles.actionCard}>
+        <Text style={[textStyles['body-sm'], { color: p.ink }]}>
+          {t('jams.youAlreadyHaveAnActiveWorkout')}
+        </Text>
+        <AppAction
+          variant="neutral"
+          icon="play-outline"
+          label={t('jams.resumeActiveWorkout')}
+          onPress={workoutActions.resume}
+        />
+      </SurfaceCard>
     );
   if (template && !template.exercises.length)
     return (
-      <Text accessibilityRole="alert" style={{ color: p.ink }}>
-        {t('jams.noneOfTheseExercisesAreAvailable')}
-      </Text>
+      <SurfaceCard style={styles.actionCard}>
+        <Text accessibilityRole="alert" style={[textStyles.body, { color: p.ink }]}>
+          {t('jams.noneOfTheseExercisesAreAvailable')}
+        </Text>
+      </SurfaceCard>
     );
   if (template?.skipped_exercises.length)
     return (
-      <View style={ui.gap}>
-        <Text style={{ color: p.ink }}>
+      <SurfaceCard style={styles.actionCard}>
+        <Text style={[textStyles['body-sm'], { color: p.ink }]}>
           {t('jams.theseExercisesWillBeSkipped', {
             value1: template.skipped_exercises.join(', '),
           })}
         </Text>
-        <Button
-          title={t('jams.startAvailableExercises')}
+        <AppAction
+          variant="primary"
+          icon="play"
+          label={t('jams.startAvailableExercises')}
           disabled={pending || !workoutActions.available}
           onPress={() => onStart(template)}
         />
-      </View>
+      </SurfaceCard>
     );
   return (
-    <Button
-      title={pending ? t('jams.startingWorkout') : t('jams.startWorkout')}
+    <AppAction
+      variant="primary"
       icon="play"
+      label={pending ? t('jams.startingWorkout') : t('jams.startWorkout')}
       disabled={pending || !workoutActions.available}
       onPress={() => onStart()}
     />
@@ -397,46 +457,51 @@ function JamParticipants({
       exercises: [],
     }));
   return (
-    <View style={ui.gap}>
+    <View style={styles.participantList}>
       {rows.map((item) => {
         const sets = item.exercises.reduce((total, exercise) => total + exercise.sets.length, 0);
         const expanded = open === item.person.id;
         const name = item.person.display_name ?? '—';
+        const expandable = item.exercises.length > 0;
         return (
-          <View key={item.person.id} style={ui.gap}>
+          <View
+            key={item.person.id}
+            style={[
+              styles.participantCard,
+              { backgroundColor: p['surface-200'], borderColor: p.line },
+            ]}
+          >
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t('jams.seeSets', { value1: name })}
-              accessibilityState={{ expanded, disabled: !item.exercises.length }}
-              disabled={!item.exercises.length}
+              accessibilityState={{ expanded, disabled: !expandable }}
+              disabled={!expandable}
               onPress={() => setOpen(expanded ? null : item.person.id)}
-              style={({ pressed }) => [
-                ui.row,
-                { gap: spacing['space-3'], opacity: pressed ? 0.7 : 1 },
-              ]}
+              style={({ pressed }) => [styles.participantHeader, { opacity: pressed ? 0.7 : 1 }]}
             >
               <PersonAvatar accountId={accountId} person={item.person} size={40} />
-              <View style={{ flex: 1 }}>
-                <Text style={[textStyles.body, { color: p.ink }]}>{name}</Text>
-                {item.exercises.length ? (
-                  <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+              <View style={styles.participantInfo}>
+                <Text numberOfLines={1} style={[textStyles.label, { color: p.ink }]}>
+                  {name}
+                </Text>
+                {expandable ? (
+                  <Text style={[textStyles['body-sm'], styles.tabular, { color: p['ink-muted'] }]}>
                     {t('jams.setsDone', { count: sets })}
                   </Text>
                 ) : null}
               </View>
-              <Text style={[textStyles['body-sm'], { color: statusColor(item.status, p) }]}>
-                {statusLabel(item.status, t)}
-              </Text>
-              {item.exercises.length ? (
+              <Badge tone={statusTone(item.status)} label={statusLabel(item.status, t)} />
+              {expandable ? (
                 <Ionicons
                   name={expanded ? 'chevron-up' : 'chevron-down'}
-                  size={20}
+                  size={18}
                   color={p['ink-muted']}
                 />
               ) : null}
             </Pressable>
-            {expanded
-              ? item.exercises.map((exercise, position) => (
+            {expanded ? (
+              <View style={[styles.participantExercises, { borderTopColor: p.line }]}>
+                {item.exercises.map((exercise, position) => (
                   <WorkoutExerciseResults
                     key={`${item.person.id}-${exercise.exercise_id}-${position}`}
                     position={position}
@@ -447,8 +512,9 @@ function JamParticipants({
                       sets: exercise.sets,
                     }}
                   />
-                ))
-              : null}
+                ))}
+              </View>
+            ) : null}
           </View>
         );
       })}
@@ -462,8 +528,64 @@ function statusLabel(status: ProgressStatus, t: ReturnType<typeof getTranslation
   return t('jams.joined');
 }
 
-function statusColor(status: ProgressStatus, p: ReturnType<typeof usePalette>) {
-  if (status === 'finished') return p.success;
-  if (status === 'training') return p['brand-ink'];
-  return p['ink-muted'];
+function statusTone(status: ProgressStatus): BadgeTone {
+  if (status === 'finished') return 'success';
+  if (status === 'training') return 'brand';
+  return 'neutral';
 }
+
+const styles = StyleSheet.create({
+  section: { gap: spacing['space-3'] },
+  inviteStrip: { padding: spacing['space-3'], gap: spacing['space-3'] },
+  inviteHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing['space-2'],
+  },
+  inviteTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing['space-2'],
+  },
+  linkChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: spacing['space-3'],
+    paddingVertical: spacing['space-2'],
+    borderRadius: radii['radius-sm'],
+    borderWidth: 1,
+  },
+  inviteActions: {
+    flexDirection: 'row',
+    gap: spacing['space-2'],
+  },
+  actionCard: { gap: spacing['space-3'] },
+  statusBanner: { paddingVertical: spacing['space-3'] },
+  bannerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing['space-2'] },
+  participantList: { gap: spacing['space-2'] },
+  participantCard: {
+    borderRadius: radii['radius-lg'],
+    borderWidth: 1,
+    padding: spacing['space-3'],
+    gap: spacing['space-3'],
+  },
+  participantHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing['space-3'],
+  },
+  participantInfo: { flex: 1, minWidth: 0, gap: 2 },
+  participantExercises: {
+    borderTopWidth: 1,
+    paddingTop: spacing['space-3'],
+    gap: spacing['space-3'],
+  },
+  endSection: {
+    borderTopWidth: 1,
+    paddingTop: spacing['space-4'],
+    gap: spacing['space-2'],
+  },
+  dialogActions: { gap: spacing['space-2'] },
+  tabular: { fontVariant: ['tabular-nums'] },
+});

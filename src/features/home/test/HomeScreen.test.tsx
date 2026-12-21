@@ -3,7 +3,7 @@ import { getAccount, getObjective, updateProfile, setObjective } from '@/feature
 import { progressApi } from '@/features/accounts/progressApi';
 import React from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { BackHandler } from 'react-native';
+import { BackHandler, View } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { HomeScreen } from '../components/HomeScreen';
 import { nutritionApi } from '@/features/nutrition/api';
@@ -57,6 +57,7 @@ jest.mock('expo-network', () => ({
 }));
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: jest.requireActual('react-native').View,
+  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
 }));
 jest.mock('@/features/accounts/api', () => ({
   getAccount: jest.fn(),
@@ -109,6 +110,9 @@ const goal = {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  jest.spyOn(View.prototype, 'measureInWindow').mockImplementation((measure) => {
+    if (typeof measure === 'function') measure(16, 160, 358, 64);
+  });
   jest.mocked(getAccount).mockResolvedValue(completeAccount);
   jest.mocked(getObjective).mockResolvedValue({ objective: 'build_muscle' });
   jest.mocked(nutritionApi.goal).mockResolvedValue(goal);
@@ -187,7 +191,7 @@ test('home header profile picture opens Profile and its back arrow returns Home'
   render(<HomeScreen accountId={1} onSignOut={jest.fn()} />);
   fireEvent.press(await screen.findByRole('button', { name: 'Open profile' }));
   expect(await screen.findByText('Edit profile')).toBeTruthy();
-  expect(screen.getByRole('tab', { name: 'Feed' }).props.accessibilityState.selected).toBe(false);
+  expect(screen.queryByLabelText('Main navigation')).toBeNull();
   fireEvent.press(screen.getByRole('button', { name: 'Back to feed' }));
   expect(screen.getByRole('tab', { name: 'Feed' }).props.accessibilityState.selected).toBe(true);
   expect(screen.queryByText('Edit profile')).toBeNull();
@@ -261,12 +265,14 @@ test('returning incomplete users must save their profile and explicitly select a
   fireEvent.changeText(screen.getByLabelText('Name'), 'Alice');
   fireEvent.press(screen.getByText('Continue'));
   fireEvent.changeText(screen.getByLabelText('Age (years)'), '25');
-  fireEvent.press(screen.getByRole('radio', { name: 'Metric' }));
+  fireEvent.press(screen.getByRole('button', { name: /^Measurement system:/ }));
+  fireEvent.press(screen.getByRole('button', { name: 'Metric' }));
   fireEvent.changeText(screen.getByLabelText('Height (cm)'), '170');
   fireEvent.changeText(screen.getByLabelText('Weight'), '70');
-  fireEvent.press(screen.getByRole('radio', { name: 'Female' }));
+  fireEvent.press(screen.getByRole('button', { name: /^Sex:/ }));
+  fireEvent.press(screen.getByRole('button', { name: 'Female' }));
   fireEvent.press(screen.getByText('Continue'));
-  fireEvent.press(screen.getByRole('radio', { name: /^Moderate\./ }));
+  fireEvent.press(screen.getByRole('radio', { name: /Moderate/ }));
   fireEvent.press(screen.getByText('Continue'));
   await screen.findByText('Confirmation');
   expect(updateProfile).not.toHaveBeenCalled();
@@ -280,9 +286,10 @@ test('returning incomplete users must save their profile and explicitly select a
   fireEvent.press(screen.getByRole('radio', { name: 'Maintain weight' }));
   jest.mocked(getAccount).mockResolvedValue(completeAccount);
   fireEvent.press(screen.getByText('Save objective'));
-  await screen.findByLabelText('Main navigation');
+  await screen.findByText('Set up your nutrition plan');
   expect(setObjective).toHaveBeenCalledWith('maintain_weight');
-  expect(nutritionApi.goal).not.toHaveBeenCalled();
+  fireEvent.press(screen.getByRole('button', { name: 'Set up later' }));
+  await screen.findByLabelText('Main navigation');
 });
 
 test('account switches reset navigation/forms and cancel all private feature queries', async () => {
@@ -379,10 +386,11 @@ test('Profile owns account actions, progress and history; Workout omits duplicat
   expect(screen.getByTestId('body-measurement-chart')).toBeTruthy();
   expect(screen.queryByLabelText('Main navigation')).toBeNull();
   fireEvent.press(screen.getByLabelText('Back to profile'));
-  expect(screen.getByLabelText('Main navigation')).toBeTruthy();
+  expect(screen.queryByLabelText('Main navigation')).toBeNull();
   fireEvent.press(screen.getByText('Training history'));
   await screen.findByText('No completed workouts yet.');
   fireEvent.press(screen.getByLabelText('Back to profile'));
+  fireEvent.press(screen.getByRole('button', { name: 'Back to feed' }));
   fireEvent.press(screen.getByRole('tab', { name: 'Workout' }));
   await screen.findByText('Workouts');
   expect(screen.queryByText('Sign out')).toBeNull();
@@ -410,9 +418,6 @@ test('profile form survives switching tabs and failed saves; saved account updat
   fireEvent.press(await screen.findByRole('button', { name: 'Open profile' }));
   fireEvent.press(screen.getByText('Edit profile'));
   fireEvent.changeText(screen.getByLabelText('Name'), 'Alice updated');
-  fireEvent.press(screen.getByRole('tab', { name: 'Feed' }));
-  fireEvent.press(screen.getByRole('button', { name: 'Open profile' }));
-  expect(screen.getByLabelText('Name').props.value).toBe('Alice updated');
   fireEvent.press(screen.getByRole('button', { name: 'Save profile' }));
   await screen.findByText(
     'Could not save your profile. Your details and picture choice are kept. Try again.',
@@ -421,7 +426,7 @@ test('profile form survives switching tabs and failed saves; saved account updat
   fireEvent.press(screen.getByRole('button', { name: 'Save profile' }));
   await screen.findByRole('button', { name: 'Edit profile' });
   expect(screen.getByText('Alice updated')).toBeTruthy();
-  fireEvent.press(screen.getByRole('tab', { name: 'Feed' }));
+  fireEvent.press(screen.getByRole('button', { name: 'Back to feed' }));
   fireEvent.press(screen.getByRole('button', { name: 'Open profile' }));
   expect(screen.getByText('Alice updated')).toBeTruthy();
 });
@@ -433,6 +438,7 @@ test('nutrition goal closes to its origin without losing Profile', async () => {
   fireEvent.press(screen.getByText('Edit nutrition goal'));
   fireEvent.press(await screen.findByRole('button', { name: 'Back' }));
   expect(screen.getByRole('button', { name: 'Back to feed' })).toBeTruthy();
+  fireEvent.press(screen.getByRole('button', { name: 'Back to feed' }));
   fireEvent.press(screen.getByRole('tab', { name: 'Nutrition' }));
   fireEvent.press(await screen.findByRole('button', { name: 'Edit nutrition goal' }));
   fireEvent.press(await screen.findByRole('button', { name: 'Back' }));
@@ -518,9 +524,6 @@ test('hardware back closes editing and ignores hidden Profile panels', async () 
   fireEvent.press(await screen.findByRole('button', { name: 'Open profile' }));
   fireEvent.press(screen.getByText('Edit profile'));
   fireEvent.changeText(screen.getByLabelText('Name'), 'Draft name');
-  fireEvent.press(screen.getByRole('tab', { name: 'Feed' }));
-  expect(callbacks.size).toBe(0);
-  fireEvent.press(screen.getByRole('button', { name: 'Open profile' }));
   await act(async () => {
     [...callbacks].at(-1)?.({ type: 'hardwareBackPress', timeStamp: 0 });
   });
@@ -550,15 +553,16 @@ test('changing profile language updates mounted navigation and screens immediate
   await screen.findByText('No posts yet', undefined, { timeout: 10000 });
   fireEvent.press(screen.getByRole('button', { name: 'Open profile' }));
   fireEvent.press(screen.getByText('Edit profile'));
-  fireEvent.press(screen.getByRole('radio', { name: 'Español' }));
+  fireEvent.press(screen.getByRole('button', { name: /^Language:/ }));
+  fireEvent.press(screen.getByRole('button', { name: 'Español' }));
   expect(screen.getByText('Editar perfil')).toBeTruthy();
   fireEvent.press(screen.getByRole('button', { name: 'Guardar perfil' }));
   await screen.findByRole('button', { name: 'Editar perfil' });
-  expect(screen.getByRole('tab', { name: 'Inicio' })).toBeTruthy();
+  fireEvent.press(screen.getByRole('button', { name: 'Volver a inicio' }));
+  expect(await screen.findByRole('tab', { name: 'Inicio' })).toBeTruthy();
   expect(screen.getByRole('tab', { name: 'Entreno' })).toBeTruthy();
   expect(screen.getByRole('tab', { name: 'Nutrición' })).toBeTruthy();
   expect(screen.getByRole('tab', { name: 'Liga' })).toBeTruthy();
-  fireEvent.press(screen.getByRole('button', { name: 'Volver a inicio' }));
   expect(await screen.findByRole('header', { name: 'Inicio' })).toBeTruthy();
   expect(screen.getByText('Aún no hay publicaciones')).toBeTruthy();
 });
@@ -617,15 +621,16 @@ test('changing profile language updates mounted navigation and screens immediate
   await screen.findByText('No posts yet', undefined, { timeout: 10000 });
   fireEvent.press(screen.getByRole('button', { name: 'Open profile' }));
   fireEvent.press(screen.getByText('Edit profile'));
-  fireEvent.press(screen.getByRole('radio', { name: 'Español' }));
+  fireEvent.press(screen.getByRole('button', { name: /^Language:/ }));
+  fireEvent.press(screen.getByRole('button', { name: 'Español' }));
   expect(screen.getByText('Editar perfil')).toBeTruthy();
   fireEvent.press(screen.getByRole('button', { name: 'Guardar perfil' }));
   await screen.findByRole('button', { name: 'Editar perfil' });
-  expect(screen.getByRole('tab', { name: 'Inicio' })).toBeTruthy();
+  fireEvent.press(screen.getByRole('button', { name: 'Volver a inicio' }));
+  expect(await screen.findByRole('tab', { name: 'Inicio' })).toBeTruthy();
   expect(screen.getByRole('tab', { name: 'Entreno' })).toBeTruthy();
   expect(screen.getByRole('tab', { name: 'Nutrición' })).toBeTruthy();
   expect(screen.getByRole('tab', { name: 'Liga' })).toBeTruthy();
-  fireEvent.press(screen.getByRole('button', { name: 'Volver a inicio' }));
   expect(await screen.findByRole('header', { name: 'Inicio' })).toBeTruthy();
   expect(screen.getByText('Aún no hay publicaciones')).toBeTruthy();
 });

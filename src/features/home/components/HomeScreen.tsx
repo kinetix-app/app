@@ -9,7 +9,7 @@ import React, {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { ActivityIndicator, Modal, Pressable, Text, View } from 'react-native';
+import { Modal, Pressable, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { PrivateQueryProvider } from '@/providers/PrivateQueryProvider';
 import { NutritionDiaryScreen, NutritionGoalEditor } from '@/features/nutrition';
@@ -34,6 +34,7 @@ import {
 } from '@/features/accounts';
 import { FeedScreen } from '@/features/feed';
 import { NotificationInbox } from '@/features/notifications/Inbox';
+import { BrandLoader } from '@/components/BrandLogo';
 import { ScreenHeaderAction } from '@/components/ScreenHeader';
 import { countLabel } from '@/features/feed/format';
 import { FriendsScreen, friendsApi, requestsKey } from '@/features/friends';
@@ -140,6 +141,7 @@ function HomeNavigation({
     select('workout');
   }
   const [composerOpen, setComposerOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [composeSessionId, setComposeSessionId] = useState<number | null>(null);
   const [composeLeagueResult, setComposeLeagueResult] = useState<ComposeLeagueResult | null>(null);
   const [viewingFinished, setViewingFinished] = useState(false);
@@ -389,16 +391,22 @@ function HomeNavigation({
     );
   }
   const showsBottomBar =
+    tab !== 'profile' &&
     !addingFood &&
+    !notificationsOpen &&
     (tab !== 'home' ||
       (!composerOpen && composeSessionId === null && composeLeagueResult === null)) &&
     (tab !== 'workout' || !routineEditing) &&
-    (tab !== 'league' || !leagueFullScreen) &&
-    (tab !== 'profile' || profilePanel !== 'progress');
+    (tab !== 'league' || !leagueFullScreen);
+
+  const homeHeaderAction = useMemo(
+    () => <NotificationInbox accountId={accountId} onVisibleChange={setNotificationsOpen} />,
+    [accountId],
+  );
 
   return (
     <View style={{ flex: 1, backgroundColor: p['surface-100'] }}>
-      <SessionHost hideMinimized={!showsBottomBar} reserveMinimizedSpace={tab === 'profile'}>
+      <SessionHost hideMinimized={!showsBottomBar} reserveMinimizedSpace={showsBottomBar}>
         {visited.map((item) => (
           <View
             key={item}
@@ -407,9 +415,7 @@ function HomeNavigation({
             accessibilityElementsHidden={tab !== item}
             importantForAccessibility={tab !== item ? 'no-hide-descendants' : 'auto'}
           >
-            <ScreenHeaderAction.Provider
-              value={item === 'home' ? <NotificationInbox accountId={accountId} /> : null}
-            >
+            <ScreenHeaderAction.Provider value={item === 'home' ? homeHeaderAction : null}>
               {renderTabContent(item)}
             </ScreenHeaderAction.Provider>
           </View>
@@ -504,6 +510,7 @@ function AccountGate({
     cache.setQueryData(queryKey, initialAccount);
   }, [accountId, cache, initialAccount]);
   const [finishedSessionId, setFinishedSessionId] = useState<number | null>(null);
+  const [nutritionSetupPending, setNutritionSetupPending] = useState(false);
   function saved(account: Account) {
     cache.setQueryData(['accounts', accountId, 'me'], account);
   }
@@ -519,7 +526,7 @@ function AccountGate({
         }}
       >
         {query.isPending ? (
-          <ActivityIndicator accessibilityLabel="Loading account setup" color={p.brand} />
+          <BrandLoader accessibilityLabel="Loading account setup" />
         ) : (
           <>
             <Text accessibilityRole="alert" style={{ color: p.danger }}>
@@ -544,7 +551,23 @@ function AccountGate({
       </LanguageProvider>
     ) : (
       <LanguageProvider language={account.profile.language ?? 'en'}>
-        <ObjectiveEditor accountId={accountId} onSaved={saved} />
+        <ObjectiveEditor
+          accountId={accountId}
+          onSaved={(next) => {
+            saved(next);
+            setNutritionSetupPending(true);
+          }}
+        />
+      </LanguageProvider>
+    );
+  if (nutritionSetupPending)
+    return (
+      <LanguageProvider language={account.profile.language ?? 'en'}>
+        <NutritionGoalEditor
+          accountId={accountId}
+          onboarding
+          onClose={() => setNutritionSetupPending(false)}
+        />
       </LanguageProvider>
     );
   return (

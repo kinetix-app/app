@@ -114,10 +114,11 @@ export function DevelopmentSignInScreen({
     <SafeAreaView style={styles.screen}>
       <KeyboardAvoidingView
         style={styles.screen}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'android' ? 'padding' : undefined}
       >
         <ScrollView
           contentContainerStyle={styles.container}
+          automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
