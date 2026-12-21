@@ -9,7 +9,7 @@ import React, {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { ActivityIndicator, Modal, Pressable, Text, View } from 'react-native';
+import { Modal, Pressable, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { PrivateQueryProvider } from '@/providers/PrivateQueryProvider';
 import { NutritionDiaryScreen, NutritionGoalEditor } from '@/features/nutrition';
@@ -34,6 +34,7 @@ import {
 } from '@/features/accounts';
 import { FeedScreen } from '@/features/feed';
 import { NotificationInbox } from '@/features/notifications/Inbox';
+import { BrandLoader } from '@/components/BrandLogo';
 import { ScreenHeaderAction } from '@/components/ScreenHeader';
 import { countLabel } from '@/features/feed/format';
 import { FriendsScreen, friendsApi, requestsKey } from '@/features/friends';
@@ -525,7 +526,7 @@ function AccountGate({
         }}
       >
         {query.isPending ? (
-          <ActivityIndicator accessibilityLabel="Loading account setup" color={p.brand} />
+          <BrandLoader accessibilityLabel="Loading account setup" />
         ) : (
           <>
             <Text accessibilityRole="alert" style={{ color: p.danger }}>

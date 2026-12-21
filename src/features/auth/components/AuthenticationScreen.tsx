@@ -1,6 +1,6 @@
 import React, { lazy, Suspense } from 'react';
-import { ActivityIndicator } from 'react-native';
 
+import { BrandLoader } from '@/components/BrandLogo';
 import { getAuthMode } from '@/config/environment';
 
 const ClerkAuthentication = lazy(() => import('./ClerkAuthentication'));
@@ -22,13 +22,13 @@ export function AuthenticationScreen({
 }>) {
   if (__DEV__ && getAuthMode() === 'basic' && DevelopmentSignInScreen) {
     return (
-      <Suspense fallback={<ActivityIndicator accessibilityLabel="Loading sign-in" />}>
+      <Suspense fallback={<BrandLoader fullScreen accessibilityLabel="Loading sign-in" />}>
         <DevelopmentSignInScreen initialTab={initialTab} initialInvitation={initialInvitation} />
       </Suspense>
     );
   }
   return (
-    <Suspense fallback={<ActivityIndicator accessibilityLabel="Loading authentication" />}>
+    <Suspense fallback={<BrandLoader fullScreen accessibilityLabel="Loading authentication" />}>
       <ClerkAuthentication initialTab={initialTab} initialInvitation={initialInvitation} />
     </Suspense>
   );
