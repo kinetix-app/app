@@ -8,6 +8,7 @@ import { Button } from '../components/ui';
 import { SessionProvider, useSession } from '../components/SessionProvider';
 import { SessionHost } from '../components/SessionHost';
 import { LanguageProvider, type Language } from '@/i18n/Language';
+import { ToastProvider } from '@/components/Toast';
 
 import { trainingApi } from '../api';
 import { jamsApi } from '@/features/jams/api';
@@ -27,11 +28,13 @@ function TrainingWorkspace(props: {
 }) {
   return (
     <LanguageProvider language={props.language ?? 'en'}>
-      <PrivateQueryProvider key={props.accountId}>
-        <SessionProvider {...props}>
-          <TrainingContent accountId={props.accountId} />
-        </SessionProvider>
-      </PrivateQueryProvider>
+      <ToastProvider>
+        <PrivateQueryProvider key={props.accountId}>
+          <SessionProvider {...props}>
+            <TrainingContent accountId={props.accountId} />
+          </SessionProvider>
+        </PrivateQueryProvider>
+      </ToastProvider>
     </LanguageProvider>
   );
 }
@@ -131,6 +134,25 @@ jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: jest.requireActual('react-native').View,
   useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
 }));
+jest.mock('react-native/Libraries/Modal/Modal', () => {
+  const ReactActual = jest.requireActual<typeof import('react')>('react');
+  const mod = jest.requireActual<{ default?: typeof import('react-native').Modal }>(
+    'react-native/Libraries/Modal/Modal',
+  );
+  const ActualModal = mod.default ?? (mod as unknown as typeof import('react-native').Modal);
+  function MockModal(props: React.ComponentProps<typeof ActualModal>) {
+    const prevVisible = ReactActual.useRef(Boolean(props.visible));
+    ReactActual.useEffect(() => {
+      if (prevVisible.current && !props.visible) {
+        props.onDismiss?.();
+      }
+      prevVisible.current = Boolean(props.visible);
+    }, [props]);
+    if (props.visible === false) return null;
+    return ReactActual.createElement(ActualModal, props);
+  }
+  return { __esModule: true, default: MockModal };
+});
 jest.mock('../api', () => ({
   trainingApi: {
     complete: jest.fn(),
