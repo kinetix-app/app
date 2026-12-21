@@ -13,6 +13,7 @@ import { useHardwareBack } from '@/hooks/useHardwareBack';
 import { ApiError } from '@/services/apiClient';
 import { spacing, textStyles, usePalette } from '@/theme/tokens';
 import { PersonScreen } from '@/features/friends';
+import { TourTarget, useOptionalTour } from '@/features/tour';
 import type { ComposeLeagueResult } from '@/features/leagues/schemas';
 import { feedApi } from '../api';
 import {
@@ -69,6 +70,7 @@ export function FeedScreen({
 }: FeedScreenProps) {
   const language = useLanguage();
   const cache = useQueryClient();
+  const tour = useOptionalTour();
   const [scope, setScope] = useState<FeedScope>('friends');
   const [panel, setPanel] = useState<Panel>({ kind: 'feed' });
   const [liking, setLiking] = useState<ReadonlySet<number>>(new Set());
@@ -81,6 +83,17 @@ export function FeedScreen({
     queryFn: ({ pageParam, signal }) => feedApi.posts(pageParam, signal, scope),
     getNextPageParam: (page) => page.next_before_id ?? undefined,
   });
+  const posts = feed.data?.pages.flatMap((page) => page.items) ?? [];
+  const hasEmptyFriendsCta = Boolean(feed.data) && posts.length === 0 && scope === 'friends';
+  useEffect(() => {
+    tour?.setFeedHasFindFriendsButton(hasEmptyFriendsCta);
+  }, [tour, hasEmptyFriendsCta]);
+  // Ensure the tour's Find friends step starts on the Friends scope when empty.
+  useEffect(() => {
+    if (tour?.stage === 'step-friends' && scope !== 'friends') {
+      setScope('friends');
+    }
+  }, [tour?.stage, scope]);
   // A share request from the shell takes over until the composer closes.
   let view: Panel = panel;
   if (composeLeagueResult !== null) view = { kind: 'share', leagueResult: composeLeagueResult };
@@ -336,7 +349,11 @@ function FeedList({
       </View>
       <FlatList
         style={styles.list}
-        contentContainerStyle={[ui.content, { paddingTop: spacing['space-4'] }]}
+        contentContainerStyle={[
+          ui.content,
+          { paddingTop: spacing['space-4'] },
+          posts.length === 0 && hasData && !pending && !error && styles.emptyListContent,
+        ]}
         data={posts}
         keyExtractor={(item) => String(item.id)}
         ListHeaderComponent={
@@ -481,6 +498,7 @@ function FeedEmpty({
   const language = useLanguage();
   const p = usePalette();
   const t = getTranslation(language);
+  const tour = useOptionalTour();
   const body =
     scope === 'everyone'
       ? language === 'es'
@@ -488,22 +506,29 @@ function FeedEmpty({
         : 'There are no public posts yet. Share something public to get started.'
       : t('feed.yourFeedShowsPostsFromYouAnd');
   return (
-    <View style={[ui.card, styles.empty, { backgroundColor: p['surface-200'] }]}>
+    <View style={[ui.gap, styles.empty]}>
       <Text style={[textStyles['title-md'], { color: p.ink }]}>{t('feed.noPostsYet')}</Text>
       <Text style={[textStyles.body, { color: p['ink-muted'], textAlign: 'center' }]}>{body}</Text>
       <View style={styles.emptyActions}>
         {scope === 'friends' ? (
-          <AppAction
-            label={t('feed.findFriends')}
-            variant="positive"
-            icon="person-add-outline"
-            onPress={() => onFindFriends?.()}
-          />
+          <TourTarget id="friends">
+            <AppAction
+              label={t('feed.findFriends')}
+              variant="positive"
+              icon="person-add-outline"
+              compact
+              onPress={() => {
+                if (tour?.handleTargetPress('friends')) return;
+                onFindFriends?.();
+              }}
+            />
+          </TourTarget>
         ) : null}
         <AppAction
           label={t('feed.createAPost')}
           variant="neutral"
           icon="add-outline"
+          compact
           onPress={onCreate}
         />
       </View>
@@ -606,7 +631,19 @@ const styles = StyleSheet.create({
     paddingTop: spacing['space-8'],
   },
   list: { flex: 1 },
-  empty: { alignItems: 'center', paddingVertical: spacing['space-8'] },
-  emptyActions: { width: '100%', gap: spacing['space-2'] },
+  emptyListContent: { flexGrow: 1, justifyContent: 'center' },
+  empty: {
+    alignItems: 'center',
+    alignSelf: 'center',
+    maxWidth: 320,
+    paddingVertical: spacing['space-8'],
+  },
+  emptyActions: {
+    width: '100%',
+    maxWidth: 240,
+    alignSelf: 'center',
+    gap: spacing['space-2'],
+    marginTop: spacing['space-2'],
+  },
   scrim: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: spacing['space-6'] },
 });

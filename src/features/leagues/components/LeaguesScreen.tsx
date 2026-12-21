@@ -6,6 +6,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as Linking from 'expo-linking';
 import {
   ActivityIndicator,
+  Image,
   Keyboard,
   Modal,
   Pressable,
@@ -537,15 +538,29 @@ export function LeaguesScreen({
         </View>
       );
     return (
-      <LeagueCard>
-        <Ionicons name="people-outline" size={40} color={p['brand-ink']} />
-        <Text accessibilityRole="header" style={[textStyles['title-md'], { color: p.ink }]}>
+      <View
+        style={{
+          alignItems: 'center',
+          gap: spacing['space-3'],
+          paddingVertical: spacing['space-4'],
+          paddingHorizontal: spacing['space-4'],
+        }}
+      >
+        <Image
+          source={require('../../../../assets/images/empty-leagues.png')}
+          accessible={false}
+          style={{ width: 220, height: 220 }}
+        />
+        <Text
+          accessibilityRole="header"
+          style={[textStyles['title-md'], { color: p.ink, textAlign: 'center' }]}
+        >
           {getTranslation(language)('socialAdditional.youHaveNoLeaguesYet_aafc83')}
         </Text>
-        <Text style={[textStyles.body, { color: p['ink-muted'] }]}>
+        <Text style={[textStyles.body, { color: p['ink-muted'], textAlign: 'center' }]}>
           {getTranslation(language)('socialAdditional.createALeagueForYourFriends_332ee0')}
         </Text>
-      </LeagueCard>
+      </View>
     );
   }
 

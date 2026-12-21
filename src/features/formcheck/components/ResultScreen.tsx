@@ -100,6 +100,8 @@ export function ResultScreen({
   setNumber,
   isDemo,
   hasVideo,
+  quotaBanner,
+  customFooter,
   onWatchVideo,
   onRecordAgain,
   onDone,
@@ -109,6 +111,8 @@ export function ResultScreen({
   setNumber: number;
   isDemo: boolean;
   hasVideo: boolean;
+  quotaBanner?: React.ReactNode;
+  customFooter?: React.ReactNode;
   onWatchVideo: () => void;
   onRecordAgain: () => void;
   onDone: () => void;
@@ -123,26 +127,29 @@ export function ResultScreen({
       backLabel={getTranslation(language)('formcheck.ResultScreen.backToWorkout')}
       onBack={onDone}
       footer={
-        <>
-          <Button
-            title={getTranslation(language)('formcheck.ResultScreen.done')}
-            onPress={onDone}
-          />
-          {hasVideo ? (
+        customFooter ?? (
+          <>
+            {quotaBanner}
             <Button
-              title={getTranslation(language)('formcheck.ResultScreen.watchRecording')}
-              icon="play"
-              onPress={onWatchVideo}
+              title={getTranslation(language)('formcheck.ResultScreen.done')}
+              onPress={onDone}
+            />
+            {hasVideo ? (
+              <Button
+                title={getTranslation(language)('formcheck.ResultScreen.watchRecording')}
+                icon="play"
+                onPress={onWatchVideo}
+                secondary
+              />
+            ) : null}
+            <Button
+              title={getTranslation(language)('formcheck.ResultScreen.recordAgain')}
+              icon="video"
+              onPress={onRecordAgain}
               secondary
             />
-          ) : null}
-          <Button
-            title={getTranslation(language)('formcheck.ResultScreen.recordAgain')}
-            icon="video"
-            onPress={onRecordAgain}
-            secondary
-          />
-        </>
+          </>
+        )
       }
     >
       {isDemo ? <DemoNotice /> : null}

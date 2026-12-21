@@ -11,9 +11,6 @@ export function AnalyzingScreen({ onCancel }: Readonly<{ onCancel: () => void }>
   const language = useLanguage();
   return (
     <FormCheckScreen
-      backIcon="x"
-      backLabel={getTranslation(language)('formcheck.StatusScreens.cancelAnalysis')}
-      onBack={onCancel}
       scroll={false}
       footer={
         <Button

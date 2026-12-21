@@ -8,6 +8,7 @@ import { useLanguage, type Language } from '@/i18n/Language';
 import { PageHeader } from '@/components/PageHeader';
 import { countLabel } from '@/features/feed/format';
 import { useOptionalPushNotifications } from '@/features/notifications';
+import { PlanTierBadge, ProfileSubscriptionCard } from '@/features/subscriptions';
 import { radii, spacing, textStyles, usePalette } from '@/theme/tokens';
 import { getObjective } from '../api';
 import { profileDefaults } from '../profileForm';
@@ -36,6 +37,7 @@ export function ProfileScreen({
   signingOut,
   signOutError,
   friendRequests = 0,
+  onReplayTour,
 }: Readonly<{
   account: Account;
   onOpen: (panel: ProfilePanel) => void;
@@ -46,6 +48,8 @@ export function ProfileScreen({
   signOutError: string;
   /** Incoming friend requests, shown on the Friends row. */
   friendRequests?: number;
+  /** Replays the first-run guided product tour without modifying real account data. */
+  onReplayTour?: () => void;
 }>) {
   const p = usePalette();
   const language = useLanguage();
@@ -88,9 +92,19 @@ export function ProfileScreen({
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing['space-4'] }}>
           <ProfileAvatar account={account} size={64} />
           <View style={{ flex: 1, gap: spacing['space-1'] }}>
-            <Text style={[textStyles['title-md'], { color: p.ink }]}>
-              {account.profile.display_name}
-            </Text>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: spacing['space-2'],
+                flexWrap: 'wrap',
+              }}
+            >
+              <Text style={[textStyles['title-md'], { color: p.ink }]}>
+                {account.profile.display_name}
+              </Text>
+              <PlanTierBadge />
+            </View>
             <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>{details}</Text>
             {account.profile.timezone ? (
               <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
@@ -99,6 +113,7 @@ export function ProfileScreen({
             ) : null}
           </View>
         </View>
+        <ProfileSubscriptionCard />
         <ProfileGroup title={getTranslation(language)('accountsUi.account')}>
           <ProfileRow
             title={getTranslation(language)('accountsUi.edit_profile')}
@@ -110,6 +125,14 @@ export function ProfileScreen({
             icon="user"
             onPress={() => onOpen('profile')}
           />
+          {onReplayTour ? (
+            <ProfileRow
+              title={getTranslation(language)('tour.replayTour')}
+              detail={getTranslation(language)('tour.replayTourDetail')}
+              icon="compass"
+              onPress={onReplayTour}
+            />
+          ) : null}
           {push?.supported ? (
             <>
               <ProfileRow

@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { TourTarget, useOptionalTour } from '@/features/tour';
 import { useTranslation } from '@/i18n/Language';
 import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
 
@@ -21,6 +22,9 @@ export function BottomBar({
 }>) {
   const p = usePalette();
   const t = useTranslation();
+  const tour = useOptionalTour();
+  const tourPlusActive = tour?.activeTarget === 'plus';
+  const effectiveCanStart = canStart || tourPlusActive;
   const tabs = [
     { id: 'home', icon: 'home-outline', activeIcon: 'home', label: t('navigation.home') },
     {
@@ -51,70 +55,127 @@ export function BottomBar({
             <React.Fragment key={item.id}>
               {index === 2 ? (
                 <View style={styles.addWrap}>
+                  <TourTarget id="plus">
+                    <Pressable
+                      testID="bottom-bar-start-workout"
+                      accessibilityRole="button"
+                      accessibilityLabel={t('navigation.startWorkout')}
+                      accessibilityState={{ disabled: !effectiveCanStart }}
+                      disabled={!effectiveCanStart}
+                      onPress={() => {
+                        if (tour?.handleTargetPress('plus')) return;
+                        onStart();
+                      }}
+                      style={({ pressed }) => [
+                        styles.add,
+                        {
+                          backgroundColor: p.brand,
+                          borderColor: p['brand-soft'],
+                          opacity: startOpacity(effectiveCanStart, pressed),
+                        },
+                      ]}
+                    >
+                      <Ionicons name="add" size={28} color={p['on-brand']} />
+                    </Pressable>
+                  </TourTarget>
+                </View>
+              ) : null}
+              {item.id === 'workout' || item.id === 'league' ? (
+                <TourTarget id={item.id} style={styles.tabTarget}>
                   <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t('navigation.startWorkout')}
-                    accessibilityState={{ disabled: !canStart }}
-                    disabled={!canStart}
-                    onPress={onStart}
-                    style={({ pressed }) => [
-                      styles.add,
-                      {
-                        backgroundColor: p.brand,
-                        borderColor: p['brand-soft'],
-                        opacity: startOpacity(canStart, pressed),
+                    accessibilityRole="tab"
+                    aria-selected={selected}
+                    accessibilityLabel={item.label}
+                    accessibilityState={{ selected }}
+                    onPress={() => {
+                      if (tour?.handleTargetPress(item.id)) return;
+                      onSelect(item.id);
+                    }}
+                    style={({ pressed }) => [styles.tab, { opacity: pressed ? 0.65 : 1 }]}
+                  >
+                    <View
+                      style={[
+                        styles.indicator,
+                        { backgroundColor: selected ? p.brand : 'transparent' },
+                      ]}
+                    />
+                    <View
+                      style={[
+                        styles.iconWrap,
+                        selected && {
+                          backgroundColor: p['brand-soft'],
+                          borderColor: p.line,
+                          borderWidth: 1,
+                        },
+                      ]}
+                    >
+                      <Ionicons
+                        name={selected ? item.activeIcon : item.icon}
+                        size={21}
+                        color={selected ? p['brand-ink'] : p['ink-muted']}
+                      />
+                    </View>
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        textStyles.caption,
+                        {
+                          color: selected ? p['brand-ink'] : p['ink-muted'],
+                          fontWeight: selected ? '700' : '500',
+                        },
+                      ]}
+                    >
+                      {item.label}
+                    </Text>
+                  </Pressable>
+                </TourTarget>
+              ) : (
+                <Pressable
+                  accessibilityRole="tab"
+                  aria-selected={selected}
+                  accessibilityLabel={item.label}
+                  accessibilityState={{ selected }}
+                  onPress={() => {
+                    onSelect(item.id);
+                  }}
+                  style={({ pressed }) => [styles.tab, { opacity: pressed ? 0.65 : 1 }]}
+                >
+                  <View
+                    style={[
+                      styles.indicator,
+                      { backgroundColor: selected ? p.brand : 'transparent' },
+                    ]}
+                  />
+                  <View
+                    style={[
+                      styles.iconWrap,
+                      selected && {
+                        backgroundColor: p['brand-soft'],
+                        borderColor: p.line,
+                        borderWidth: 1,
                       },
                     ]}
                   >
-                    <Ionicons name="add" size={28} color={p['on-brand']} />
-                  </Pressable>
-                </View>
-              ) : null}
-              <Pressable
-                accessibilityRole="tab"
-                aria-selected={selected}
-                accessibilityLabel={item.label}
-                accessibilityState={{ selected }}
-                onPress={() => {
-                  onSelect(item.id);
-                }}
-                style={({ pressed }) => [styles.tab, { opacity: pressed ? 0.65 : 1 }]}
-              >
-                <View
-                  style={[
-                    styles.indicator,
-                    { backgroundColor: selected ? p.brand : 'transparent' },
-                  ]}
-                />
-                <View
-                  style={[
-                    styles.iconWrap,
-                    selected && {
-                      backgroundColor: p['brand-soft'],
-                      borderColor: p.line,
-                      borderWidth: 1,
-                    },
-                  ]}
-                >
-                  <Ionicons
-                    name={selected ? item.activeIcon : item.icon}
-                    size={21}
-                    color={selected ? p['brand-ink'] : p['ink-muted']}
-                  />
-                </View>
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    textStyles.caption,
-                    {
-                      color: selected ? p['brand-ink'] : p['ink-muted'],
-                      fontWeight: selected ? '700' : '500',
-                    },
-                  ]}
-                >
-                  {item.label}
-                </Text>
-              </Pressable>
+                    <Ionicons
+                      name={selected ? item.activeIcon : item.icon}
+                      size={21}
+                      color={selected ? p['brand-ink'] : p['ink-muted']}
+                    />
+                  </View>
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      textStyles.caption,
+                      {
+                        color: selected ? p['brand-ink'] : p['ink-muted'],
+                        fontWeight: selected ? '700' : '500',
+                      },
+                    ]}
+                  >
+                    {item.label}
+                  </Text>
+                </Pressable>
+              )}
             </React.Fragment>
           );
         })}
@@ -147,6 +208,10 @@ const styles = StyleSheet.create({
     minWidth: 0,
     minHeight: sizes['tap-min'],
     paddingTop: spacing['space-1'],
+  },
+  tabTarget: {
+    flex: 1,
+    minWidth: 0,
   },
   indicator: {
     position: 'absolute',

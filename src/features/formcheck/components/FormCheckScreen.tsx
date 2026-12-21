@@ -1,24 +1,30 @@
 import React from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { PageHeader } from '@/components/PageHeader';
 import { spacing, textStyles, usePalette } from '@/theme/tokens';
-import { IconButton, ui } from '@/features/training/components/ui';
+import { ui } from '@/features/training/components/ui';
 
-/** Shared frame of every form-check step: back button, titles, scrolling body and actions. */
+/**
+ * Shared frame of every form-check step using the app's standard PageHeader convention:
+ * optional sticky back header, scrolling body, and bottom action footer.
+ */
 export function FormCheckScreen({
   overline,
   title,
   onBack,
   backLabel,
-  backIcon = 'arrow-left',
+  navigationLabel,
   footer,
   scroll = true,
   children,
 }: React.PropsWithChildren<{
   overline?: string;
   title?: string;
-  onBack: () => void;
-  backLabel: string;
+  onBack?: () => void;
+  backLabel?: string;
+  navigationLabel?: string;
+  /** Kept for compatibility; PageHeader uses the standard chevron-back convention. */
   backIcon?: 'arrow-left' | 'x';
   footer?: React.ReactNode;
   scroll?: boolean;
@@ -31,23 +37,23 @@ export function FormCheckScreen({
   ) : (
     <View style={[ui.content, { flex: 1 }]}>{children}</View>
   );
+  const showHeader = Boolean(onBack || title || overline);
   return (
     <SafeAreaView style={[ui.screen, { backgroundColor: p['surface-100'] }]}>
-      <View
-        style={[ui.row, { paddingHorizontal: spacing['space-4'], paddingTop: spacing['space-2'] }]}
-      >
-        <IconButton icon={backIcon} label={backLabel} onPress={onBack} />
-        <View style={{ flex: 1 }}>
-          {overline ? (
-            <Text style={[textStyles.overline, { color: p['ink-muted'] }]}>{overline}</Text>
-          ) : null}
-          {title ? (
-            <Text accessibilityRole="header" style={[textStyles['title-md'], { color: p.ink }]}>
-              {title}
-            </Text>
-          ) : null}
-        </View>
-      </View>
+      {showHeader ? (
+        <PageHeader
+          sticky
+          title={title ?? ''}
+          meta={
+            overline ? (
+              <Text style={[textStyles.overline, { color: p['ink-muted'] }]}>{overline}</Text>
+            ) : undefined
+          }
+          onBack={onBack}
+          backLabel={backLabel}
+          navigationLabel={navigationLabel ?? backLabel}
+        />
+      ) : null}
       <View style={ui.screen}>{body}</View>
       {footer ? (
         <View

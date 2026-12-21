@@ -26,6 +26,7 @@ function Point({ icon, title, text }: Readonly<{ icon: IconName; title: string; 
 export function ConsentScreen({
   supportedNames,
   denied,
+  quotaBanner,
   onAllow,
   onOpenSettings,
   onClose,
@@ -33,6 +34,7 @@ export function ConsentScreen({
   supportedNames: string[];
   /** The user refused the camera and the system will not ask again. */
   denied: boolean;
+  quotaBanner?: React.ReactNode;
   onAllow: () => void;
   onOpenSettings: () => void;
   onClose: () => void;
@@ -45,6 +47,7 @@ export function ConsentScreen({
       backLabel={getTranslation(language)('formcheck.ConsentScreen.backToWorkout')}
       footer={
         <>
+          {quotaBanner}
           {denied ? (
             <Button
               title={getTranslation(language)('formcheck.ConsentScreen.openSettings')}
