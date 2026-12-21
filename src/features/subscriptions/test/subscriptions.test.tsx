@@ -201,4 +201,36 @@ describe('Subscriptions & Mock Premium', () => {
       expect(screen.getByText(/Se reinicia 30 días tras tu primer resultado/)).toBeTruthy();
     });
   });
+
+  it('shows error state with retry and zero-free-checks copy', async () => {
+    mockedApi.get.mockRejectedValueOnce(new Error('Network error')).mockResolvedValueOnce(
+      makeSubscription({
+        form_checks: {
+          unlimited: false,
+          limit: 0,
+          used: 0,
+          remaining: 0,
+          period_started_at: null,
+          resets_at: null,
+        },
+      }),
+    );
+
+    renderWithProviders(
+      <>
+        <ProfileSubscriptionCard />
+        <FormCheckQuotaBar />
+      </>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Could not load your plan status.')).toBeTruthy();
+    });
+
+    fireEvent.press(screen.getByText('Retry'));
+
+    await waitFor(() => {
+      expect(screen.getAllByText('No free checks included').length).toBeGreaterThanOrEqual(1);
+    });
+  });
 });

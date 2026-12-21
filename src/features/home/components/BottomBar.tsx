@@ -9,6 +9,74 @@ import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
 /** Profile is a shell destination opened from the Home header, not a bottom-bar tab. */
 export type HomeTab = 'home' | 'workout' | 'nutrition' | 'league' | 'profile';
 
+type TabDefinition = {
+  id: Exclude<HomeTab, 'profile'>;
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+  activeIcon: React.ComponentProps<typeof Ionicons>['name'];
+  label: string;
+};
+
+function BottomBarTab({
+  item,
+  selected,
+  onPress,
+}: Readonly<{
+  item: TabDefinition;
+  selected: boolean;
+  onPress: () => void;
+}>) {
+  const p = usePalette();
+  const button = (
+    <Pressable
+      accessibilityRole="tab"
+      aria-selected={selected}
+      accessibilityLabel={item.label}
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={({ pressed }) => [styles.tab, { opacity: pressed ? 0.65 : 1 }]}
+    >
+      <View style={[styles.indicator, { backgroundColor: selected ? p.brand : 'transparent' }]} />
+      <View
+        style={[
+          styles.iconWrap,
+          selected && {
+            backgroundColor: p['brand-soft'],
+            borderColor: p.line,
+            borderWidth: 1,
+          },
+        ]}
+      >
+        <Ionicons
+          name={selected ? item.activeIcon : item.icon}
+          size={21}
+          color={selected ? p['brand-ink'] : p['ink-muted']}
+        />
+      </View>
+      <Text
+        numberOfLines={1}
+        style={[
+          textStyles.caption,
+          {
+            color: selected ? p['brand-ink'] : p['ink-muted'],
+            fontWeight: selected ? '700' : '500',
+          },
+        ]}
+      >
+        {item.label}
+      </Text>
+    </Pressable>
+  );
+
+  if (item.id === 'workout' || item.id === 'league') {
+    return (
+      <TourTarget id={item.id} style={styles.tabTarget}>
+        {button}
+      </TourTarget>
+    );
+  }
+  return button;
+}
+
 export function BottomBar({
   tab,
   onSelect,
@@ -23,9 +91,8 @@ export function BottomBar({
   const p = usePalette();
   const t = useTranslation();
   const tour = useOptionalTour();
-  const tourPlusActive = tour?.activeTarget === 'plus';
-  const effectiveCanStart = canStart || tourPlusActive;
-  const tabs = [
+  const effectiveCanStart = canStart || tour?.activeTarget === 'plus';
+  const tabs: readonly TabDefinition[] = [
     { id: 'home', icon: 'home-outline', activeIcon: 'home', label: t('navigation.home') },
     {
       id: 'workout',
@@ -40,7 +107,12 @@ export function BottomBar({
       label: t('navigation.nutrition'),
     },
     { id: 'league', icon: 'trophy-outline', activeIcon: 'trophy', label: t('navigation.league') },
-  ] as const;
+  ];
+
+  const handleTabPress = (id: TabDefinition['id']) => {
+    if ((id === 'workout' || id === 'league') && tour?.handleTargetPress(id)) return;
+    onSelect(id);
+  };
 
   return (
     <SafeAreaView edges={['bottom']} style={{ backgroundColor: p['surface-200'] }}>
@@ -49,136 +121,42 @@ export function BottomBar({
         accessibilityLabel={t('navigation.main')}
         style={[styles.bar, { backgroundColor: p['surface-200'], borderColor: p.line }]}
       >
-        {tabs.map((item, index) => {
-          const selected = tab === item.id;
-          return (
-            <React.Fragment key={item.id}>
-              {index === 2 ? (
-                <View style={styles.addWrap}>
-                  <TourTarget id="plus">
-                    <Pressable
-                      testID="bottom-bar-start-workout"
-                      accessibilityRole="button"
-                      accessibilityLabel={t('navigation.startWorkout')}
-                      accessibilityState={{ disabled: !effectiveCanStart }}
-                      disabled={!effectiveCanStart}
-                      onPress={() => {
-                        if (tour?.handleTargetPress('plus')) return;
-                        onStart();
-                      }}
-                      style={({ pressed }) => [
-                        styles.add,
-                        {
-                          backgroundColor: p.brand,
-                          borderColor: p['brand-soft'],
-                          opacity: startOpacity(effectiveCanStart, pressed),
-                        },
-                      ]}
-                    >
-                      <Ionicons name="add" size={28} color={p['on-brand']} />
-                    </Pressable>
-                  </TourTarget>
-                </View>
-              ) : null}
-              {item.id === 'workout' || item.id === 'league' ? (
-                <TourTarget id={item.id} style={styles.tabTarget}>
+        {tabs.map((item, index) => (
+          <React.Fragment key={item.id}>
+            {index === 2 ? (
+              <View style={styles.addWrap}>
+                <TourTarget id="plus">
                   <Pressable
-                    accessibilityRole="tab"
-                    aria-selected={selected}
-                    accessibilityLabel={item.label}
-                    accessibilityState={{ selected }}
+                    testID="bottom-bar-start-workout"
+                    accessibilityRole="button"
+                    accessibilityLabel={t('navigation.startWorkout')}
+                    accessibilityState={{ disabled: !effectiveCanStart }}
+                    disabled={!effectiveCanStart}
                     onPress={() => {
-                      if (tour?.handleTargetPress(item.id)) return;
-                      onSelect(item.id);
+                      if (tour?.handleTargetPress('plus')) return;
+                      onStart();
                     }}
-                    style={({ pressed }) => [styles.tab, { opacity: pressed ? 0.65 : 1 }]}
+                    style={({ pressed }) => [
+                      styles.add,
+                      {
+                        backgroundColor: p.brand,
+                        borderColor: p['brand-soft'],
+                        opacity: startOpacity(effectiveCanStart, pressed),
+                      },
+                    ]}
                   >
-                    <View
-                      style={[
-                        styles.indicator,
-                        { backgroundColor: selected ? p.brand : 'transparent' },
-                      ]}
-                    />
-                    <View
-                      style={[
-                        styles.iconWrap,
-                        selected && {
-                          backgroundColor: p['brand-soft'],
-                          borderColor: p.line,
-                          borderWidth: 1,
-                        },
-                      ]}
-                    >
-                      <Ionicons
-                        name={selected ? item.activeIcon : item.icon}
-                        size={21}
-                        color={selected ? p['brand-ink'] : p['ink-muted']}
-                      />
-                    </View>
-                    <Text
-                      numberOfLines={1}
-                      style={[
-                        textStyles.caption,
-                        {
-                          color: selected ? p['brand-ink'] : p['ink-muted'],
-                          fontWeight: selected ? '700' : '500',
-                        },
-                      ]}
-                    >
-                      {item.label}
-                    </Text>
+                    <Ionicons name="add" size={28} color={p['on-brand']} />
                   </Pressable>
                 </TourTarget>
-              ) : (
-                <Pressable
-                  accessibilityRole="tab"
-                  aria-selected={selected}
-                  accessibilityLabel={item.label}
-                  accessibilityState={{ selected }}
-                  onPress={() => {
-                    onSelect(item.id);
-                  }}
-                  style={({ pressed }) => [styles.tab, { opacity: pressed ? 0.65 : 1 }]}
-                >
-                  <View
-                    style={[
-                      styles.indicator,
-                      { backgroundColor: selected ? p.brand : 'transparent' },
-                    ]}
-                  />
-                  <View
-                    style={[
-                      styles.iconWrap,
-                      selected && {
-                        backgroundColor: p['brand-soft'],
-                        borderColor: p.line,
-                        borderWidth: 1,
-                      },
-                    ]}
-                  >
-                    <Ionicons
-                      name={selected ? item.activeIcon : item.icon}
-                      size={21}
-                      color={selected ? p['brand-ink'] : p['ink-muted']}
-                    />
-                  </View>
-                  <Text
-                    numberOfLines={1}
-                    style={[
-                      textStyles.caption,
-                      {
-                        color: selected ? p['brand-ink'] : p['ink-muted'],
-                        fontWeight: selected ? '700' : '500',
-                      },
-                    ]}
-                  >
-                    {item.label}
-                  </Text>
-                </Pressable>
-              )}
-            </React.Fragment>
-          );
-        })}
+              </View>
+            ) : null}
+            <BottomBarTab
+              item={item}
+              selected={tab === item.id}
+              onPress={() => handleTabPress(item.id)}
+            />
+          </React.Fragment>
+        ))}
       </View>
     </SafeAreaView>
   );

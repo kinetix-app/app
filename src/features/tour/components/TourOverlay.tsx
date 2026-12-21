@@ -105,7 +105,7 @@ export function TourOverlay() {
   const estimatedHeight = 180;
   const safeTop = insets.top + spacing['space-4'];
   const safeBottom = winHeight - insets.bottom - spacing['space-4'];
-  let cardTop = safeTop;
+  let cardTop: number;
   if (cutout) {
     const spaceAbove = cutout.top - safeTop;
     const spaceBelow = safeBottom - cutout.bottom;

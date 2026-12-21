@@ -51,7 +51,6 @@ export function AnalysisFailedScreen({
   const language = useLanguage();
   return (
     <FormCheckScreen
-      backIcon="x"
       backLabel={getTranslation(language)('formcheck.StatusScreens.backToWorkout')}
       onBack={onClose}
       footer={

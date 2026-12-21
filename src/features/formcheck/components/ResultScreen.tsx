@@ -123,7 +123,6 @@ export function ResultScreen({
     <FormCheckScreen
       overline={`${exerciseName.toUpperCase()} · ${getTranslation(language)('formcheck.ResultScreen.sET')} ${setNumber}`}
       title={getTranslation(language)('formcheck.ResultScreen.setAnalyzed')}
-      backIcon="x"
       backLabel={getTranslation(language)('formcheck.ResultScreen.backToWorkout')}
       onBack={onDone}
       footer={

@@ -89,11 +89,13 @@ export function FeedScreen({
     tour?.setFeedHasFindFriendsButton(hasEmptyFriendsCta);
   }, [tour, hasEmptyFriendsCta]);
   // Ensure the tour's Find friends step starts on the Friends scope when empty.
-  useEffect(() => {
+  const [lastTourStage, setLastTourStage] = useState(tour?.stage);
+  if (tour?.stage !== lastTourStage) {
+    setLastTourStage(tour?.stage);
     if (tour?.stage === 'step-friends' && scope !== 'friends') {
       setScope('friends');
     }
-  }, [tour?.stage, scope]);
+  }
   // A share request from the shell takes over until the composer closes.
   let view: Panel = panel;
   if (composeLeagueResult !== null) view = { kind: 'share', leagueResult: composeLeagueResult };

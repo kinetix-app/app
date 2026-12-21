@@ -3,6 +3,7 @@ import { useLanguage } from '@/i18n/Language';
 import React, { useEffect, useRef, useState } from 'react';
 import { Linking, Modal } from 'react-native';
 import { useCameraPermissions } from 'expo-camera';
+import { randomUUID } from 'expo-crypto';
 import { FormCheckQuotaBar, UpgradeSheet, useOptionalSubscription } from '@/features/subscriptions';
 import { ApiError } from '@/services/apiClient';
 import { bundledSpecs } from '../engine';
@@ -28,9 +29,7 @@ type PendingAttempt = {
 };
 
 function createAttemptId(): string {
-  const randomUuid = globalThis.crypto?.randomUUID?.();
-  if (randomUuid) return randomUuid;
-  return `fc-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
+  return randomUUID();
 }
 
 /**

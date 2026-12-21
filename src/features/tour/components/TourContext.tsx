@@ -64,35 +64,34 @@ export function TourProvider({
   const [isReplay, setIsReplay] = useState(false);
   const [targetRect, setTargetRect] = useState<TargetRect | null>(null);
   const [feedHasFindFriends, setFeedHasFindFriends] = useState(true);
-  const offeredForAccount = useRef<number | null>(null);
+  const [offeredAccountId, setOfferedAccountId] = useState<number | null>(null);
   const targetsRef = useRef<Map<TourTargetId, MeasureFn>>(new Map());
 
   const accountId = subscription?.accountId ?? null;
   const tourStatus = subscription?.subscription?.tour.status;
 
-  // Reset offer guard when account changes.
-  useEffect(() => {
+  // Reset offer guard and local state when account changes.
+  const [trackedAccountId, setTrackedAccountId] = useState<number | null>(accountId);
+  if (accountId !== trackedAccountId) {
+    setTrackedAccountId(accountId);
     setStage('idle');
     setIsReplay(false);
     setTargetRect(null);
-    offeredForAccount.current = null;
-  }, [accountId]);
+    setOfferedAccountId(null);
+  }
 
   // Offer the tour automatically on the first Feed visit after setup, once per account.
-  useEffect(() => {
-    if (
-      accountId === null ||
-      tourStatus !== 'pending' ||
-      !canAutoOffer ||
-      stage !== 'idle' ||
-      offeredForAccount.current === accountId
-    ) {
-      return;
-    }
-    offeredForAccount.current = accountId;
+  if (
+    accountId !== null &&
+    tourStatus === 'pending' &&
+    canAutoOffer &&
+    stage === 'idle' &&
+    offeredAccountId !== accountId
+  ) {
+    setOfferedAccountId(accountId);
     setIsReplay(false);
     setStage('welcome');
-  }, [accountId, tourStatus, canAutoOffer, stage]);
+  }
 
   const activeTarget = useMemo<TourTargetId | null>(() => {
     switch (stage) {
@@ -134,10 +133,7 @@ export function TourProvider({
 
   // Re-measure target when step changes or viewport resizes.
   useEffect(() => {
-    if (!activeTarget) {
-      setTargetRect(null);
-      return;
-    }
+    if (!activeTarget) return;
     const t1 = setTimeout(measureActive, 60);
     const t2 = setTimeout(measureActive, 240);
     const sub = Dimensions.addEventListener('change', measureActive);
@@ -291,7 +287,7 @@ export function TourProvider({
       isReplay,
       activeTarget,
       practiceView: practiceViewForStage(stage),
-      targetRect,
+      targetRect: activeTarget ? targetRect : null,
       startTour,
       startWelcome,
       skipTour,

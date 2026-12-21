@@ -24,8 +24,6 @@ export function FormCheckScreen({
   onBack?: () => void;
   backLabel?: string;
   navigationLabel?: string;
-  /** Kept for compatibility; PageHeader uses the standard chevron-back convention. */
-  backIcon?: 'arrow-left' | 'x';
   footer?: React.ReactNode;
   scroll?: boolean;
 }>) {

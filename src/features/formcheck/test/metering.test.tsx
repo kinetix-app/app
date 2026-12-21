@@ -20,6 +20,11 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   removeItem: jest.fn(),
 }));
 
+jest.mock('expo-crypto', () => {
+  let seq = 0;
+  return { randomUUID: () => `3e17c183-38a9-4b5c-b953-${String(++seq).padStart(12, '0')}` };
+});
+
 jest.mock('expo-camera', () => ({
   useCameraPermissions: jest.fn(() => [{ granted: true, canAskAgain: true }, jest.fn()]),
 }));
