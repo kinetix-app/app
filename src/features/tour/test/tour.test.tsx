@@ -143,6 +143,8 @@ function TourHarness({
   );
 }
 
+const activeClients: QueryClient[] = [];
+
 function renderTour({
   tourStatus = 'pending' as 'pending' | 'completed' | 'dismissed',
   canAutoOffer = true,
@@ -152,8 +154,9 @@ function renderTour({
   mockedSubApi.get.mockResolvedValue(makeSub(tourStatus));
   mockedSubApi.updateTour.mockImplementation(async (status) => makeSub(status));
   const client = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } },
+    defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } },
   });
+  activeClients.push(client);
   const onNavigateTab = jest.fn();
   const utils = render(
     <SafeAreaProvider
@@ -177,6 +180,10 @@ function renderTour({
 }
 
 describe('First-run product tour', () => {
+  afterEach(() => {
+    for (const client of activeClients.splice(0)) client.clear();
+  });
+
   beforeEach(() => {
     jest.clearAllMocks();
   });

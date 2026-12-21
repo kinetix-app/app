@@ -110,10 +110,13 @@ function makeSub(remaining: number, isPremium = false): Subscription {
   };
 }
 
+const activeClients: QueryClient[] = [];
+
 function renderFlow(analyzer: FormAnalyzer) {
   const client = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } },
+    defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } },
   });
+  activeClients.push(client);
   const storage = {
     load: jest.fn().mockResolvedValue([]),
     save: jest.fn().mockResolvedValue(undefined),
@@ -148,6 +151,10 @@ function renderFlow(analyzer: FormAnalyzer) {
 }
 
 describe('FormCheckFlow metering', () => {
+  afterEach(() => {
+    for (const client of activeClients.splice(0)) client.clear();
+  });
+
   beforeEach(() => {
     jest.clearAllMocks();
   });

@@ -57,13 +57,16 @@ function makeSubscription(overrides: Partial<Subscription> = {}): Subscription {
   };
 }
 
+const activeClients: QueryClient[] = [];
+
 function renderWithProviders(
   ui: React.ReactElement,
   { accountId = 1, language = 'en' as 'en' | 'es' } = {},
 ) {
   const client = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } },
+    defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } },
   });
+  activeClients.push(client);
   return render(
     <QueryClientProvider client={client}>
       <LanguageProvider language={language}>
@@ -74,6 +77,10 @@ function renderWithProviders(
 }
 
 describe('Subscriptions & Mock Premium', () => {
+  afterEach(() => {
+    for (const client of activeClients.splice(0)) client.clear();
+  });
+
   beforeEach(() => {
     jest.clearAllMocks();
   });
