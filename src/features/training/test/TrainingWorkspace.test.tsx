@@ -141,12 +141,12 @@ jest.mock('react-native/Libraries/Modal/Modal', () => {
   );
   const ActualModal = mod.default ?? (mod as unknown as typeof import('react-native').Modal);
   function MockModal(props: React.ComponentProps<typeof ActualModal>) {
-    const prevVisible = ReactActual.useRef(Boolean(props.visible));
+    const prevVisibleRef = ReactActual.useRef(Boolean(props.visible));
     ReactActual.useEffect(() => {
-      if (prevVisible.current && !props.visible) {
+      if (prevVisibleRef.current && !props.visible) {
         props.onDismiss?.();
       }
-      prevVisible.current = Boolean(props.visible);
+      prevVisibleRef.current = Boolean(props.visible);
     }, [props]);
     if (props.visible === false) return null;
     return ReactActual.createElement(ActualModal, props);
