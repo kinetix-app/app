@@ -1,9 +1,13 @@
 import { apiClient } from '@/services/apiClient';
 import {
   createdLeagueSchema,
+  directLeagueInvitationListSchema,
+  directLeagueInvitationSchema,
   invitationSchema,
   leagueDetailSchema,
+  leagueInvitableFriendListSchema,
   leaguePicturePathSchema,
+  notifiedResultSchema,
   memberPicturePathSchema,
   leagueListSchema,
   timezonesSchema,
@@ -110,5 +114,37 @@ export const leaguesApi = {
   accept: (token: string) =>
     apiClient.post(`/api/v1/league-invitations/${encodeURIComponent(token)}/accept`, undefined, {
       schema: leagueDetailSchema,
+    }),
+  invitableFriends: (leagueId: number, signal?: AbortSignal) =>
+    apiClient.get(`/api/v1/leagues/${leagueId}/invitable-friends`, {
+      schema: leagueInvitableFriendListSchema,
+      signal,
+    }),
+  inviteFriend: (leagueId: number, userId: number) =>
+    apiClient.post(
+      `/api/v1/leagues/${leagueId}/direct-invitations`,
+      { user_id: userId },
+      { schema: directLeagueInvitationSchema },
+    ),
+  incomingDirectInvitations: (signal?: AbortSignal) =>
+    apiClient.get('/api/v1/me/league-invitations', {
+      schema: directLeagueInvitationListSchema,
+      signal,
+    }),
+  directInvitationDetail: (invitationId: number, signal?: AbortSignal) =>
+    apiClient.get(`/api/v1/me/league-invitations/${invitationId}`, {
+      schema: directLeagueInvitationSchema,
+      signal,
+    }),
+  acceptDirectInvitation: (invitationId: number) =>
+    apiClient.post(`/api/v1/me/league-invitations/${invitationId}/accept`, undefined, {
+      schema: leagueDetailSchema,
+    }),
+  declineDirectInvitation: (invitationId: number) =>
+    apiClient.post(`/api/v1/me/league-invitations/${invitationId}/decline`),
+  notifiedResult: (resultId: number, penalty: boolean, signal?: AbortSignal) =>
+    apiClient.get(`/api/v1/leagues/results/by-id/${resultId}?penalty=${penalty}`, {
+      schema: notifiedResultSchema,
+      signal,
     }),
 };

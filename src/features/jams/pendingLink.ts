@@ -3,6 +3,7 @@
  * The /jam/{token} route remembers it; the shell opens it once and then clears it.
  */
 let pending: string | null = null;
+let pendingId: number | null = null;
 const listeners = new Set<() => void>();
 
 function notify() {
@@ -22,6 +23,22 @@ export function pendingJamLink() {
 export function clearJamLink() {
   if (pending === null) return;
   pending = null;
+  notify();
+}
+
+export function rememberOpenJam(jamId: number) {
+  if (pendingId === jamId) return;
+  pendingId = jamId;
+  notify();
+}
+
+export function pendingOpenJam() {
+  return pendingId;
+}
+
+export function clearOpenJam() {
+  if (pendingId === null) return;
+  pendingId = null;
   notify();
 }
 

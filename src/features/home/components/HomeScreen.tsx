@@ -33,6 +33,7 @@ import {
   SetupButton,
 } from '@/features/accounts';
 import { FeedScreen } from '@/features/feed';
+import { TrainerChat } from '@/features/trainer/TrainerChat';
 import { NotificationInbox } from '@/features/notifications/Inbox';
 import { BrandLoader } from '@/components/BrandLogo';
 import { ScreenHeaderAction } from '@/components/ScreenHeader';
@@ -40,7 +41,13 @@ import { countLabel } from '@/features/feed/format';
 import { FriendsScreen, friendsApi, requestsKey } from '@/features/friends';
 import { LeaguesScreen } from '@/features/leagues';
 import { PushNotificationsProvider, useOptionalPushNotifications } from '@/features/notifications';
-import { clearJamLink, pendingJamLink, subscribeJamLink } from '@/features/jams';
+import {
+  clearJamLink,
+  clearOpenJam,
+  pendingJamLink,
+  pendingOpenJam,
+  subscribeJamLink,
+} from '@/features/jams';
 import type { ComposeLeagueResult } from '@/features/leagues/schemas';
 import { FormCheckProvider } from '@/features/formcheck';
 import { Button, ui } from '@/features/training/components/ui';
@@ -113,9 +120,11 @@ function HomeNavigation({
   const pushNotifications = useOptionalPushNotifications();
   const [tab, setTab] = useState<HomeTab>(initialTab);
   const [routineEditing, setRoutineEditing] = useState(false);
-  // A Jam link opens on the Workout tab, which shows the invitation.
+  // A Jam link or accepted direct Jam invitation opens on the Workout tab.
   const jamLink = useSyncExternalStore(subscribeJamLink, pendingJamLink, pendingJamLink);
+  const openJamId = useSyncExternalStore(subscribeJamLink, pendingOpenJam, pendingOpenJam);
   const handleJamLink = useCallback(() => clearJamLink(), []);
+  const handleOpenJam = useCallback(() => clearOpenJam(), []);
   // Pending requests drive the Profile badge; refreshed periodically while signed in.
   const requests = useQuery({
     queryKey: requestsKey(accountId),
@@ -134,11 +143,19 @@ function HomeNavigation({
     setVisited((current) => (current.includes(next) ? current : [...current, next]));
     setTab(next);
   }
-  // Switch to the Workout tab once for each newly opened Jam link.
+  // Switch to the Workout tab once for each newly opened Jam link or direct Jam target.
   const [openedJamLink, setOpenedJamLink] = useState<string | null>(null);
   if (jamLink && jamLink !== openedJamLink) {
     setOpenedJamLink(jamLink);
     select('workout');
+  }
+  const [openedJamId, setOpenedJamId] = useState<number | null>(null);
+  if (openJamId !== null && openJamId !== openedJamId) {
+    setOpenedJamId(openJamId);
+    select('workout');
+  }
+  if (openJamId === null && openedJamId !== null) {
+    setOpenedJamId(null);
   }
   const [composerOpen, setComposerOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -377,6 +394,8 @@ function HomeNavigation({
           onEditingChange={setRoutineEditing}
           jamLink={jamLink}
           onJamLinkHandled={handleJamLink}
+          openJamId={openJamId}
+          onJamOpened={handleOpenJam}
         />
       );
     return (
@@ -406,6 +425,7 @@ function HomeNavigation({
 
   return (
     <View style={{ flex: 1, backgroundColor: p['surface-100'] }}>
+      {tab === 'home' && showsBottomBar ? <TrainerChat accountId={accountId} /> : null}
       <SessionHost hideMinimized={!showsBottomBar} reserveMinimizedSpace={showsBottomBar}>
         {visited.map((item) => (
           <View

@@ -15,6 +15,7 @@ export class ApiError extends Error {
 
 type RequestOptions<T> = Omit<RequestInit, 'body' | 'method'> & {
   schema?: { parse: (value: unknown) => T };
+  timeoutMs?: number;
 };
 type ResponseMode = 'json' | 'multipart' | 'blob';
 
@@ -78,14 +79,14 @@ export function createApiClient(
     mode: ResponseMode = 'json',
   ): Promise<T> {
     const resolvedBaseUrl = validateRequestPath(baseUrl, path);
-    const { schema, ...requestOptions } = options;
+    const { schema, timeoutMs = 15000, ...requestOptions } = options;
     const headers = await createRequestHeaders(requestOptions, auth, body, mode);
 
     const controller = new AbortController();
     const abort = () => controller.abort();
     if (requestOptions.signal?.aborted) controller.abort();
     requestOptions.signal?.addEventListener('abort', abort, { once: true });
-    const timeout = setTimeout(abort, 15000);
+    const timeout = setTimeout(abort, timeoutMs);
     try {
       const response = await fetch(`${resolvedBaseUrl.replace(/\/$/, '')}${path}`, {
         ...requestOptions,

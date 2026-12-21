@@ -1,9 +1,19 @@
 import React, { useEffect, useState } from 'react';
-import { Linking, ActivityIndicator, FlatList, Modal, Pressable, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  AppState,
+  FlatList,
+  Linking,
+  Modal,
+  Pressable,
+  Text,
+  View,
+} from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { InitialAvatar } from '@/components/InitialAvatar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { subscribePushNotifications } from '@/services/notifications/pushNotifications';
 import { inboxApi } from './api';
 import type { Notification } from './schemas';
 import { useLanguage } from '@/i18n/Language';
@@ -14,6 +24,15 @@ import { PersonScreen } from '@/features/friends';
 import { CommentsScreen } from '@/features/feed/components/CommentsScreen';
 import { LeaguesScreen } from '@/features/leagues';
 import { DirectInvitationDetail } from '@/features/leagues/components/DirectInvitations';
+import { LeagueNotificationResult } from '@/features/leagues/components/LeagueNotificationResult';
+import { JamDirectInvitationDetail } from '@/features/jams/components/JamDirectInvitations';
+import { JamScreen, type JamWorkoutActions } from '@/features/jams/components/JamScreen';
+import { rememberOpenJam } from '@/features/jams/pendingLink';
+import {
+  clearNotificationUrl,
+  pendingNotificationUrl,
+  subscribeNotificationUrl,
+} from './pendingNotificationLink';
 import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
 
 function notificationTime(value: string, es: boolean) {
@@ -32,7 +51,20 @@ const eventIcons: Record<string, React.ComponentProps<typeof Feather>['name']> =
   friend_request: 'user-plus',
   friend_accepted: 'user-check',
   league: 'award',
+  league_invitation: 'award',
+  league_accepted: 'award',
+  league_round_result: 'award',
+  league_penalty: 'award',
   jam: 'users',
+  jam_invitation: 'users',
+  jam_ended: 'users',
+};
+
+const closedJamWorkoutActions: JamWorkoutActions = {
+  activeDraft: false,
+  available: false,
+  start: async () => false,
+  resume: () => {},
 };
 
 export function NotificationInbox({
@@ -48,6 +80,19 @@ export function NotificationInbox({
   const key = ['notifications', accountId];
   const [visible, setVisible] = useState(false);
   const [target, setTarget] = useState<Notification | null>(null);
+  useEffect(() => {
+    const refresh = () => {
+      void cache.invalidateQueries({ queryKey: ['notifications', accountId] });
+    };
+    const unsubscribePush = subscribePushNotifications(refresh);
+    const appStateSub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refresh();
+    });
+    return () => {
+      unsubscribePush();
+      appStateSub?.remove?.();
+    };
+  }, [accountId, cache]);
   useEffect(() => {
     onVisibleChange?.(visible);
     return () => onVisibleChange?.(false);
@@ -67,22 +112,37 @@ export function NotificationInbox({
             'friend_accepted',
             'post_like',
             'post_comment',
+            'league',
             'league_invitation',
             'league_accepted',
+            'league_round_result',
+            'league_penalty',
+            'jam_invitation',
+            'jam_ended',
           ].includes(kind)
         )
           return;
+        const usesEntityTarget =
+          kind.startsWith('post_') ||
+          kind.startsWith('league_') ||
+          kind.startsWith('jam_') ||
+          kind === 'league';
+        if (usesEntityTarget && (!Number.isSafeInteger(postTarget) || postTarget <= 0)) return;
+        const allowsSystemActor =
+          kind === 'league' || kind === 'league_round_result' || kind === 'league_penalty';
         if (
-          (kind.startsWith('post_') || kind.startsWith('league_')) &&
-          (!Number.isSafeInteger(postTarget) || postTarget <= 0)
+          recipient !== accountId ||
+          !Number.isSafeInteger(actor) ||
+          actor < 0 ||
+          (actor === 0 && !allowsSystemActor)
         )
           return;
-        if (recipient !== accountId || !Number.isSafeInteger(actor) || actor <= 0) return;
+        clearNotificationUrl(url);
         setTarget({
           id: 0,
-          actor_id: actor,
+          actor_id: actor === 0 ? null : actor,
           actor_name: null,
-          target_id: kind.startsWith('post_') || kind.startsWith('league_') ? postTarget : actor,
+          target_id: usesEntityTarget ? postTarget : actor,
           kind,
           created_at: new Date().toISOString(),
           read_at: null,
@@ -92,9 +152,14 @@ export function NotificationInbox({
         /* Ignore unrelated or malformed links. */
       }
     };
+    open(pendingNotificationUrl());
     void Linking.getInitialURL().then(open);
     const subscription = Linking.addEventListener('url', ({ url }) => open(url));
-    return () => subscription.remove();
+    const unsubscribePending = subscribeNotificationUrl(() => open(pendingNotificationUrl()));
+    return () => {
+      subscription.remove();
+      unsubscribePending();
+    };
   }, [accountId]);
   const count = useQuery({
     queryKey: [...key, 'count'],
@@ -127,7 +192,11 @@ export function NotificationInbox({
         league: 'hay novedades en tu liga',
         league_invitation: 'te ha invitado a una liga',
         league_accepted: 'ha aceptado tu invitación a la liga',
+        league_round_result: 'hay resultados de ronda disponibles',
+        league_penalty: 'te ha tocado una penalización',
         jam: 'hay novedades en tu Jam',
+        jam_invitation: 'te ha invitado a una Jam',
+        jam_ended: 'ha finalizado la Jam para todos',
       }
     : {
         friend_request: 'sent you a friend request',
@@ -137,7 +206,11 @@ export function NotificationInbox({
         league: 'there is an update in your league',
         league_invitation: 'invited you to a league',
         league_accepted: 'accepted your league invitation',
+        league_round_result: 'round results are ready',
+        league_penalty: 'you received a penalty',
         jam: 'there is an update in your Jam',
+        jam_invitation: 'invited you to a Jam',
+        jam_ended: 'ended the Jam for everyone',
       };
   const back = () => setTarget(null);
   return (
@@ -179,7 +252,42 @@ export function NotificationInbox({
           ) : target?.kind.startsWith('post_') ? (
             <CommentsScreen accountId={accountId} postId={target.target_id} onBack={back} />
           ) : target?.kind === 'league_invitation' ? (
-            <DirectInvitationDetail accountId={accountId} id={target.target_id} onBack={back} />
+            <DirectInvitationDetail
+              accountId={accountId}
+              id={target.target_id}
+              onBack={back}
+              onAccepted={(leagueId) =>
+                setTarget((current) =>
+                  current ? { ...current, kind: 'league_accepted', target_id: leagueId } : null,
+                )
+              }
+            />
+          ) : target?.kind === 'league_round_result' || target?.kind === 'league_penalty' ? (
+            <LeagueNotificationResult
+              accountId={accountId}
+              resultId={target.target_id}
+              penalty={target.kind === 'league_penalty'}
+              onBack={back}
+            />
+          ) : target?.kind === 'jam_invitation' ? (
+            <JamDirectInvitationDetail
+              accountId={accountId}
+              id={target.target_id}
+              onBack={back}
+              onJoined={(jamId) => {
+                setVisible(false);
+                setTarget(null);
+                rememberOpenJam(jamId);
+              }}
+            />
+          ) : target?.kind === 'jam_ended' ? (
+            <JamScreen
+              accountId={accountId}
+              jamId={target.target_id}
+              active
+              workoutActions={closedJamWorkoutActions}
+              onBack={back}
+            />
           ) : target?.kind === 'league' || target?.kind === 'league_accepted' ? (
             <>
               <PageHeader
@@ -291,74 +399,96 @@ export function NotificationInbox({
                         </Text>
                       </View>
                     }
-                    renderItem={({ item }) => (
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={`${item.actor_name ?? (es ? 'Una persona' : 'Someone')} ${events[item.kind] ?? item.kind}. ${item.read_at ? (es ? 'Leída' : 'Read') : es ? 'Sin leer' : 'Unread'}`}
-                        accessibilityState={{ disabled: read.isPending }}
-                        style={({ pressed }) => ({
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          gap: spacing['space-3'],
-                          padding: spacing['space-4'],
-                          marginBottom: spacing['space-2'],
-                          borderRadius: radii['radius-lg'],
-                          borderWidth: 1,
-                          borderColor: p.line,
-                          backgroundColor: pressed
-                            ? p['surface-300']
-                            : !item.read_at
-                              ? p['surface-200']
-                              : p['surface-100'],
-                          opacity: read.isPending ? 0.6 : 1,
-                        })}
-                        disabled={read.isPending}
-                        onPress={() => read.mutate(item)}
-                      >
-                        <View style={{ alignSelf: 'flex-start' }}>
-                          <InitialAvatar name={item.actor_name} size={sizes['control-height']} />
-                          <View
-                            style={{
-                              position: 'absolute',
-                              bottom: -spacing['space-1'],
-                              right: -spacing['space-1'],
-                              padding: spacing['space-1'],
-                              borderRadius: radii['radius-pill'],
-                              backgroundColor: p['surface-300'],
-                            }}
-                          >
-                            <Feather
-                              name={eventIcons[item.kind] ?? 'bell'}
-                              size={14}
-                              color={p.brand}
-                            />
+                    renderItem={({ item }) => {
+                      const systemLeagueResult =
+                        (item.kind === 'league' ||
+                          item.kind === 'league_round_result' ||
+                          item.kind === 'league_penalty') &&
+                        !item.actor_name;
+                      const labelText = systemLeagueResult
+                        ? item.kind === 'league_penalty'
+                          ? es
+                            ? 'Te ha tocado una penalización'
+                            : 'You received a penalty'
+                          : es
+                            ? 'Los resultados de la ronda están listos'
+                            : 'Round results are ready'
+                        : `${item.actor_name ?? (es ? 'Una persona' : 'Someone')} ${events[item.kind] ?? item.kind}`;
+                      return (
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`${labelText}. ${item.read_at ? (es ? 'Leída' : 'Read') : es ? 'Sin leer' : 'Unread'}`}
+                          accessibilityState={{ disabled: read.isPending }}
+                          style={({ pressed }) => ({
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: spacing['space-3'],
+                            padding: spacing['space-4'],
+                            marginBottom: spacing['space-2'],
+                            borderRadius: radii['radius-lg'],
+                            borderWidth: 1,
+                            borderColor: p.line,
+                            backgroundColor: pressed
+                              ? p['surface-300']
+                              : !item.read_at
+                                ? p['surface-200']
+                                : p['surface-100'],
+                            opacity: read.isPending ? 0.6 : 1,
+                          })}
+                          disabled={read.isPending}
+                          onPress={() => read.mutate(item)}
+                        >
+                          <View style={{ alignSelf: 'flex-start' }}>
+                            <InitialAvatar name={item.actor_name} size={sizes['control-height']} />
+                            <View
+                              style={{
+                                position: 'absolute',
+                                bottom: -spacing['space-1'],
+                                right: -spacing['space-1'],
+                                padding: spacing['space-1'],
+                                borderRadius: radii['radius-pill'],
+                                backgroundColor: p['surface-300'],
+                              }}
+                            >
+                              <Feather
+                                name={eventIcons[item.kind] ?? 'bell'}
+                                size={14}
+                                color={p.brand}
+                              />
+                            </View>
                           </View>
-                        </View>
-                        <View style={{ flex: 1, gap: spacing['space-1'] }}>
-                          <Text style={[textStyles.body, { color: p.ink }]}>
-                            <Text style={{ fontWeight: '700' }}>
-                              {item.actor_name ?? (es ? 'Una persona' : 'Someone')}
-                            </Text>{' '}
-                            {events[item.kind] ?? item.kind}
-                          </Text>
-                          <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
-                            {notificationTime(item.created_at, es)}
-                          </Text>
-                        </View>
-                        {!item.read_at ? (
-                          <View
-                            style={{
-                              width: spacing['space-2'],
-                              height: spacing['space-2'],
-                              borderRadius: radii['radius-pill'],
-                              backgroundColor: p.brand,
-                            }}
-                          />
-                        ) : (
-                          <Feather name="chevron-right" size={16} color={p['ink-muted']} />
-                        )}
-                      </Pressable>
-                    )}
+                          <View style={{ flex: 1, gap: spacing['space-1'] }}>
+                            <Text style={[textStyles.body, { color: p.ink }]}>
+                              {systemLeagueResult ? (
+                                labelText
+                              ) : (
+                                <>
+                                  <Text style={{ fontWeight: '700' }}>
+                                    {item.actor_name ?? (es ? 'Una persona' : 'Someone')}
+                                  </Text>{' '}
+                                  {events[item.kind] ?? item.kind}
+                                </>
+                              )}
+                            </Text>
+                            <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+                              {notificationTime(item.created_at, es)}
+                            </Text>
+                          </View>
+                          {!item.read_at ? (
+                            <View
+                              style={{
+                                width: spacing['space-2'],
+                                height: spacing['space-2'],
+                                borderRadius: radii['radius-pill'],
+                                backgroundColor: p.brand,
+                              }}
+                            />
+                          ) : (
+                            <Feather name="chevron-right" size={16} color={p['ink-muted']} />
+                          )}
+                        </Pressable>
+                      );
+                    }}
                   />
                 )}
               </View>
