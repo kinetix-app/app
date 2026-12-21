@@ -260,3 +260,12 @@ export const directLeagueInvitationSchema = z.object({
 });
 export const directLeagueInvitationListSchema = z.array(directLeagueInvitationSchema);
 export type DirectLeagueInvitation = z.infer<typeof directLeagueInvitationSchema>;
+
+export const notifiedResultSchema = z.object({
+  league_name: z.string(),
+  start_at: z.iso.datetime({ offset: true }),
+  end_at: z.iso.datetime({ offset: true }),
+  standings: z.array(standingSchema),
+  penalty: z.string().nullable(),
+});
+export type NotifiedResult = z.infer<typeof notifiedResultSchema>;

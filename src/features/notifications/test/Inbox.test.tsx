@@ -59,6 +59,47 @@ jest.mock('@/features/leagues/components/DirectInvitations', () => ({
   },
 }));
 
+jest.mock('@/features/leagues/components/LeagueNotificationResult', () => ({
+  LeagueNotificationResult: ({
+    resultId,
+    penalty,
+    onBack,
+  }: {
+    resultId: number;
+    penalty: boolean;
+    onBack: () => void;
+  }) => {
+    const { Text, Pressable } = jest.requireActual('react-native');
+    return (
+      <Pressable onPress={onBack}>
+        <Text>{`${penalty ? 'Penalty' : 'Result'}:${resultId}`}</Text>
+      </Pressable>
+    );
+  },
+}));
+
+jest.mock('@/features/jams/components/JamDirectInvitations', () => ({
+  JamDirectInvitationDetail: ({ id, onBack }: { id: number; onBack: () => void }) => {
+    const { Text, Pressable } = jest.requireActual('react-native');
+    return (
+      <Pressable onPress={onBack}>
+        <Text>{`JamInvite:${id}`}</Text>
+      </Pressable>
+    );
+  },
+}));
+
+jest.mock('@/features/jams/components/JamScreen', () => ({
+  JamScreen: ({ jamId, onBack }: { jamId: number; onBack: () => void }) => {
+    const { Text, Pressable } = jest.requireActual('react-native');
+    return (
+      <Pressable onPress={onBack}>
+        <Text>{`JamSummary:${jamId}`}</Text>
+      </Pressable>
+    );
+  },
+}));
+
 function renderInbox(language: Language = 'en') {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } },
@@ -261,4 +302,19 @@ test('shows round results notifications and opens deep link for league results',
   expect(await screen.findByText('League:44')).toBeTruthy();
   fireEvent.press(screen.getByText('Back'));
   expect(await screen.findByText('Round results are ready')).toBeTruthy();
+});
+
+test.each([
+  ['jam_invitation', 'JamInvite:31', 9],
+  ['jam_ended', 'JamSummary:31', 9],
+  ['league_round_result', 'Result:31', 0],
+  ['league_penalty', 'Penalty:31', 0],
+])('opens deep link for %s', async (kind, expectedText, actor) => {
+  jest
+    .spyOn(Linking, 'getInitialURL')
+    .mockResolvedValue(
+      `kinetix://?friendActor=${actor}&friendRecipient=7&notificationKind=${kind}&notificationTarget=31`,
+    );
+  renderInbox('en');
+  expect(await screen.findByText(expectedText)).toBeTruthy();
 });

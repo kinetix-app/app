@@ -24,6 +24,15 @@ import { PersonScreen } from '@/features/friends';
 import { CommentsScreen } from '@/features/feed/components/CommentsScreen';
 import { LeaguesScreen } from '@/features/leagues';
 import { DirectInvitationDetail } from '@/features/leagues/components/DirectInvitations';
+import { LeagueNotificationResult } from '@/features/leagues/components/LeagueNotificationResult';
+import { JamDirectInvitationDetail } from '@/features/jams/components/JamDirectInvitations';
+import { JamScreen, type JamWorkoutActions } from '@/features/jams/components/JamScreen';
+import { rememberOpenJam } from '@/features/jams/pendingLink';
+import {
+  clearNotificationUrl,
+  pendingNotificationUrl,
+  subscribeNotificationUrl,
+} from './pendingNotificationLink';
 import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
 
 function notificationTime(value: string, es: boolean) {
@@ -42,7 +51,20 @@ const eventIcons: Record<string, React.ComponentProps<typeof Feather>['name']> =
   friend_request: 'user-plus',
   friend_accepted: 'user-check',
   league: 'award',
+  league_invitation: 'award',
+  league_accepted: 'award',
+  league_round_result: 'award',
+  league_penalty: 'award',
   jam: 'users',
+  jam_invitation: 'users',
+  jam_ended: 'users',
+};
+
+const closedJamWorkoutActions: JamWorkoutActions = {
+  activeDraft: false,
+  available: false,
+  start: async () => false,
+  resume: () => {},
 };
 
 export function NotificationInbox({
@@ -93,19 +115,29 @@ export function NotificationInbox({
             'league',
             'league_invitation',
             'league_accepted',
+            'league_round_result',
+            'league_penalty',
+            'jam_invitation',
+            'jam_ended',
           ].includes(kind)
         )
           return;
         const usesEntityTarget =
-          kind.startsWith('post_') || kind.startsWith('league_') || kind === 'league';
+          kind.startsWith('post_') ||
+          kind.startsWith('league_') ||
+          kind.startsWith('jam_') ||
+          kind === 'league';
         if (usesEntityTarget && (!Number.isSafeInteger(postTarget) || postTarget <= 0)) return;
+        const allowsSystemActor =
+          kind === 'league' || kind === 'league_round_result' || kind === 'league_penalty';
         if (
           recipient !== accountId ||
           !Number.isSafeInteger(actor) ||
           actor < 0 ||
-          (actor === 0 && kind !== 'league')
+          (actor === 0 && !allowsSystemActor)
         )
           return;
+        clearNotificationUrl(url);
         setTarget({
           id: 0,
           actor_id: actor === 0 ? null : actor,
@@ -120,9 +152,14 @@ export function NotificationInbox({
         /* Ignore unrelated or malformed links. */
       }
     };
+    open(pendingNotificationUrl());
     void Linking.getInitialURL().then(open);
     const subscription = Linking.addEventListener('url', ({ url }) => open(url));
-    return () => subscription.remove();
+    const unsubscribePending = subscribeNotificationUrl(() => open(pendingNotificationUrl()));
+    return () => {
+      subscription.remove();
+      unsubscribePending();
+    };
   }, [accountId]);
   const count = useQuery({
     queryKey: [...key, 'count'],
@@ -155,7 +192,11 @@ export function NotificationInbox({
         league: 'hay novedades en tu liga',
         league_invitation: 'te ha invitado a una liga',
         league_accepted: 'ha aceptado tu invitación a la liga',
+        league_round_result: 'hay resultados de ronda disponibles',
+        league_penalty: 'te ha tocado una penalización',
         jam: 'hay novedades en tu Jam',
+        jam_invitation: 'te ha invitado a una Jam',
+        jam_ended: 'ha finalizado la Jam para todos',
       }
     : {
         friend_request: 'sent you a friend request',
@@ -165,7 +206,11 @@ export function NotificationInbox({
         league: 'there is an update in your league',
         league_invitation: 'invited you to a league',
         league_accepted: 'accepted your league invitation',
+        league_round_result: 'round results are ready',
+        league_penalty: 'you received a penalty',
         jam: 'there is an update in your Jam',
+        jam_invitation: 'invited you to a Jam',
+        jam_ended: 'ended the Jam for everyone',
       };
   const back = () => setTarget(null);
   return (
@@ -216,6 +261,32 @@ export function NotificationInbox({
                   current ? { ...current, kind: 'league_accepted', target_id: leagueId } : null,
                 )
               }
+            />
+          ) : target?.kind === 'league_round_result' || target?.kind === 'league_penalty' ? (
+            <LeagueNotificationResult
+              accountId={accountId}
+              resultId={target.target_id}
+              penalty={target.kind === 'league_penalty'}
+              onBack={back}
+            />
+          ) : target?.kind === 'jam_invitation' ? (
+            <JamDirectInvitationDetail
+              accountId={accountId}
+              id={target.target_id}
+              onBack={back}
+              onJoined={(jamId) => {
+                setVisible(false);
+                setTarget(null);
+                rememberOpenJam(jamId);
+              }}
+            />
+          ) : target?.kind === 'jam_ended' ? (
+            <JamScreen
+              accountId={accountId}
+              jamId={target.target_id}
+              active
+              workoutActions={closedJamWorkoutActions}
+              onBack={back}
             />
           ) : target?.kind === 'league' || target?.kind === 'league_accepted' ? (
             <>
@@ -329,11 +400,19 @@ export function NotificationInbox({
                       </View>
                     }
                     renderItem={({ item }) => {
-                      const systemLeagueResult = item.kind === 'league' && !item.actor_name;
+                      const systemLeagueResult =
+                        (item.kind === 'league' ||
+                          item.kind === 'league_round_result' ||
+                          item.kind === 'league_penalty') &&
+                        !item.actor_name;
                       const labelText = systemLeagueResult
-                        ? es
-                          ? 'Los resultados de la ronda están listos'
-                          : 'Round results are ready'
+                        ? item.kind === 'league_penalty'
+                          ? es
+                            ? 'Te ha tocado una penalización'
+                            : 'You received a penalty'
+                          : es
+                            ? 'Los resultados de la ronda están listos'
+                            : 'Round results are ready'
                         : `${item.actor_name ?? (es ? 'Una persona' : 'Someone')} ${events[item.kind] ?? item.kind}`;
                       return (
                         <Pressable
@@ -381,11 +460,7 @@ export function NotificationInbox({
                           <View style={{ flex: 1, gap: spacing['space-1'] }}>
                             <Text style={[textStyles.body, { color: p.ink }]}>
                               {systemLeagueResult ? (
-                                es ? (
-                                  'Los resultados de la ronda están listos'
-                                ) : (
-                                  'Round results are ready'
-                                )
+                                labelText
                               ) : (
                                 <>
                                   <Text style={{ fontWeight: '700' }}>

@@ -2,13 +2,22 @@ import * as Linking from 'expo-linking';
 import { workoutTemplateSchema } from '@/features/feed/schemas';
 import { apiClient } from '@/services/apiClient';
 import {
+  directJamInvitationListSchema,
+  directJamInvitationSchema,
   jamCreatedSchema,
   jamDetailSchema,
+  jamInvitableFriendListSchema,
   jamInvitationSchema,
   jamLinkSchema,
   jamListSchema,
   jamProgressSchema,
 } from './schemas';
+
+export const jamDirectInvitationsKey = (accountId: number) =>
+  ['jams', accountId, 'direct-invitations'] as const;
+
+export const jamInvitableFriendsKey = (accountId: number, jamId: number) =>
+  ['jams', accountId, 'detail', jamId, 'invitable-friends'] as const;
 
 export const jamsKey = (accountId: number) => ['jams', accountId] as const;
 export const jamKey = (accountId: number, jamId: number) =>
@@ -41,4 +50,31 @@ export const jamsApi = {
     apiClient.get(invitation(token), { schema: jamInvitationSchema, signal }),
   join: (token: string) =>
     apiClient.post(`${invitation(token)}/join`, undefined, { schema: jamDetailSchema }),
+  invitableFriends: (jamId: number, signal?: AbortSignal) =>
+    apiClient.get(`/api/v1/jams/${jamId}/invitable-friends`, {
+      schema: jamInvitableFriendListSchema,
+      signal,
+    }),
+  inviteFriend: (jamId: number, userId: number) =>
+    apiClient.post(
+      `/api/v1/jams/${jamId}/direct-invitations`,
+      { user_id: userId },
+      { schema: directJamInvitationSchema },
+    ),
+  incomingDirectInvitations: (signal?: AbortSignal) =>
+    apiClient.get('/api/v1/me/jam-invitations', {
+      schema: directJamInvitationListSchema,
+      signal,
+    }),
+  directInvitationDetail: (invitationId: number, signal?: AbortSignal) =>
+    apiClient.get(`/api/v1/me/jam-invitations/${invitationId}`, {
+      schema: directJamInvitationSchema,
+      signal,
+    }),
+  acceptDirectInvitation: (invitationId: number) =>
+    apiClient.post(`/api/v1/me/jam-invitations/${invitationId}/accept`, undefined, {
+      schema: jamDetailSchema,
+    }),
+  declineDirectInvitation: (invitationId: number) =>
+    apiClient.post(`/api/v1/me/jam-invitations/${invitationId}/decline`),
 };

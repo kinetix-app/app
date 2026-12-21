@@ -33,6 +33,8 @@ export function TrainingWorkspace({
   onEditingChange,
   jamLink = null,
   onJamLinkHandled,
+  openJamId = null,
+  onJamOpened,
 }: Readonly<{
   accountId: number;
   active?: boolean;
@@ -40,6 +42,9 @@ export function TrainingWorkspace({
   /** A Jam link token to open, e.g. from a /jam/{token} link. */
   jamLink?: string | null;
   onJamLinkHandled?: () => void;
+  /** A joined Jam ID to open directly, e.g. after accepting an in-app Jam invitation. */
+  openJamId?: number | null;
+  onJamOpened?: () => void;
 }>) {
   const p = usePalette();
   const language = useLanguage();
@@ -235,7 +240,11 @@ export function TrainingWorkspace({
     }
   }
   // An opened link shows its invitation until the person moves on from it.
-  const shownJam: JamView | null = jamLink ? { kind: 'invite', token: jamLink } : jamView;
+  const shownJam: JamView | null = jamLink
+    ? { kind: 'invite', token: jamLink }
+    : openJamId !== null
+      ? { kind: 'detail', id: openJamId }
+      : jamView;
   if (shownJam) {
     return (
       <JamPanels
@@ -250,6 +259,7 @@ export function TrainingWorkspace({
         }}
         onChange={(next) => {
           if (jamLink) onJamLinkHandled?.();
+          if (openJamId !== null) onJamOpened?.();
           setJamView(next);
         }}
       />

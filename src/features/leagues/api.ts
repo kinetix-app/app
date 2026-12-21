@@ -7,6 +7,7 @@ import {
   leagueDetailSchema,
   leagueInvitableFriendListSchema,
   leaguePicturePathSchema,
+  notifiedResultSchema,
   memberPicturePathSchema,
   leagueListSchema,
   timezonesSchema,
@@ -141,4 +142,9 @@ export const leaguesApi = {
     }),
   declineDirectInvitation: (invitationId: number) =>
     apiClient.post(`/api/v1/me/league-invitations/${invitationId}/decline`),
+  notifiedResult: (resultId: number, penalty: boolean, signal?: AbortSignal) =>
+    apiClient.get(`/api/v1/leagues/results/by-id/${resultId}?penalty=${penalty}`, {
+      schema: notifiedResultSchema,
+      signal,
+    }),
 };

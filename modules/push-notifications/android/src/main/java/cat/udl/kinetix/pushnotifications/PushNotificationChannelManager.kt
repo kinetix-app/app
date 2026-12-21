@@ -91,6 +91,10 @@ internal object PushNotificationChannelManager {
         "league",
         "league_invitation",
         "league_accepted",
+        "league_round_result",
+        "league_penalty",
+        "jam_invitation",
+        "jam_ended",
       )
     ) {
       launch.action = Intent.ACTION_VIEW
