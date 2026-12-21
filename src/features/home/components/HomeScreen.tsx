@@ -33,6 +33,7 @@ import {
   SetupButton,
 } from '@/features/accounts';
 import { FeedScreen } from '@/features/feed';
+import { TrainerChat } from '@/features/trainer/TrainerChat';
 import { NotificationInbox } from '@/features/notifications/Inbox';
 import { BrandLoader } from '@/components/BrandLogo';
 import { ScreenHeaderAction } from '@/components/ScreenHeader';
@@ -424,6 +425,7 @@ function HomeNavigation({
 
   return (
     <View style={{ flex: 1, backgroundColor: p['surface-100'] }}>
+      {tab === 'home' && showsBottomBar ? <TrainerChat accountId={accountId} /> : null}
       <SessionHost hideMinimized={!showsBottomBar} reserveMinimizedSpace={showsBottomBar}>
         {visited.map((item) => (
           <View
