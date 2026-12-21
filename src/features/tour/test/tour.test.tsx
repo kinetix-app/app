@@ -301,4 +301,36 @@ describe('First-run product tour', () => {
     await waitFor(() => expect(screen.queryByTestId('tour-overlay')).toBeNull());
     expect(mockedSubApi.updateTour).not.toHaveBeenCalled();
   });
+
+  it('supports stepping backwards across tour stages', async () => {
+    renderTour({ tourStatus: 'pending', canAutoOffer: true });
+    await waitFor(() => expect(screen.getByTestId('tour-welcome-modal')).toBeTruthy());
+
+    fireEvent.press(screen.getByTestId('tour-start-button'));
+    fireEvent.press(screen.getByTestId('target-plus'));
+    await waitFor(() => expect(screen.getByText('Tour 2 / 7')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('tour-back-button'));
+    await waitFor(() => expect(screen.getByText('Tour 1 / 7')).toBeTruthy());
+
+    fireEvent.press(screen.getByTestId('target-plus'));
+    fireEvent.press(screen.getByTestId('tour-record-set-button'));
+    fireEvent.press(screen.getByTestId('tour-continue-from-result-button'));
+    fireEvent.press(screen.getByTestId('target-friends'));
+    fireEvent.press(screen.getByTestId('target-workout'));
+    await waitFor(() => expect(screen.getByText('Tour 5 / 7')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('tour-back-button'));
+    await waitFor(() => expect(screen.getByText('Tour 4 / 7')).toBeTruthy());
+
+    fireEvent.press(screen.getByTestId('target-workout'));
+    fireEvent.press(screen.getByTestId('target-jams'));
+    await waitFor(() => expect(screen.getByText('Tour 6 / 7')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('tour-back-button'));
+    await waitFor(() => expect(screen.getByText('Tour 5 / 7')).toBeTruthy());
+
+    fireEvent.press(screen.getByTestId('target-jams'));
+    fireEvent.press(screen.getByTestId('target-league'));
+    await waitFor(() => expect(screen.getByText('Tour 7 / 7')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('tour-back-button'));
+    await waitFor(() => expect(screen.getByText('Tour 6 / 7')).toBeTruthy());
+  });
 });

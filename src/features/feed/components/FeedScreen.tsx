@@ -57,6 +57,16 @@ type FeedScreenProps = Readonly<{
   workoutActions?: WorkoutActions;
 }>;
 
+function resolveFeedView(
+  panel: Panel,
+  composeSessionId: number | null,
+  composeLeagueResult: ComposeLeagueResult | null,
+): Panel {
+  if (composeLeagueResult !== null) return { kind: 'share', leagueResult: composeLeagueResult };
+  if (composeSessionId !== null) return { kind: 'share', sessionId: composeSessionId };
+  return panel;
+}
+
 export function FeedScreen({
   accountId,
   active = true,
@@ -97,9 +107,7 @@ export function FeedScreen({
     }
   }
   // A share request from the shell takes over until the composer closes.
-  let view: Panel = panel;
-  if (composeLeagueResult !== null) view = { kind: 'share', leagueResult: composeLeagueResult };
-  else if (composeSessionId !== null) view = { kind: 'share', sessionId: composeSessionId };
+  const view = resolveFeedView(panel, composeSessionId, composeLeagueResult);
   const hidesBottomBar = view.kind !== 'feed';
   useEffect(() => {
     onComposerOpenChange?.(hidesBottomBar);
