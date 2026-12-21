@@ -612,7 +612,7 @@ function PostComments({
   return (
     <KeyboardAvoidingView
       style={ui.screen}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'web' ? undefined : 'padding'}
     >
       <CommentsList
         accountId={accountId}

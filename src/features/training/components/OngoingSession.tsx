@@ -219,7 +219,7 @@ export function OngoingSession() {
     <SafeAreaView style={[ui.screen, { backgroundColor: p['surface-100'] }]}>
       <KeyboardAvoidingView
         style={ui.screen}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'web' ? undefined : 'padding'}
         aria-hidden={
           discard || finishPrompt || actions || picker || details !== null || checking !== null
         }

@@ -1,7 +1,7 @@
 import { getTranslation } from '@/i18n/catalog';
 import { useLanguage, type Language } from '@/i18n/Language';
 import React, { useRef, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppAction } from '@/components/AppAction';
 import { PageHeader } from '@/components/PageHeader';
@@ -94,69 +94,77 @@ export function EditPostScreen({ post, active, onClose, onSaved, onGone }: EditP
           onBack={back}
           disabled={pending}
         />
-        <ScrollView contentContainerStyle={ui.content} keyboardShouldPersistTaps="handled">
-          <View style={ui.gap}>
-            <Text nativeID="edit-caption-label" style={[textStyles['title-md'], { color: p.ink }]}>
-              {t('socialAdditional.caption_30b86d')}
-            </Text>
-            <TextField
-              accessibilityLabel={t('socialAdditional.caption_30b86d')}
-              accessibilityLabelledBy="edit-caption-label"
-              placeholder={t('socialAdditional.addAShortCaption_e144e0')}
-              value={caption}
-              onChangeText={setCaption}
-              maxLength={MAX_POST_CAPTION}
-              editable={!pending}
-            />
-          </View>
+        <KeyboardAvoidingView
+          style={ui.screen}
+          behavior={Platform.OS === 'web' ? undefined : 'padding'}
+        >
+          <ScrollView contentContainerStyle={ui.content} keyboardShouldPersistTaps="handled">
+            <View style={ui.gap}>
+              <Text
+                nativeID="edit-caption-label"
+                style={[textStyles['title-md'], { color: p.ink }]}
+              >
+                {t('socialAdditional.caption_30b86d')}
+              </Text>
+              <TextField
+                accessibilityLabel={t('socialAdditional.caption_30b86d')}
+                accessibilityLabelledBy="edit-caption-label"
+                placeholder={t('socialAdditional.addAShortCaption_e144e0')}
+                value={caption}
+                onChangeText={setCaption}
+                maxLength={MAX_POST_CAPTION}
+                editable={!pending}
+              />
+            </View>
 
-          <View style={ui.gap}>
-            <Text
-              nativeID="edit-description-label"
-              style={[textStyles['title-md'], { color: p.ink }]}
-            >
-              {t('socialAdditional.description_1a7d6f')}
-            </Text>
-            <TextField
-              accessibilityLabel={t('socialAdditional.description_1a7d6f')}
-              accessibilityLabelledBy="edit-description-label"
-              placeholder={t('socialAdditional.howDidItGo_3f223b')}
-              value={description}
-              onChangeText={setDescription}
-              maxLength={MAX_POST_DESCRIPTION}
-              multiline
-              editable={!pending}
-              inputStyle={{ minHeight: 96, textAlignVertical: 'top' }}
-            />
-            <Text style={[textStyles['body-sm'], { color: p['ink-muted'], textAlign: 'right' }]}>
-              {description.length}/{MAX_POST_DESCRIPTION}
-            </Text>
-          </View>
+            <View style={ui.gap}>
+              <Text
+                nativeID="edit-description-label"
+                style={[textStyles['title-md'], { color: p.ink }]}
+              >
+                {t('socialAdditional.description_1a7d6f')}
+              </Text>
+              <TextField
+                accessibilityLabel={t('socialAdditional.description_1a7d6f')}
+                accessibilityLabelledBy="edit-description-label"
+                placeholder={t('socialAdditional.howDidItGo_3f223b')}
+                value={description}
+                onChangeText={setDescription}
+                maxLength={MAX_POST_DESCRIPTION}
+                multiline
+                editable={!pending}
+                inputStyle={{ minHeight: 96, textAlignVertical: 'top' }}
+              />
+              <Text style={[textStyles['body-sm'], { color: p['ink-muted'], textAlign: 'right' }]}>
+                {description.length}/{MAX_POST_DESCRIPTION}
+              </Text>
+            </View>
 
-          {post.workout || post.media.length ? (
-            <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
-              {t('feed.photosAndTheSharedWorkoutCannotBeChanged')}
-            </Text>
-          ) : null}
-          {empty ? (
-            <Text accessibilityRole="alert" style={{ color: p['ink-muted'] }}>
-              {t('feed.aPostWithoutAWorkoutOrPhotosNeedsText')}
-            </Text>
-          ) : null}
-          {error ? (
-            <Text accessibilityRole="alert" style={{ color: p.danger }}>
-              {error}
-            </Text>
-          ) : null}
-          <AppAction
-            label={pending ? t('feed.saving') : t('feed.saveChanges')}
-            variant="primary"
-            disabled={pending || !canSave}
-            onPress={() => {
-              void save();
-            }}
-          />
-        </ScrollView>
+            {post.workout || post.media.length ? (
+              <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+                {t('feed.photosAndTheSharedWorkoutCannotBeChanged')}
+              </Text>
+            ) : null}
+            {empty ? (
+              <Text accessibilityRole="alert" style={{ color: p['ink-muted'] }}>
+                {t('feed.aPostWithoutAWorkoutOrPhotosNeedsText')}
+              </Text>
+            ) : null}
+            {error ? (
+              <Text accessibilityRole="alert" style={{ color: p.danger }}>
+                {error}
+              </Text>
+            ) : null}
+            <AppAction
+              label={pending ? t('feed.saving') : t('feed.saveChanges')}
+              variant="primary"
+              disabled={pending || !canSave}
+              onPress={() => {
+                void save();
+              }}
+            />
+          </ScrollView>
+        </KeyboardAvoidingView>
       </View>
       <DiscardDialog
         visible={discardOpen}

@@ -127,7 +127,7 @@ export function ExerciseDetails({
         {editing && detail.data ? (
           <KeyboardAvoidingView
             style={ui.screen}
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+            behavior={Platform.OS === 'web' ? undefined : 'padding'}
           >
             <CustomExerciseForm
               accountId={accountId}

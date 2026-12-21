@@ -368,7 +368,7 @@ export function ClerkSignInScreen({
     <SafeAreaView style={styles.screen}>
       <KeyboardAvoidingView
         style={styles.screen}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'web' ? undefined : 'padding'}
       >
         <ScrollView
           contentContainerStyle={styles.container}

@@ -168,7 +168,7 @@ export function CompletedWorkoutEditor({
         aria-hidden={modalOpen}
         accessibilityElementsHidden={modalOpen}
         importantForAccessibility={modalOpen ? 'no-hide-descendants' : 'auto'}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'web' ? undefined : 'padding'}
       >
         <PageHeader
           sticky

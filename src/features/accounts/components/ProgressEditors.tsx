@@ -137,7 +137,7 @@ function ProgressDialog({
       onRequestClose={calendar ? closeCalendar : onClose}
     >
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'web' ? undefined : 'padding'}
         style={[styles.overlay, { backgroundColor: p.scrim }]}
       >
         <View

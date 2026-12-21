@@ -203,7 +203,7 @@ export function ExercisePicker({
       <SafeAreaView style={[ui.screen, { backgroundColor: p['surface-100'] }]}>
         <KeyboardAvoidingView
           style={ui.screen}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={Platform.OS === 'web' ? undefined : 'padding'}
         >
           {mode === 'create' ? (
             <CustomExerciseForm

@@ -329,7 +329,7 @@ function NutritionGoalEditorView({
       />
       <KeyboardAvoidingView
         style={styles.screen}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'web' ? undefined : 'padding'}
       >
         <ScrollView
           contentContainerStyle={[screenContentStyle, styles.content]}

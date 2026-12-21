@@ -758,7 +758,7 @@ export function ProfileEditor({
     >
       <KeyboardAvoidingView
         style={s.screen}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'web' ? undefined : 'padding'}
       >
         <ProfileWizardHeader
           step={step}
@@ -909,7 +909,7 @@ function ProfileEditForm({
     >
       <KeyboardAvoidingView
         style={s.screen}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'web' ? undefined : 'padding'}
       >
         <PageHeader
           sticky

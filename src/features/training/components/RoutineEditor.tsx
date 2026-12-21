@@ -146,7 +146,7 @@ export function RoutineEditor({
         aria-hidden={discard}
         accessibilityElementsHidden={discard}
         importantForAccessibility={discard ? 'no-hide-descendants' : 'auto'}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'web' ? undefined : 'padding'}
       >
         <PageHeader
           sticky

@@ -596,7 +596,7 @@ function CatalogueFormModal({
   return (
     <Modal animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={onClose}>
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'web' ? undefined : 'padding'}
         style={styles.screen}
       >
         <SafeAreaView
@@ -717,7 +717,7 @@ function PortionPicker({
   return (
     <Modal transparent animationType={reduceMotion ? 'none' : 'fade'} onRequestClose={onClose}>
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'web' ? undefined : 'padding'}
         style={[styles.screen, { backgroundColor: p.scrim }]}
       >
         <SafeAreaView style={[styles.screen, styles.modalBackdrop]}>
