@@ -165,3 +165,26 @@ test('shows push notification status states and test action on ProfileScreen', (
   view.unmount();
   clients.forEach((c) => c.clear());
 });
+
+test('hides Send test notification when auth mode is clerk', () => {
+  const previous = process.env.EXPO_PUBLIC_AUTH_MODE;
+  process.env.EXPO_PUBLIC_AUTH_MODE = 'clerk';
+  try {
+    renderProfile({
+      supported: true,
+      permission: 'granted',
+      registered: true,
+      firebaseConfigured: true,
+      pending: false,
+      testFeedback: '',
+      openPrompt: jest.fn(),
+      sendTestNotification: jest.fn(),
+      unregisterForSignOut: jest.fn(),
+    });
+    expect(screen.getByText('Enabled on this device')).toBeTruthy();
+    expect(screen.queryByText('Send test notification')).toBeNull();
+  } finally {
+    if (previous === undefined) delete process.env.EXPO_PUBLIC_AUTH_MODE;
+    else process.env.EXPO_PUBLIC_AUTH_MODE = previous;
+  }
+});

@@ -1,3 +1,4 @@
+import { getAuthMode } from '@/config/environment';
 import { getTranslation } from '@/i18n/catalog';
 import { useQuery } from '@tanstack/react-query';
 import React from 'react';
@@ -126,7 +127,7 @@ export function ProfileScreen({
                 disabled={push.pending || push.permission === 'granted'}
                 onPress={push.openPrompt}
               />
-              {push.registered ? (
+              {push.registered && getAuthMode() !== 'clerk' ? (
                 <ProfileRow
                   title={
                     push.pending
