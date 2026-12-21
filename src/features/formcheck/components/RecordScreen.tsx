@@ -135,7 +135,6 @@ export function RecordScreen({
     <FormCheckScreen
       overline={`${exerciseName.toUpperCase()} · ${getTranslation(language)('formcheck.RecordScreen.sET')} ${setNumber}`}
       title={getTranslation(language)('formcheck.RecordScreen.recordYourSet')}
-      backIcon="x"
       backLabel={getTranslation(language)('formcheck.RecordScreen.cancelRecording')}
       onBack={onCancel}
       scroll={false}

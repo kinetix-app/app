@@ -36,7 +36,6 @@ export function CannotAssessScreen({
   return (
     <FormCheckScreen
       overline={`${exerciseName.toUpperCase()} · ${getTranslation(language)('formcheck.CannotAssessScreen.sET')} ${setNumber}`}
-      backIcon="x"
       backLabel={getTranslation(language)('formcheck.CannotAssessScreen.backToWorkout')}
       onBack={onLogByHand}
       footer={

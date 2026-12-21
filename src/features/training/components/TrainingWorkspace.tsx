@@ -1,7 +1,15 @@
 import { getTranslation } from '@/i18n/catalog';
 import type { ViewInstance } from 'react-native';
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  FlatList,
+  Image,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   useInfiniteQuery,
@@ -26,6 +34,7 @@ import type { Routine, RoutineSummary } from '../schemas';
 import { Button, Failure, IconButton, Loading, ui } from './ui';
 import { JamPanels, jamKey, jamLinkUrl, jamsApi, jamsKey, type JamView } from '@/features/jams';
 import { jamErrorMessage } from '@/features/jams/components/JamScreen';
+import { TourTarget, useOptionalTour } from '@/features/tour';
 
 export function TrainingWorkspace({
   accountId,
@@ -431,22 +440,29 @@ function RoutineListHeader({
 }: RoutineListHeaderProps) {
   const p = usePalette();
   const language = useLanguage();
+  const tour = useOptionalTour();
   const editingRoutine = typeof editing === 'number';
   return (
     <View style={ui.gap}>
       <ScreenHeader title={getTranslation(language)('training.workouts_263b45')}>
         <View style={{ flexDirection: 'row', gap: spacing['space-3'] }}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={getTranslation(language)('jams.jams')}
-            onPress={onJams}
-            style={({ pressed }) => [styles.create, { opacity: pressed ? 0.55 : 1 }]}
-          >
-            <MaterialIcons name="groups" size={24} color={p['brand-ink']} />
-            <Text style={[textStyles.label, { color: p['brand-ink'] }]}>
-              {getTranslation(language)('jams.jams')}
-            </Text>
-          </Pressable>
+          <TourTarget id="jams">
+            <Pressable
+              testID="workout-jams-button"
+              accessibilityRole="button"
+              accessibilityLabel={getTranslation(language)('jams.jams')}
+              onPress={() => {
+                if (tour?.handleTargetPress('jams')) return;
+                onJams();
+              }}
+              style={({ pressed }) => [styles.create, { opacity: pressed ? 0.55 : 1 }]}
+            >
+              <MaterialIcons name="groups" size={24} color={p['brand-ink']} />
+              <Text style={[textStyles.label, { color: p['brand-ink'] }]}>
+                {getTranslation(language)('jams.jams')}
+              </Text>
+            </Pressable>
+          </TourTarget>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={getTranslation(language)('training.newRoutine_128760')}
@@ -501,30 +517,41 @@ function EmptyRoutineState({
   const p = usePalette();
   const language = useLanguage();
   if (!visible) return null;
-  return (
-    <View style={[ui.card, styles.empty, { backgroundColor: p['surface-200'] }]}>
-      <View style={[styles.emptyIcon, { backgroundColor: p['brand-soft'] }]}>
-        <Feather name={name ? 'search' : 'layers'} size={28} color={p['brand-ink']} />
+  if (name) {
+    return (
+      <View style={[ui.card, styles.empty, { backgroundColor: p['surface-200'] }]}>
+        <View style={[styles.emptyIcon, { backgroundColor: p['brand-soft'] }]}>
+          <Feather name="search" size={28} color={p['brand-ink']} />
+        </View>
+        <Text style={[ui.heading, { color: p.ink, textAlign: 'center' }]}>
+          {getTranslation(language)('training.noRoutinesFound_29995e')}
+        </Text>
+        <Text style={[textStyles.body, { color: p['ink-muted'], textAlign: 'center' }]}>
+          {getTranslation(language)('training.tryADifferentNameToFindYour_e21b06')}
+        </Text>
       </View>
+    );
+  }
+  return (
+    <View style={styles.emptyIllustrationContainer}>
+      <Image
+        source={require('../../../../assets/images/empty-routines.png')}
+        accessible={false}
+        style={styles.emptyIllustration}
+      />
       <Text style={[ui.heading, { color: p.ink, textAlign: 'center' }]}>
-        {name
-          ? getTranslation(language)('training.noRoutinesFound_29995e')
-          : getTranslation(language)('training.buildYourFirstRoutine_68ab46')}
+        {getTranslation(language)('training.buildYourFirstRoutine_68ab46')}
       </Text>
       <Text style={[textStyles.body, { color: p['ink-muted'], textAlign: 'center' }]}>
-        {name
-          ? getTranslation(language)('training.tryADifferentNameToFindYour_e21b06')
-          : getTranslation(language)('training.chooseYourExercisesPlanYourSetsAnd_c4af52')}
+        {getTranslation(language)('training.chooseYourExercisesPlanYourSetsAnd_c4af52')}
       </Text>
-      {!name ? (
-        <Button
-          title={getTranslation(language)('training.createRoutine_564806')}
-          accessibilityLabel={getTranslation(language)('training.createRoutine_564806')}
-          icon="plus"
-          tone="positive"
-          onPress={onCreate}
-        />
-      ) : null}
+      <Button
+        title={getTranslation(language)('training.createRoutine_564806')}
+        accessibilityLabel={getTranslation(language)('training.createRoutine_564806')}
+        icon="plus"
+        tone="positive"
+        onPress={onCreate}
+      />
     </View>
   );
 }
@@ -701,6 +728,16 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  emptyIllustrationContainer: {
+    alignItems: 'center',
+    gap: spacing['space-3'],
+    paddingVertical: spacing['space-4'],
+    paddingHorizontal: spacing['space-4'],
+  },
+  emptyIllustration: {
+    width: 220,
+    height: 220,
   },
 });
 

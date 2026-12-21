@@ -3,9 +3,12 @@ import { useLanguage } from '@/i18n/Language';
 import React, { useEffect, useRef, useState } from 'react';
 import { Linking, Modal } from 'react-native';
 import { useCameraPermissions } from 'expo-camera';
+import { randomUUID } from 'expo-crypto';
+import { FormCheckQuotaBar, UpgradeSheet, useOptionalSubscription } from '@/features/subscriptions';
+import { ApiError } from '@/services/apiClient';
 import { bundledSpecs } from '../engine';
 import { formCheckProfiles, profileById, type FormCheckProfile } from '../profiles';
-import type { Recording } from '../schemas';
+import type { FormAnalysis, Recording } from '../schemas';
 import { buildAnalysisView } from '../view';
 import { CannotAssessScreen } from './CannotAssessScreen';
 import { ConsentScreen } from './ConsentScreen';
@@ -18,6 +21,16 @@ import { AnalysisFailedScreen, AnalyzingScreen } from './StatusScreens';
 const familyProfiles = formCheckProfiles.filter((profile) => !profile.baseProfileId);
 
 type Step = 'record' | 'analyzing' | 'result' | 'video' | 'failed';
+
+type PendingAttempt = {
+  attemptId: string;
+  recording: Recording;
+  analysis?: FormAnalysis;
+};
+
+function createAttemptId(): string {
+  return randomUUID();
+}
 
 /**
  * Full-screen journey for one set: consent (until the camera is allowed), record, analysis,
@@ -38,34 +51,110 @@ export function FormCheckFlow({
 }>) {
   const language = useLanguage();
   const { analyzer, entryFor, save } = useFormCheck();
+  const subscription = useOptionalSubscription();
   const entry = entryFor(setId);
   const [permission, requestPermission] = useCameraPermissions();
   const [step, setStep] = useState<Step>(entry ? 'result' : 'record');
-  const pending = useRef<Recording | null>(null);
+  const [upgradeVisible, setUpgradeVisible] = useState(false);
+  const onUpgradeActivated = useRef<(() => void) | null>(null);
+  const justExhaustedFreeChecks = useRef(false);
+  const pending = useRef<PendingAttempt | null>(null);
   const running = useRef<AbortController | null>(null);
   useEffect(() => () => running.current?.abort(), []);
 
-  async function analyze(recording: Recording) {
-    pending.current = recording;
+  function hasNoFreeCredits(): boolean {
+    const data = subscription?.subscription;
+    if (!data || data.is_premium || data.form_checks.unlimited) return false;
+    return (data.form_checks.remaining ?? 0) <= 0;
+  }
+
+  function openFlowUpgrade(afterActivated?: () => void) {
+    onUpgradeActivated.current = afterActivated ?? null;
+    setUpgradeVisible(true);
+  }
+
+  async function finalizeAttempt(attempt: PendingAttempt, signal: AbortSignal) {
+    const analysis =
+      attempt.analysis ??
+      (await analyzer.analyze({ profile, recording: attempt.recording, signal }));
+    if (signal.aborted) return;
+    attempt.analysis = analysis;
+
+    // Only usable ('assessed') results consume one allowance credit per unique attempt_id.
+    // Failed, unassessable, cancelled, camera-denied and result reviews are always free.
+    if (analysis.status === 'assessed' && subscription) {
+      const consumed = await subscription.consumeFormCheck(attempt.attemptId);
+      if (signal.aborted) return;
+      if (
+        consumed.counted &&
+        !consumed.subscription.is_premium &&
+        !consumed.subscription.form_checks.unlimited &&
+        (consumed.subscription.form_checks.remaining ?? 0) <= 0
+      ) {
+        justExhaustedFreeChecks.current = true;
+      }
+    }
+
+    await save(setId, attempt.recording, analysis);
+    if (!signal.aborted) {
+      pending.current = null;
+      setStep('result');
+    }
+  }
+
+  async function analyze(recording: Recording, reuseAttempt?: PendingAttempt) {
+    const attempt: PendingAttempt = reuseAttempt ?? {
+      attemptId: createAttemptId(),
+      recording,
+    };
+    pending.current = attempt;
     running.current?.abort();
     const controller = new AbortController();
     running.current = controller;
     setStep('analyzing');
     try {
-      const analysis = await analyzer.analyze({ profile, recording, signal: controller.signal });
+      await finalizeAttempt(attempt, controller.signal);
+    } catch (error) {
       if (controller.signal.aborted) return;
-      await save(setId, recording, analysis);
-      if (!controller.signal.aborted) setStep('result');
-    } catch {
-      if (!controller.signal.aborted) setStep('failed');
+      if (error instanceof ApiError && error.status === 402) {
+        // Concurrent last-credit race: do not save as assessed; offer upgrade to unlock result.
+        setStep(entry ? 'result' : 'failed');
+        openFlowUpgrade(() => {
+          if (pending.current) void analyze(pending.current.recording, pending.current);
+        });
+        return;
+      }
+      setStep('failed');
     }
   }
+
   function cancelAnalysis() {
     running.current?.abort();
     setStep(entry ? 'result' : 'record');
   }
-  const recordAgain = () => setStep('record');
-  const leaveRecording = () => (entry ? setStep('result') : onClose());
+
+  const recordAgain = () => {
+    if (hasNoFreeCredits()) {
+      openFlowUpgrade(() => setStep('record'));
+      return;
+    }
+    setStep('record');
+  };
+
+  const handleClose = () => {
+    const shouldPromptUpgrade = justExhaustedFreeChecks.current;
+    justExhaustedFreeChecks.current = false;
+    onClose();
+    if (shouldPromptUpgrade) {
+      subscription?.openUpgrade();
+    }
+  };
+
+  const leaveRecording = () => (entry ? setStep('result') : handleClose());
+
+  const quotaBanner = (
+    <FormCheckQuotaBar onUpgrade={() => openFlowUpgrade()} showResetHint={false} />
+  );
 
   function content() {
     if (step === 'record') {
@@ -80,6 +169,7 @@ export function FormCheckFlow({
                 : value.name.toLowerCase(),
             )}
             denied={!permission.canAskAgain}
+            quotaBanner={quotaBanner}
             onAllow={() => void requestPermission()}
             onOpenSettings={() => void Linking.openSettings()}
             onClose={leaveRecording}
@@ -99,7 +189,9 @@ export function FormCheckFlow({
     if (step === 'failed')
       return (
         <AnalysisFailedScreen
-          onRetry={() => pending.current && void analyze(pending.current)}
+          onRetry={() => {
+            if (pending.current) void analyze(pending.current.recording, pending.current);
+          }}
           onRecordAgain={recordAgain}
           onClose={onClose}
         />
@@ -129,18 +221,38 @@ export function FormCheckFlow({
       onRecordAgain: recordAgain,
     };
     return view.kind === 'assessed' ? (
-      <ResultScreen {...shared} view={view} onDone={onClose} />
+      <ResultScreen {...shared} view={view} quotaBanner={quotaBanner} onDone={handleClose} />
     ) : (
-      <CannotAssessScreen {...shared} view={view} onLogByHand={onClose} />
+      <CannotAssessScreen {...shared} view={view} onLogByHand={handleClose} />
     );
   }
   let back = leaveRecording;
-  if (step === 'result' || step === 'failed') back = onClose;
+  if (step === 'result' || step === 'failed') back = handleClose;
   else if (step === 'video') back = () => setStep('result');
   else if (step === 'analyzing') back = cancelAnalysis;
   return (
     <Modal visible animationType="slide" onRequestClose={back}>
       {content()}
+      <UpgradeSheet
+        visible={upgradeVisible}
+        subscription={subscription?.subscription}
+        pending={subscription?.mutating ?? false}
+        error={subscription?.mutationError ?? ''}
+        onActivate={() => {
+          void subscription?.activate().then((next) => {
+            if (next) {
+              setUpgradeVisible(false);
+              const cb = onUpgradeActivated.current;
+              onUpgradeActivated.current = null;
+              cb?.();
+            }
+          });
+        }}
+        onDismiss={() => {
+          setUpgradeVisible(false);
+          onUpgradeActivated.current = null;
+        }}
+      />
     </Modal>
   );
 }

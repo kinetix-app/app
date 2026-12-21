@@ -10,6 +10,7 @@ import { useLanguage, type Language } from '@/i18n/Language';
 import { PageHeader } from '@/components/PageHeader';
 import { countLabel } from '@/features/feed/format';
 import { useOptionalPushNotifications } from '@/features/notifications';
+import { PlanTierBadge, ProfileSubscriptionCard } from '@/features/subscriptions';
 import { TrainerChat } from '@/features/trainer/TrainerChat';
 import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
 import { getObjective } from '../api';
@@ -39,6 +40,7 @@ export function ProfileScreen({
   signingOut,
   signOutError,
   friendRequests = 0,
+  onReplayTour,
 }: Readonly<{
   account: Account;
   onOpen: (panel: ProfilePanel) => void;
@@ -49,6 +51,8 @@ export function ProfileScreen({
   signOutError: string;
   /** Incoming friend requests, shown on the Friends row. */
   friendRequests?: number;
+  /** Replays the first-run guided product tour without modifying real account data. */
+  onReplayTour?: () => void;
 }>) {
   const p = usePalette();
   const language = useLanguage();
@@ -91,9 +95,19 @@ export function ProfileScreen({
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing['space-4'] }}>
           <ProfileAvatar account={account} size={64} />
           <View style={{ flex: 1, gap: spacing['space-1'] }}>
-            <Text style={[textStyles['title-md'], { color: p.ink }]}>
-              {account.profile.display_name}
-            </Text>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: spacing['space-2'],
+                flexWrap: 'wrap',
+              }}
+            >
+              <Text style={[textStyles['title-md'], { color: p.ink }]}>
+                {account.profile.display_name}
+              </Text>
+              <PlanTierBadge />
+            </View>
             <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>{details}</Text>
             {account.profile.timezone ? (
               <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
@@ -102,6 +116,7 @@ export function ProfileScreen({
             ) : null}
           </View>
         </View>
+        <ProfileSubscriptionCard />
         <TrainerChat
           accountId={account.id}
           renderTrigger={(open) => (
@@ -114,7 +129,7 @@ export function ProfileScreen({
               </Text>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={es ? 'Abrir entrenador IA' : 'Open AI trainer'}
+                accessibilityLabel={es ? 'Abrir a Ronnie' : 'Open Ronnie'}
                 onPress={open}
                 style={({ pressed }) => ({
                   flexDirection: 'row',
@@ -133,12 +148,12 @@ export function ProfileScreen({
                 <MaterialCommunityIcons name="robot" size={20} color={p['brand-ink']} />
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={[textStyles.body, { color: p['brand-ink'], fontWeight: '600' }]}>
-                    trAIner
+                    Ronnie
                   </Text>
                   <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
                     {es
-                      ? 'Analiza tu progreso y resuelve dudas'
-                      : 'Analyze your progress and get coaching'}
+                      ? 'Tu entrenador IA · Analiza tu progreso y resuelve dudas'
+                      : 'Your AI coach · Analyze your progress and get straight answers'}
                   </Text>
                 </View>
                 <Feather name="chevron-right" size={18} color={p['brand-ink']} />
@@ -157,6 +172,14 @@ export function ProfileScreen({
             icon="user"
             onPress={() => onOpen('profile')}
           />
+          {onReplayTour && getAuthMode() !== 'clerk' ? (
+            <ProfileRow
+              title={getTranslation(language)('tour.replayTour')}
+              detail={getTranslation(language)('tour.replayTourDetail')}
+              icon="compass"
+              onPress={onReplayTour}
+            />
+          ) : null}
           {push?.supported ? (
             <>
               <ProfileRow

@@ -16,6 +16,7 @@ import { SetFields } from './SetFields';
 import { WorkoutExerciseCard, WorkoutExerciseSummary, WorkoutTimer } from './WorkoutEditor';
 import { useSession } from './SessionProvider';
 import { FormCheckFlow, profileForExercise, useOptionalFormCheck } from '@/features/formcheck';
+import { FormCheckQuotaBar, useOptionalSubscription } from '@/features/subscriptions';
 import { JamSessionBar } from '@/features/jams/components/JamSessionBar';
 
 export function OngoingSession() {
@@ -45,6 +46,7 @@ export function OngoingSession() {
   const [details, setDetails] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
   const formCheck = useOptionalFormCheck();
+  const subscription = useOptionalSubscription();
   const [checking, setChecking] = useState<{
     exerciseName: string;
     setId: string;
@@ -134,21 +136,39 @@ export function OngoingSession() {
                   const labels = es
                     ? { recorded: 'Revisar', record: 'Grabar', set: 'serie' }
                     : { recorded: 'Review', record: 'Record', set: 'set' };
-                  if (!recorded && i !== slot.sets.findIndex((value) => !value.saved)) return null;
+                  const isRecordTarget =
+                    !recorded && i === slot.sets.findIndex((value) => !value.saved);
+                  if (!recorded && !isRecordTarget) return null;
+                  const openCheck = () =>
+                    setChecking({
+                      exerciseName: slot.exercise.name,
+                      setId: set.id,
+                      setNumber: i + 1,
+                    });
+                  const handlePress = () => {
+                    if (
+                      !recorded &&
+                      subscription?.subscription &&
+                      !subscription.subscription.is_premium &&
+                      !subscription.subscription.form_checks.unlimited &&
+                      (subscription.subscription.form_checks.remaining ?? 0) <= 0
+                    ) {
+                      subscription.openUpgrade({ onActivated: openCheck });
+                      return;
+                    }
+                    openCheck();
+                  };
                   return (
-                    <AppAction
-                      variant="positive"
-                      icon={recorded ? 'eye-outline' : 'camera-outline'}
-                      label={`${recorded ? labels.recorded : labels.record} ${labels.set} ${i + 1}`}
-                      onPress={() =>
-                        setChecking({
-                          exerciseName: slot.exercise.name,
-                          setId: set.id,
-                          setNumber: i + 1,
-                        })
-                      }
-                      disabled={session.pending}
-                    />
+                    <View style={ui.gap}>
+                      <AppAction
+                        variant="positive"
+                        icon={recorded ? 'eye-outline' : 'camera-outline'}
+                        label={`${recorded ? labels.recorded : labels.record} ${labels.set} ${i + 1}`}
+                        onPress={handlePress}
+                        disabled={session.pending}
+                      />
+                      {isRecordTarget ? <FormCheckQuotaBar /> : null}
+                    </View>
                   );
                 })()
               : null}

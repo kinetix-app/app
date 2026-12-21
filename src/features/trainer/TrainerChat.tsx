@@ -5,10 +5,15 @@ import { randomUUID } from 'expo-crypto';
 import React, { useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { AppAction } from '@/components/AppAction';
 import { PageHeader } from '@/components/PageHeader';
 import { SurfaceCard } from '@/components/SurfaceCard';
+import { subscriptionKey, useOptionalSubscription } from '@/features/subscriptions';
+import { TourTarget, useOptionalTour } from '@/features/tour';
 import { Failure } from '@/features/training/components/ui';
+import { getTranslation } from '@/i18n/catalog';
 import { useLanguage } from '@/i18n/Language';
+import { ApiError } from '@/services/apiClient';
 import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
 import { trainerApi, type Question } from './api';
 
@@ -37,7 +42,7 @@ function CoachBadge({ label }: Readonly<{ label: string }>) {
 
 export function TrainerChat({
   accountId,
-  bottomOffset = 112,
+  bottomOffset = spacing['space-4'],
   renderTrigger,
 }: Readonly<{
   accountId: number;
@@ -47,10 +52,14 @@ export function TrainerChat({
   const [visible, setVisible] = useState(false);
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const language = useLanguage();
+  const t = getTranslation(language);
   const es = language === 'es';
   const p = usePalette();
   const cache = useQueryClient();
+  const tour = useOptionalTour();
+  const sub = useOptionalSubscription();
   const key = ['trainer', accountId];
+  const subKey = subscriptionKey(accountId);
   const history = useQuery({
     queryKey: key,
     enabled: visible,
@@ -60,9 +69,39 @@ export function TrainerChat({
     mutationFn: ({ question, requestId }: { question: Question; requestId: string }) =>
       trainerApi.analyze(question, language, requestId),
     onSuccess: async () => {
-      await cache.invalidateQueries({ queryKey: key });
+      await Promise.all([
+        cache.invalidateQueries({ queryKey: key }),
+        cache.invalidateQueries({ queryKey: subKey }),
+      ]);
+    },
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 402) {
+        void cache.invalidateQueries({ queryKey: subKey });
+      }
     },
   });
+  const agentQuota = sub?.subscription?.agent_answers;
+  const isPremium = Boolean(sub?.subscription?.is_premium || agentQuota?.unlimited);
+  const agentLimit = agentQuota?.lifetime_limit ?? null;
+  const agentRemaining = agentQuota?.remaining ?? null;
+  const isLimitError = analysis.error instanceof ApiError && analysis.error.status === 402;
+  const limitReached =
+    !isPremium && ((agentRemaining !== null && agentRemaining <= 0) || isLimitError);
+  const quotaLabel = isPremium
+    ? t('subscriptions.unlimitedTrainerMessages')
+    : agentLimit !== null && agentRemaining !== null
+      ? agentLimit > 0
+        ? t('subscriptions.freeTrainerMessagesLeft', {
+            remaining: agentRemaining,
+            limit: agentLimit,
+          })
+        : t('subscriptions.noFreeTrainerMessagesIncluded')
+      : null;
+
+  function openUpgradeFromTrainer() {
+    setVisible(false);
+    sub?.openUpgrade({ onActivated: () => setVisible(true) });
+  }
   const questions = (lang: string): Record<Question, string> =>
     lang === 'es'
       ? {
@@ -88,72 +127,78 @@ export function TrainerChat({
             zIndex: 20,
           }}
         >
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={es ? 'Abrir entrenador IA' : 'Open AI trainer'}
-            onPress={() => setVisible(true)}
-            style={({ pressed }) => ({
-              paddingBottom: 9,
-              opacity: pressed ? 0.72 : 1,
-            })}
-          >
-            <View
-              style={{
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 3,
-                paddingHorizontal: spacing['space-3'],
-                paddingVertical: spacing['space-2'],
-                borderTopLeftRadius: radii['radius-lg'],
-                borderTopRightRadius: radii['radius-lg'],
-                borderBottomLeftRadius: radii['radius-lg'],
-                borderBottomRightRadius: 0,
-                borderWidth: 1,
-                borderColor: p.line,
-                backgroundColor: p['surface-200'],
+          <TourTarget id="trainer">
+            <Pressable
+              testID="trainer-floating-bubble"
+              accessibilityRole="button"
+              accessibilityLabel={es ? 'Abrir a Ronnie' : 'Open Ronnie'}
+              onPress={() => {
+                if (tour?.handleTargetPress('trainer')) return;
+                setVisible(true);
               }}
-            >
-              <MaterialCommunityIcons name="robot" size={22} color={p['brand-ink']} />
-              <Text style={[textStyles.caption, { color: p['brand-ink'], fontWeight: '700' }]}>
-                trAIner
-              </Text>
-            </View>
-            <View
-              pointerEvents="none"
-              style={{
-                position: 'absolute',
-                right: 0,
-                bottom: 0,
-                width: 10,
-                height: 10,
-                overflow: 'hidden',
-              }}
+              style={({ pressed }) => ({
+                paddingBottom: 9,
+                opacity: pressed ? 0.72 : 1,
+              })}
             >
               <View
                 style={{
-                  position: 'absolute',
-                  left: 0,
-                  top: -13.14,
-                  width: 20,
-                  height: 20,
-                  backgroundColor: p['surface-200'],
-                  borderBottomWidth: 1,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 3,
+                  paddingHorizontal: spacing['space-3'],
+                  paddingVertical: spacing['space-2'],
+                  borderTopLeftRadius: radii['radius-lg'],
+                  borderTopRightRadius: radii['radius-lg'],
+                  borderBottomLeftRadius: radii['radius-lg'],
+                  borderBottomRightRadius: 0,
+                  borderWidth: 1,
                   borderColor: p.line,
-                  transform: [{ rotate: '45deg' }],
+                  backgroundColor: p['surface-200'],
                 }}
-              />
+              >
+                <MaterialCommunityIcons name="robot" size={22} color={p['brand-ink']} />
+                <Text style={[textStyles.caption, { color: p['brand-ink'], fontWeight: '700' }]}>
+                  Ronnie
+                </Text>
+              </View>
               <View
+                pointerEvents="none"
                 style={{
                   position: 'absolute',
                   right: 0,
-                  top: 0,
                   bottom: 0,
-                  width: 1,
-                  backgroundColor: p.line,
+                  width: 10,
+                  height: 10,
+                  overflow: 'hidden',
                 }}
-              />
-            </View>
-          </Pressable>
+              >
+                <View
+                  style={{
+                    position: 'absolute',
+                    left: 0,
+                    top: -13.14,
+                    width: 20,
+                    height: 20,
+                    backgroundColor: p['surface-200'],
+                    borderBottomWidth: 1,
+                    borderColor: p.line,
+                    transform: [{ rotate: '45deg' }],
+                  }}
+                />
+                <View
+                  style={{
+                    position: 'absolute',
+                    right: 0,
+                    top: 0,
+                    bottom: 0,
+                    width: 1,
+                    backgroundColor: p.line,
+                  }}
+                />
+              </View>
+            </Pressable>
+          </TourTarget>
         </View>
       )}
       <Modal visible={visible} animationType="slide" onRequestClose={() => setVisible(false)}>
@@ -179,8 +224,12 @@ export function TrainerChat({
                 <MaterialCommunityIcons name="robot" size={22} color={p.brand} />
               </View>
             }
-            title={es ? 'Tu entrenador IA' : 'Your AI trainer'}
-            subtitle={es ? 'Tu progreso, en perspectiva' : 'Your progress, in perspective'}
+            title="Ronnie"
+            subtitle={
+              es
+                ? 'Tu entrenador IA · Tu progreso en perspectiva'
+                : 'Your AI coach · Progress in perspective'
+            }
           />
           <ScrollView
             ref={scroll}
@@ -196,11 +245,11 @@ export function TrainerChat({
                 gap: spacing['space-2'],
               }}
             >
-              <CoachBadge label={es ? 'Entrenador Kinetix' : 'Kinetix coach'} />
+              <CoachBadge label="Ronnie" />
               <Text style={[textStyles.body, { color: p.ink }]}>
                 {es
-                  ? 'Hola 👋 ¿En qué te gustaría centrarte? Revisaré tus comidas y entrenamientos de los últimos 30 días para ayudarte a dar el siguiente paso.'
-                  : 'Hi 👋 What would you like to focus on? I’ll review your meals and workouts from the last 30 days to help you take the next step.'}
+                  ? '¡Buenas! Soy Ronnie 👋 Elige una pregunta y revisaré tus comidas y entrenamientos de los últimos 30 días para ayudarte a dar el siguiente paso. ¡YEAH BUDDY! ¡LIGHTWEIGHT BABY!!!'
+                  : 'Hey, I’m Ronnie 👋 Pick a question and I’ll review your meals and workouts from the last 30 days to help you take the next step. YEAH BUDDY! LIGHTWEIGHT BABY!!!'}
               </Text>
             </SurfaceCard>
             {history.isPending && <ActivityIndicator color={p.brand} />}
@@ -255,7 +304,7 @@ export function TrainerChat({
                       gap: spacing['space-2'],
                     }}
                   >
-                    <CoachBadge label={es ? 'Entrenador Kinetix' : 'Kinetix coach'} />
+                    <CoachBadge label="Ronnie" />
                     <Text style={[textStyles.caption, { color: p['ink-muted'] }]}>
                       {item.metrics.start} – {item.metrics.end} · {item.metrics.food_days_logged}/
                       {Math.round(
@@ -325,7 +374,7 @@ export function TrainerChat({
                 </SurfaceCard>
               </View>
             )}
-            {analysis.isError && (
+            {analysis.isError && !isLimitError && (
               <Failure
                 error={analysis.error}
                 retry={() => analysis.variables && analysis.mutate(analysis.variables)}
@@ -341,69 +390,120 @@ export function TrainerChat({
               backgroundColor: p['surface-200'],
             }}
           >
-            <Text style={[textStyles.label, { color: p['ink-muted'] }]}>
-              {es ? '¿Qué quieres revisar?' : 'What would you like to review?'}
-            </Text>
-            {(Object.keys(questions(language)) as Question[]).map((question) => (
-              <Pressable
-                key={question}
-                accessibilityRole="button"
-                accessibilityLabel={questions(language)[question]}
-                accessibilityState={{ disabled: analysis.isPending }}
-                style={({ pressed }) => ({
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: spacing['space-3'],
-                  minHeight: sizes['tap-min'],
-                  padding: spacing['space-3'],
-                  borderWidth: 1,
-                  borderColor: p['line-strong'],
-                  borderRadius: radii['radius-lg'],
-                  backgroundColor: pressed ? p['surface-300'] : p['surface-100'],
-                  opacity: analysis.isPending ? 0.5 : 1,
-                })}
-                disabled={analysis.isPending}
-                onPress={() => analysis.mutate({ question, requestId: randomUUID() })}
-              >
-                <View
-                  style={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: radii['radius-md'],
-                    backgroundColor: p['brand-soft'],
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: spacing['space-2'],
+              }}
+            >
+              <Text style={[textStyles.label, { color: p['ink-muted'] }]}>
+                {es ? '¿Qué quieres revisar?' : 'What would you like to review?'}
+              </Text>
+              {quotaLabel ? (
+                <Text
+                  testID="trainer-quota-label"
+                  style={[
+                    textStyles.caption,
+                    { color: limitReached ? p.danger : p['brand-ink'], fontWeight: '600' },
+                  ]}
                 >
-                  <Ionicons
-                    name={question === 'weight_loss' ? 'trending-down' : 'trending-up'}
-                    size={18}
-                    color={p.brand}
+                  {quotaLabel}
+                </Text>
+              ) : null}
+            </View>
+            {limitReached ? (
+              <View
+                testID="trainer-limit-reached-banner"
+                style={{
+                  gap: spacing['space-2'],
+                  padding: spacing['space-3'],
+                  borderRadius: radii['radius-md'],
+                  borderWidth: 1,
+                  borderColor: p.brand,
+                  backgroundColor: p['brand-soft'],
+                }}
+              >
+                <Text style={[textStyles['body-sm'], { color: p.ink }]}>
+                  {t('subscriptions.trainerLimitReachedBody')}
+                </Text>
+                {sub ? (
+                  <AppAction
+                    testID="trainer-upgrade-button"
+                    variant="primary"
+                    compact
+                    icon="star-outline"
+                    label={t('subscriptions.upgradeToPremium')}
+                    onPress={openUpgradeFromTrainer}
                   />
-                </View>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={[textStyles.label, { color: p.ink }]}>
-                    {question === 'weight_loss'
-                      ? es
-                        ? '¿Por qué no pierdo peso?'
-                        : 'Why am I not losing weight?'
-                      : es
-                        ? '¿Por qué no gano músculo?'
-                        : 'Why am I not gaining muscle?'}
-                  </Text>
-                  <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
-                    {question === 'weight_loss'
-                      ? es
-                        ? 'Revisar calorías, comidas y evolución'
-                        : 'Review calories, intake and progress'
-                      : es
-                        ? 'Revisar entrenamientos, volumen y proteína'
-                        : 'Review workouts, volume and protein'}
-                  </Text>
-                </View>
-                <Ionicons name="chevron-forward" size={18} color={p['ink-muted']} />
-              </Pressable>
-            ))}
+                ) : null}
+              </View>
+            ) : null}
+            {(Object.keys(questions(language)) as Question[]).map((question) => {
+              const disabled = analysis.isPending || limitReached;
+              return (
+                <Pressable
+                  key={question}
+                  accessibilityRole="button"
+                  accessibilityLabel={questions(language)[question]}
+                  accessibilityState={{ disabled }}
+                  style={({ pressed }) => ({
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: spacing['space-3'],
+                    minHeight: sizes['tap-min'],
+                    padding: spacing['space-3'],
+                    borderWidth: 1,
+                    borderColor: p['line-strong'],
+                    borderRadius: radii['radius-lg'],
+                    backgroundColor: pressed ? p['surface-300'] : p['surface-100'],
+                    opacity: disabled ? 0.5 : 1,
+                  })}
+                  disabled={disabled}
+                  onPress={() => analysis.mutate({ question, requestId: randomUUID() })}
+                >
+                  <View
+                    style={{
+                      width: 36,
+                      height: 36,
+                      borderRadius: radii['radius-md'],
+                      backgroundColor: p['brand-soft'],
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Ionicons
+                      name={question === 'weight_loss' ? 'trending-down' : 'trending-up'}
+                      size={18}
+                      color={p.brand}
+                    />
+                  </View>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={[textStyles.label, { color: p.ink }]}>
+                      {question === 'weight_loss'
+                        ? es
+                          ? '¿Por qué no pierdo peso?'
+                          : 'Why am I not losing weight?'
+                        : es
+                          ? '¿Por qué no gano músculo?'
+                          : 'Why am I not gaining muscle?'}
+                    </Text>
+                    <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+                      {question === 'weight_loss'
+                        ? es
+                          ? 'Revisar calorías, comidas y evolución'
+                          : 'Review calories, intake and progress'
+                        : es
+                          ? 'Revisar entrenamientos, volumen y proteína'
+                          : 'Review workouts, volume and protein'}
+                    </Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={p['ink-muted']} />
+                </Pressable>
+              );
+            })}
             <Text style={[textStyles.caption, { color: p['ink-muted'], textAlign: 'center' }]}>
               {es
                 ? 'Resumen enviado a OpenAI · Orientación, no diagnóstico médico'

@@ -404,6 +404,7 @@ function Recommendation({
   const saved = useQuery({
     queryKey: ['nutrition', accountId, 'goal'],
     queryFn: ({ signal }) => nutritionApi.goal(signal),
+    enabled: !onboarding,
     retry: false,
   });
   const accept = useMutation({
@@ -430,8 +431,8 @@ function Recommendation({
   }, active);
 
   const data = recommendation.data;
-  const loading = recommendation.isPending || saved.isPending;
-  const failed = recommendation.isError || saved.isError;
+  const loading = recommendation.isPending || (!onboarding && saved.isPending);
+  const failed = recommendation.isError || (!onboarding && saved.isError);
   const backLabel = getTranslation(language)('nutrition.NutritionGoalRecommendation.back');
 
   return (
