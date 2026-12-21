@@ -20,6 +20,8 @@ type TextFieldProps = Omit<TextInputProps, 'style'> & {
   invalid?: boolean;
 };
 
+const { lineHeight: bodyLineHeight, ...bodyBase } = textStyles.body;
+
 export function TextField({
   containerStyle,
   inputStyle,
@@ -76,6 +78,7 @@ export function TextField({
         }}
         style={[
           styles.input,
+          input.multiline ? styles.multiline : styles.singleLine,
           inputStyle,
           {
             color: p.ink,
@@ -117,8 +120,17 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     minWidth: 0,
+    ...bodyBase,
+  },
+  singleLine: {
+    paddingVertical: 0,
+    ...(Platform.OS === 'android'
+      ? { textAlignVertical: 'center', includeFontPadding: false }
+      : {}),
+  },
+  multiline: {
     minHeight: sizes['control-height'] - 4,
     paddingVertical: spacing['space-2'],
-    ...textStyles.body,
+    lineHeight: bodyLineHeight,
   },
 });

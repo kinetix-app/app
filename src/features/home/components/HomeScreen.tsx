@@ -405,7 +405,7 @@ function HomeNavigation({
 
   return (
     <View style={{ flex: 1, backgroundColor: p['surface-100'] }}>
-      <SessionHost hideMinimized={!showsBottomBar}>
+      <SessionHost hideMinimized={!showsBottomBar} reserveMinimizedSpace={showsBottomBar}>
         {visited.map((item) => (
           <View
             key={item}

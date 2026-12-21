@@ -225,7 +225,10 @@ export function NutritionDiaryScreen({
   }
 
   return (
-    <SafeAreaView style={[styles.screen, { backgroundColor: p['surface-100'] }]}>
+    <SafeAreaView
+      edges={['top', 'left', 'right']}
+      style={[styles.screen, { backgroundColor: p['surface-100'] }]}
+    >
       <PageHeader
         sticky
         title={getTranslation(language)('nutrition.NutritionDiaryScreen.nutrition')}

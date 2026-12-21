@@ -267,7 +267,10 @@ export function TrainingWorkspace({
     );
   }
   return (
-    <SafeAreaView style={[ui.screen, { backgroundColor: p['surface-100'] }]}>
+    <SafeAreaView
+      edges={['top', 'left', 'right']}
+      style={[ui.screen, { backgroundColor: p['surface-100'] }]}
+    >
       <FlatList
         aria-hidden={Boolean(actions)}
         accessibilityElementsHidden={Boolean(actions)}

@@ -66,3 +66,20 @@ test('invalid styling takes priority over focus; disabled fields do not highligh
     underlineColorAndroid: 'green',
   });
 });
+
+test('single-line inputs omit lineHeight and vertical padding for vertical centering', () => {
+  const view = render(<TextField accessibilityLabel="Email" />);
+  const singleLineStyle = screen.getByLabelText('Email').props.style;
+  expect(singleLineStyle).toEqual(
+    expect.arrayContaining([expect.objectContaining({ paddingVertical: 0 })]),
+  );
+  const flatSingle = Object.assign({}, ...singleLineStyle.filter(Boolean));
+  expect(flatSingle.lineHeight).toBeUndefined();
+  expect(flatSingle.minHeight).toBeUndefined();
+
+  view.rerender(<TextField accessibilityLabel="Bio" multiline />);
+  expect(screen.getByLabelText('Bio')).toHaveStyle({
+    lineHeight: 24,
+    paddingVertical: 8,
+  });
+});

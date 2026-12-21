@@ -339,7 +339,8 @@ const styles = StyleSheet.create({
   footer: { borderTopWidth: StyleSheet.hairlineWidth },
   footerContent: {
     paddingHorizontal: spacing['space-4'],
-    paddingVertical: spacing['space-3'],
+    paddingTop: spacing['space-3'],
+    paddingBottom: spacing['space-4'],
   },
   noticeCard: {
     padding: spacing['space-3'],

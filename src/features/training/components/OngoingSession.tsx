@@ -5,6 +5,7 @@ import { BackHandler, KeyboardAvoidingView, Modal, Platform, Text, View } from '
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppAction } from '@/components/AppAction';
 import { AppDialog } from '@/components/AppDialog';
+import { useToast } from '@/components/Toast';
 import { radii, usePalette } from '@/theme/tokens';
 import DraggableFlatList from './ExerciseDragList';
 import { ExerciseDetails } from './ExerciseDetails';
@@ -21,7 +22,17 @@ export function OngoingSession() {
   const session = useSession();
   const { draft, change } = session;
   const p = usePalette();
+  const { showToast } = useToast();
   const language = useLanguage();
+  const lastError = useRef('');
+  useEffect(() => {
+    if (session.error && session.error !== lastError.current) {
+      lastError.current = session.error;
+      showToast(session.error, undefined, 'error');
+    } else if (!session.error) {
+      lastError.current = '';
+    }
+  }, [session.error, showToast]);
   const es = language === 'es';
   const [picker, setPicker] = useState(false);
   const [discard, setDiscard] = useState(false);
@@ -40,6 +51,21 @@ export function OngoingSession() {
     setNumber: number;
   } | null>(null);
   const pullStart = useRef<number | null>(null);
+  const pendingModalAction = useRef<(() => void) | null>(null);
+  function runAfterModalClose(close: () => void, action: () => void) {
+    if (Platform.OS === 'ios') {
+      pendingModalAction.current = action;
+      close();
+    } else {
+      close();
+      action();
+    }
+  }
+  function flushPendingModalAction() {
+    const action = pendingModalAction.current;
+    pendingModalAction.current = null;
+    action?.();
+  }
   const minimize = () => change((value) => ({ ...value, minimized: true }));
   useEffect(() => {
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -180,7 +206,7 @@ export function OngoingSession() {
         <AppAction
           variant="primary"
           compact
-          label={finishButtonTitle(session.pending, Boolean(draft.frozen), language)}
+          label={finishButtonTitle(Boolean(draft.frozen), language)}
           onPress={finish}
           disabled={session.pending || dragging || session.storageError}
         />
@@ -198,11 +224,6 @@ export function OngoingSession() {
           onPress={() => void session.recoverFrozen()}
           disabled={session.pending}
         />
-      ) : null}
-      {session.error ? (
-        <Text accessibilityRole="alert" style={{ color: p.danger }}>
-          {session.error}
-        </Text>
       ) : null}
       {session.storageError ? (
         <AppAction
@@ -366,7 +387,7 @@ export function OngoingSession() {
             <AppAction
               variant="primary"
               icon="checkmark-outline"
-              label={finishButtonTitle(false, Boolean(draft.frozen), language)}
+              label={finishButtonTitle(Boolean(draft.frozen), language)}
               disabled={session.storageError}
               onPress={() => {
                 setActions(false);
@@ -412,6 +433,7 @@ export function OngoingSession() {
         visible={finishPrompt}
         transparent
         animationType="fade"
+        onDismiss={flushPendingModalAction}
         onRequestClose={() => setFinishPrompt(false)}
       >
         <View
@@ -448,20 +470,28 @@ export function OngoingSession() {
               variant="neutral"
               icon="checkmark-outline"
               label={getTranslation(language)('training.keepRoutine_c9f850')}
-              onPress={() => {
-                setFinishPrompt(false);
-                void session.finish(false);
-              }}
+              onPress={() =>
+                runAfterModalClose(
+                  () => setFinishPrompt(false),
+                  () => {
+                    void session.finish(false);
+                  },
+                )
+              }
             />
             <AppAction
               variant="primary"
               icon="refresh-outline"
               label={getTranslation(language)('training.updateRoutine_6be511')}
               disabled={!draft.exercises.length}
-              onPress={() => {
-                setFinishPrompt(false);
-                void session.finish(true);
-              }}
+              onPress={() =>
+                runAfterModalClose(
+                  () => setFinishPrompt(false),
+                  () => {
+                    void session.finish(true);
+                  },
+                )
+              }
             />
             <AppAction
               variant="neutral"
@@ -476,6 +506,7 @@ export function OngoingSession() {
         visible={discard}
         transparent
         animationType="fade"
+        onDismiss={flushPendingModalAction}
         onRequestClose={() => setDiscard(false)}
       >
         <View
@@ -516,10 +547,14 @@ export function OngoingSession() {
               variant="danger"
               icon="trash-outline"
               label={getTranslation(language)('training.discard_671592')}
-              onPress={() => {
-                setDiscard(false);
-                void session.discard();
-              }}
+              onPress={() =>
+                runAfterModalClose(
+                  () => setDiscard(false),
+                  () => {
+                    void session.discard();
+                  },
+                )
+              }
             />
           </View>
         </View>
@@ -528,8 +563,7 @@ export function OngoingSession() {
   );
 }
 
-function finishButtonTitle(pending: boolean, frozen: boolean, language: Language) {
-  if (pending) return getTranslation(language)('training.working_195c9e');
+function finishButtonTitle(frozen: boolean, language: Language) {
   if (frozen) return getTranslation(language)('training.retryFinish_24636b');
   return getTranslation(language)('training.finish_5ad2b2');
 }
