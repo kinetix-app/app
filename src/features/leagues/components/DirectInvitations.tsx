@@ -1,16 +1,16 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { Text } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AppAction } from '@/components/AppAction';
-import { IncomingInvitationCards, InviteFriendsDialog } from '@/components/DirectInvitationWidgets';
+import {
+  DirectInvitationDetailShell,
+  IncomingInvitationCards,
+  InviteFriendsDialog,
+} from '@/components/DirectInvitationWidgets';
 import { IconButton } from '@/components/IconButton';
-import { ScreenHeader } from '@/components/ScreenHeader';
-import { SurfaceCard } from '@/components/SurfaceCard';
-import { PersonAvatar } from '@/features/friends';
 import { getTranslation } from '@/i18n/catalog';
 import { useLanguage } from '@/i18n/Language';
 import { ApiError } from '@/services/apiClient';
-import { spacing, textStyles, usePalette } from '@/theme/tokens';
+import { textStyles, usePalette } from '@/theme/tokens';
 import { leaguesApi } from '../api';
 import type { LeagueInvitableFriend } from '../schemas';
 
@@ -232,95 +232,40 @@ export function DirectInvitationDetail({
   const data = query.data;
 
   return (
-    <View style={{ flex: 1, padding: spacing['space-4'], gap: spacing['space-4'] }}>
-      <ScreenHeader
-        title={t('directInvitations.leagueInvitationTitle')}
-        leading={
-          <IconButton
-            icon="arrow-back"
-            label={t('directInvitations.back')}
-            disabled={busy}
-            onPress={onBack}
-          />
-        }
-      />
-      {query.isPending ? (
-        <ActivityIndicator color={p.brand} />
-      ) : query.isError ? (
-        <View style={{ gap: spacing['space-3'] }}>
-          <Text accessibilityRole="alert" style={[textStyles.body, { color: p['ink-muted'] }]}>
-            {notFound
-              ? t('directInvitations.invitationUnavailable')
-              : t('directInvitations.couldNotRespondInvitation')}
-          </Text>
-          {!notFound ? (
-            <AppAction
-              compact
-              label={t('directInvitations.retry')}
-              onPress={() => void query.refetch()}
-            />
-          ) : null}
-        </View>
-      ) : data ? (
-        <SurfaceCard>
-          <View style={{ gap: spacing['space-3'] }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing['space-3'] }}>
-              <PersonAvatar accountId={accountId} person={data.inviter} size={48} />
-              <View style={{ flex: 1, gap: spacing['space-1'] }}>
-                <Text style={[textStyles['title-md'], { color: p.ink }]}>{data.league_name}</Text>
-                <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
-                  {t('directInvitations.invitedBy', {
-                    name: data.inviter.display_name ?? '—',
-                  })}
-                  {' · '}
-                  {t('directInvitations.membersCount', { count: data.member_count })}
-                </Text>
-              </View>
-            </View>
-            {data.description ? (
-              <Text style={[textStyles.body, { color: p.ink }]}>{data.description}</Text>
-            ) : null}
-            {actionError ? (
-              <Text accessibilityRole="alert" style={[textStyles['body-sm'], { color: p.danger }]}>
-                {actionError}
-              </Text>
-            ) : null}
-            {data.already_member || data.status === 'accepted' ? (
-              <AppAction
-                variant="primary"
-                label={t('directInvitations.openLeague')}
-                onPress={() => (onAccepted ? onAccepted(data.league_id) : onBack())}
-              />
-            ) : data.status === 'declined' ? (
-              <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
-                {t('directInvitations.declined')}
-              </Text>
-            ) : (
-              <View style={{ flexDirection: 'row', gap: spacing['space-3'], flexWrap: 'wrap' }}>
-                <AppAction
-                  variant="primary"
-                  disabled={busy}
-                  label={
-                    accept.isPending
-                      ? t('directInvitations.accepting')
-                      : t('directInvitations.joinLeague')
-                  }
-                  onPress={() => accept.mutate()}
-                />
-                <AppAction
-                  disabled={busy}
-                  label={
-                    decline.isPending
-                      ? t('directInvitations.declining')
-                      : t('directInvitations.decline')
-                  }
-                  onPress={() => decline.mutate()}
-                />
-              </View>
-            )}
-          </View>
-        </SurfaceCard>
-      ) : null}
-    </View>
+    <DirectInvitationDetailShell
+      accountId={accountId}
+      headerTitle={t('directInvitations.leagueInvitationTitle')}
+      busy={busy}
+      onBack={onBack}
+      isPending={query.isPending}
+      isError={query.isError}
+      notFound={notFound}
+      onRetry={() => void query.refetch()}
+      card={
+        data
+          ? {
+              person: data.inviter,
+              title: data.league_name,
+              subtitle: `${t('directInvitations.invitedBy', {
+                name: data.inviter.display_name ?? '—',
+              })} · ${t('directInvitations.membersCount', { count: data.member_count })}`,
+              extra: data.description ? (
+                <Text style={[textStyles.body, { color: p.ink }]}>{data.description}</Text>
+              ) : null,
+              actionError,
+              alreadyAccepted: data.already_member || data.status === 'accepted',
+              openLabel: t('directInvitations.openLeague'),
+              onOpen: () => (onAccepted ? onAccepted(data.league_id) : onBack()),
+              declined: data.status === 'declined',
+              acceptLabel: t('directInvitations.joinLeague'),
+              acceptPending: accept.isPending,
+              acceptingLabel: t('directInvitations.accepting'),
+              declinePending: decline.isPending,
+              onAccept: () => accept.mutate(),
+              onDecline: () => decline.mutate(),
+            }
+          : null
+      }
+    />
   );
 }

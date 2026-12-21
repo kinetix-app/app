@@ -1,17 +1,16 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { Text } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AppAction } from '@/components/AppAction';
-import { IncomingInvitationCards, InviteFriendsDialog } from '@/components/DirectInvitationWidgets';
-import { IconButton } from '@/components/IconButton';
-import { ScreenHeader } from '@/components/ScreenHeader';
-import { SurfaceCard } from '@/components/SurfaceCard';
-import { PersonAvatar } from '@/features/friends';
+import {
+  DirectInvitationDetailShell,
+  IncomingInvitationCards,
+  InviteFriendsDialog,
+} from '@/components/DirectInvitationWidgets';
 import { Button } from '@/features/training/components/ui';
 import { getTranslation } from '@/i18n/catalog';
 import { useLanguage } from '@/i18n/Language';
 import { ApiError } from '@/services/apiClient';
-import { spacing, textStyles, usePalette } from '@/theme/tokens';
+import { textStyles, usePalette } from '@/theme/tokens';
 import { jamKey, jamsApi, jamsKey, jamDirectInvitationsKey, jamInvitableFriendsKey } from '../api';
 import type { JamInvitableFriend } from '../schemas';
 import { jamErrorMessage, jamTime } from './JamScreen';
@@ -221,98 +220,50 @@ export function JamDirectInvitationDetail({
   const data = query.data;
 
   return (
-    <View style={{ flex: 1, padding: spacing['space-4'], gap: spacing['space-4'] }}>
-      <ScreenHeader
-        title={t('directInvitations.jamInvitationTitle')}
-        leading={
-          <IconButton
-            icon="arrow-back"
-            label={t('directInvitations.back')}
-            disabled={busy}
-            onPress={onBack}
-          />
-        }
-      />
-      {query.isPending ? (
-        <ActivityIndicator color={p.brand} />
-      ) : query.isError ? (
-        <View style={{ gap: spacing['space-3'] }}>
-          <Text accessibilityRole="alert" style={[textStyles.body, { color: p['ink-muted'] }]}>
-            {notFound
-              ? t('directInvitations.invitationUnavailable')
-              : t('directInvitations.couldNotRespondInvitation')}
-          </Text>
-          {!notFound ? (
-            <AppAction
-              compact
-              label={t('directInvitations.retry')}
-              onPress={() => void query.refetch()}
-            />
-          ) : null}
-        </View>
-      ) : data ? (
-        <SurfaceCard>
-          <View style={{ gap: spacing['space-3'] }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing['space-3'] }}>
-              <PersonAvatar accountId={accountId} person={data.creator} size={48} />
-              <View style={{ flex: 1, gap: spacing['space-1'] }}>
-                <Text style={[textStyles['title-md'], { color: p.ink }]}>{data.title}</Text>
-                <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
-                  {t('jams.invitedBy', { value1: data.creator.display_name ?? '—' })}
-                </Text>
-              </View>
-            </View>
-            <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
-              {t('jams.participants', { count: data.participant_count })}
-              {' · '}
-              {data.is_open
-                ? t('jams.openUntil', { value1: jamTime(data.expires_at, language) })
-                : t('jams.ended')}
-            </Text>
-            <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
-              {t('jams.joiningDoesNotStartAWorkout')}
-            </Text>
-            {actionError ? (
-              <Text accessibilityRole="alert" style={[textStyles['body-sm'], { color: p.danger }]}>
-                {actionError}
-              </Text>
-            ) : null}
-            {data.already_joined || data.status === 'accepted' ? (
-              <AppAction
-                variant="primary"
-                label={t('jams.openJam')}
-                onPress={() => (onJoined ? onJoined(data.jam_id) : onBack())}
-              />
-            ) : !data.is_open ? (
-              <Text accessibilityRole="alert" style={[textStyles['body-sm'], { color: p.danger }]}>
-                {t('jams.thisJamHasEnded')}
-              </Text>
-            ) : data.status === 'declined' ? (
-              <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
-                {t('directInvitations.declined')}
-              </Text>
-            ) : (
-              <View style={{ flexDirection: 'row', gap: spacing['space-3'], flexWrap: 'wrap' }}>
-                <AppAction
-                  variant="primary"
-                  disabled={busy}
-                  label={accept.isPending ? t('jams.joining') : t('jams.joinJam')}
-                  onPress={() => accept.mutate()}
-                />
-                <AppAction
-                  disabled={busy}
-                  label={
-                    decline.isPending
-                      ? t('directInvitations.declining')
-                      : t('directInvitations.decline')
-                  }
-                  onPress={() => decline.mutate()}
-                />
-              </View>
-            )}
-          </View>
-        </SurfaceCard>
-      ) : null}
-    </View>
+    <DirectInvitationDetailShell
+      accountId={accountId}
+      headerTitle={t('directInvitations.jamInvitationTitle')}
+      busy={busy}
+      onBack={onBack}
+      isPending={query.isPending}
+      isError={query.isError}
+      notFound={notFound}
+      onRetry={() => void query.refetch()}
+      card={
+        data
+          ? {
+              person: data.creator,
+              title: data.title,
+              subtitle: t('jams.invitedBy', { value1: data.creator.display_name ?? '—' }),
+              extra: (
+                <>
+                  <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+                    {t('jams.participants', { count: data.participant_count })}
+                    {' · '}
+                    {data.is_open
+                      ? t('jams.openUntil', { value1: jamTime(data.expires_at, language) })
+                      : t('jams.ended')}
+                  </Text>
+                  <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+                    {t('jams.joiningDoesNotStartAWorkout')}
+                  </Text>
+                </>
+              ),
+              actionError,
+              alreadyAccepted: data.already_joined || data.status === 'accepted',
+              openLabel: t('jams.openJam'),
+              onOpen: () => (onJoined ? onJoined(data.jam_id) : onBack()),
+              closedMessage: !data.is_open ? t('jams.thisJamHasEnded') : undefined,
+              declined: data.status === 'declined',
+              acceptLabel: t('jams.joinJam'),
+              acceptPending: accept.isPending,
+              acceptingLabel: t('jams.joining'),
+              declinePending: decline.isPending,
+              onAccept: () => accept.mutate(),
+              onDecline: () => decline.mutate(),
+            }
+          : null
+      }
+    />
   );
 }

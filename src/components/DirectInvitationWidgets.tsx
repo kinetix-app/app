@@ -2,6 +2,8 @@ import React from 'react';
 import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { AppAction } from '@/components/AppAction';
 import { AppDialog } from '@/components/AppDialog';
+import { IconButton } from '@/components/IconButton';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { SurfaceCard } from '@/components/SurfaceCard';
 import { PersonAvatar } from '@/features/friends';
 import { getTranslation } from '@/i18n/catalog';
@@ -218,6 +220,147 @@ export function IncomingInvitationCards({
           </SurfaceCard>
         );
       })}
+    </View>
+  );
+}
+
+export function DirectInvitationDetailShell({
+  accountId,
+  headerTitle,
+  busy,
+  onBack,
+  isPending,
+  isError,
+  notFound,
+  onRetry,
+  card,
+}: Readonly<{
+  accountId: number;
+  headerTitle: string;
+  busy: boolean;
+  onBack: () => void;
+  isPending: boolean;
+  isError: boolean;
+  notFound: boolean;
+  onRetry: () => void;
+  card: {
+    person: InvitableFriendPerson;
+    title: string;
+    subtitle: string;
+    extra?: React.ReactNode;
+    actionError: string;
+    alreadyAccepted: boolean;
+    openLabel: string;
+    onOpen: () => void;
+    closedMessage?: string;
+    declined: boolean;
+    acceptLabel: string;
+    acceptPending: boolean;
+    acceptingLabel: string;
+    declinePending: boolean;
+    onAccept: () => void;
+    onDecline: () => void;
+  } | null;
+}>) {
+  const language = useLanguage();
+  const t = getTranslation(language);
+  const p = usePalette();
+
+  const renderState = () => {
+    if (isPending) return <ActivityIndicator color={p.brand} />;
+    if (isError) {
+      return (
+        <View style={{ gap: spacing['space-3'] }}>
+          <Text accessibilityRole="alert" style={[textStyles.body, { color: p['ink-muted'] }]}>
+            {notFound
+              ? t('directInvitations.invitationUnavailable')
+              : t('directInvitations.couldNotRespondInvitation')}
+          </Text>
+          {!notFound ? (
+            <AppAction compact label={t('directInvitations.retry')} onPress={onRetry} />
+          ) : null}
+        </View>
+      );
+    }
+    if (!card) return null;
+
+    const renderFooter = () => {
+      if (card.alreadyAccepted) {
+        return <AppAction variant="primary" label={card.openLabel} onPress={card.onOpen} />;
+      }
+      if (card.closedMessage) {
+        return (
+          <Text accessibilityRole="alert" style={[textStyles['body-sm'], { color: p.danger }]}>
+            {card.closedMessage}
+          </Text>
+        );
+      }
+      if (card.declined) {
+        return (
+          <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+            {t('directInvitations.declined')}
+          </Text>
+        );
+      }
+      return (
+        <View style={{ flexDirection: 'row', gap: spacing['space-3'], flexWrap: 'wrap' }}>
+          <AppAction
+            variant="primary"
+            disabled={busy}
+            label={card.acceptPending ? card.acceptingLabel : card.acceptLabel}
+            onPress={card.onAccept}
+          />
+          <AppAction
+            disabled={busy}
+            label={
+              card.declinePending
+                ? t('directInvitations.declining')
+                : t('directInvitations.decline')
+            }
+            onPress={card.onDecline}
+          />
+        </View>
+      );
+    };
+
+    return (
+      <SurfaceCard>
+        <View style={{ gap: spacing['space-3'] }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing['space-3'] }}>
+            <PersonAvatar accountId={accountId} person={card.person} size={48} />
+            <View style={{ flex: 1, gap: spacing['space-1'] }}>
+              <Text style={[textStyles['title-md'], { color: p.ink }]}>{card.title}</Text>
+              <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+                {card.subtitle}
+              </Text>
+            </View>
+          </View>
+          {card.extra}
+          {card.actionError ? (
+            <Text accessibilityRole="alert" style={[textStyles['body-sm'], { color: p.danger }]}>
+              {card.actionError}
+            </Text>
+          ) : null}
+          {renderFooter()}
+        </View>
+      </SurfaceCard>
+    );
+  };
+
+  return (
+    <View style={{ flex: 1, padding: spacing['space-4'], gap: spacing['space-4'] }}>
+      <ScreenHeader
+        title={headerTitle}
+        leading={
+          <IconButton
+            icon="arrow-back"
+            label={t('directInvitations.back')}
+            disabled={busy}
+            onPress={onBack}
+          />
+        }
+      />
+      {renderState()}
     </View>
   );
 }
