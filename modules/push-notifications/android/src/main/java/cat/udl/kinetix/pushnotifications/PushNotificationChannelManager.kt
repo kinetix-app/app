@@ -82,7 +82,21 @@ internal object PushNotificationChannelManager {
     val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
       ?: return null
     launch.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-    if (data["kind"] in listOf("friend_request", "friend_accepted", "post_like", "post_comment", "league_invitation", "league_accepted")) {
+    if (
+      data["kind"] in listOf(
+        "friend_request",
+        "friend_accepted",
+        "post_like",
+        "post_comment",
+        "league",
+        "league_invitation",
+        "league_accepted",
+        "league_round_result",
+        "league_penalty",
+        "jam_invitation",
+        "jam_ended",
+      )
+    ) {
       launch.action = Intent.ACTION_VIEW
       launch.data = android.net.Uri.Builder().scheme("kinetix").authority("")
         .appendQueryParameter("friendActor", data["actor_id"])

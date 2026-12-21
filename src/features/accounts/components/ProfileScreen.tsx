@@ -1,15 +1,18 @@
+import { Feather } from '@expo/vector-icons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { getAuthMode } from '@/config/environment';
 import { getTranslation } from '@/i18n/catalog';
 import { useQuery } from '@tanstack/react-query';
 import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLanguage, type Language } from '@/i18n/Language';
 import { PageHeader } from '@/components/PageHeader';
 import { countLabel } from '@/features/feed/format';
 import { useOptionalPushNotifications } from '@/features/notifications';
 import { PlanTierBadge, ProfileSubscriptionCard } from '@/features/subscriptions';
-import { radii, spacing, textStyles, usePalette } from '@/theme/tokens';
+import { TrainerChat } from '@/features/trainer/TrainerChat';
+import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
 import { getObjective } from '../api';
 import { profileDefaults } from '../profileForm';
 import type { Account } from '../schemas';
@@ -114,6 +117,50 @@ export function ProfileScreen({
           </View>
         </View>
         <ProfileSubscriptionCard />
+        <TrainerChat
+          accountId={account.id}
+          renderTrigger={(open) => (
+            <View style={{ gap: spacing['space-2'] }}>
+              <Text
+                accessibilityRole="header"
+                style={[textStyles.label, { color: p['ink-muted'] }]}
+              >
+                {es ? 'Entrenador IA' : 'AI Trainer'}
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={es ? 'Abrir entrenador IA' : 'Open AI trainer'}
+                onPress={open}
+                style={({ pressed }) => ({
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: spacing['space-3'],
+                  minHeight: sizes['tap-min'],
+                  paddingHorizontal: spacing['space-4'],
+                  paddingVertical: spacing['space-3'],
+                  borderRadius: radii['radius-md'],
+                  borderWidth: 1,
+                  borderColor: p.brand,
+                  backgroundColor: p['brand-soft'],
+                  opacity: pressed ? 0.72 : 1,
+                })}
+              >
+                <MaterialCommunityIcons name="robot" size={20} color={p['brand-ink']} />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={[textStyles.body, { color: p['brand-ink'], fontWeight: '600' }]}>
+                    trAIner
+                  </Text>
+                  <Text style={[textStyles['body-sm'], { color: p['ink-muted'] }]}>
+                    {es
+                      ? 'Analiza tu progreso y resuelve dudas'
+                      : 'Analyze your progress and get coaching'}
+                  </Text>
+                </View>
+                <Feather name="chevron-right" size={18} color={p['brand-ink']} />
+              </Pressable>
+            </View>
+          )}
+        />
         <ProfileGroup title={getTranslation(language)('accountsUi.account')}>
           <ProfileRow
             title={getTranslation(language)('accountsUi.edit_profile')}

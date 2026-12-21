@@ -21,6 +21,7 @@ export function LeaguePageHeader({
   onOpen,
   navigationLabel,
   onEdit,
+  headerAction,
   disabled,
   enlargePicture,
 }: Readonly<{
@@ -35,6 +36,7 @@ export function LeaguePageHeader({
   onOpen?: () => void;
   navigationLabel: string;
   onEdit?: () => void;
+  headerAction?: React.ReactNode;
   disabled?: boolean;
   enlargePicture?: boolean;
 }>) {
@@ -63,22 +65,6 @@ export function LeaguePageHeader({
             onOpenPicture={enlargePicture && !disabled ? setPreviewUri : undefined}
           />
         }
-        onOpenTitle={onOpen}
-        openTitleLabel={
-          onOpen
-            ? getTranslation(language)('leagues.viewLeagueInformationFor', { title })
-            : undefined
-        }
-        titleRight={
-          onOpen ? (
-            <View style={[actionStyle, { backgroundColor: p['surface-300'] }]}>
-              <Ionicons name="information-circle-outline" size={17} color={p.ink} />
-              <Text style={[textStyles.label, { color: p.ink }]}>
-                {getTranslation(language)('leagues.info')}
-              </Text>
-            </View>
-          ) : undefined
-        }
         actions={
           onEdit ? (
             <Pressable
@@ -96,6 +82,29 @@ export function LeaguePageHeader({
                 {getTranslation(language)('leagues.edit')}
               </Text>
             </Pressable>
+          ) : headerAction || onOpen ? (
+            <View style={[leagueStyles.row, { gap: spacing['space-2'] }]}>
+              {headerAction}
+              {onOpen ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={getTranslation(language)('leagues.viewLeagueInformationFor', {
+                    title,
+                  })}
+                  disabled={disabled}
+                  onPress={onOpen}
+                  style={({ pressed }) => [
+                    actionStyle,
+                    { backgroundColor: p['surface-300'], opacity: pressed || disabled ? 0.55 : 1 },
+                  ]}
+                >
+                  <Ionicons name="information-circle-outline" size={17} color={p.ink} />
+                  <Text style={[textStyles.label, { color: p.ink }]}>
+                    {getTranslation(language)('leagues.info')}
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
           ) : undefined
         }
       />

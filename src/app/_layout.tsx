@@ -5,7 +5,8 @@ import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
 import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
 import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
 import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
-import React from 'react';
+import React, { useEffect } from 'react';
+import { Linking } from 'react-native';
 
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -14,6 +15,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ToastProvider } from '@/components/Toast';
 import { getApiBaseUrl, getAuthMode } from '@/config/environment';
+import { rememberNotificationUrl } from '@/features/notifications/pendingNotificationLink';
 import { colors } from '@/theme/colors';
 
 export default function RootLayout() {
@@ -28,6 +30,12 @@ export default function RootLayout() {
   // Reject invalid public configuration before any feature makes a request.
   getApiBaseUrl();
   getAuthMode();
+
+  useEffect(() => {
+    void Linking.getInitialURL().then(rememberNotificationUrl);
+    const sub = Linking.addEventListener('url', ({ url }) => rememberNotificationUrl(url));
+    return () => sub.remove();
+  }, []);
 
   if (!loaded && !error) return null;
   return (

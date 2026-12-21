@@ -232,3 +232,40 @@ export const contributionsPageSchema = standingsPageSchema.extend({
   ),
 });
 export type LeagueContribution = z.infer<typeof contributionsPageSchema>['items'][number];
+
+const directInvitationPersonSchema = z.object({
+  id,
+  display_name: z.string().nullable(),
+  has_picture: z.boolean().default(false),
+});
+
+export const leagueInvitableFriendSchema = z.object({
+  user: directInvitationPersonSchema,
+  pending_invitation: z.boolean(),
+});
+export const leagueInvitableFriendListSchema = z.array(leagueInvitableFriendSchema);
+export type LeagueInvitableFriend = z.infer<typeof leagueInvitableFriendSchema>;
+
+export const directLeagueInvitationSchema = z.object({
+  id,
+  league_id: id,
+  league_name: z.string(),
+  description: z.string().nullable(),
+  member_count: z.number().int().nonnegative(),
+  inviter: directInvitationPersonSchema,
+  recipient_id: id,
+  status: z.enum(['pending', 'accepted', 'declined']),
+  already_member: z.boolean(),
+  created_at: z.iso.datetime({ offset: true }),
+});
+export const directLeagueInvitationListSchema = z.array(directLeagueInvitationSchema);
+export type DirectLeagueInvitation = z.infer<typeof directLeagueInvitationSchema>;
+
+export const notifiedResultSchema = z.object({
+  league_name: z.string(),
+  start_at: z.iso.datetime({ offset: true }),
+  end_at: z.iso.datetime({ offset: true }),
+  standings: z.array(standingSchema),
+  penalty: z.string().nullable(),
+});
+export type NotifiedResult = z.infer<typeof notifiedResultSchema>;

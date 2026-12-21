@@ -111,3 +111,16 @@ export function subscribePushTokenChanges(listener: (token: string) => void): ()
     sub.remove();
   };
 }
+
+export function subscribePushNotifications(
+  listener: (event: PushMessageReceivedEvent) => void,
+): () => void {
+  const native = getNativeModule();
+  if (!native) return () => {};
+  const sub: EventSubscription = native.addListener('onPushNotificationReceived', (event) => {
+    if (event) listener(event);
+  });
+  return () => {
+    sub.remove();
+  };
+}

@@ -9,6 +9,7 @@ import {
   isPushFirebaseConfigured,
   openPushNotificationSettings,
   requestPushPermission,
+  subscribePushNotifications,
   subscribePushTokenChanges,
 } from './pushNotifications';
 
@@ -94,5 +95,12 @@ describe('pushNotifications platform adapter', () => {
     expect(listener).toHaveBeenCalledWith('rotated_token_987654321');
     unsub();
     expect(remove).toHaveBeenCalled();
+
+    const msgListener = jest.fn();
+    const unsubMsg = subscribePushNotifications(msgListener);
+    callbacks.token?.({ title: 'Hi', body: 'There', data: {} } as never);
+    expect(msgListener).toHaveBeenCalledWith({ title: 'Hi', body: 'There', data: {} });
+    unsubMsg();
+    expect(remove).toHaveBeenCalledTimes(2);
   });
 });

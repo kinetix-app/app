@@ -14,6 +14,7 @@ import { Failure, Loading, ui } from '@/features/training/components/ui';
 import { useHardwareBack } from '@/hooks/useHardwareBack';
 import { radii, spacing, textStyles, usePalette } from '@/theme/tokens';
 import { jamKey, jamLinkUrl, jamsApi, jamsKey } from '../api';
+import { IncomingJamInvitations } from './JamDirectInvitations';
 import { jamErrorMessage, jamTime } from './JamScreen';
 
 /** The account's recent Jams, open ones first in time order from the server. */
@@ -143,6 +144,7 @@ export function JamsScreen({
                 onPress={handleStartJam}
               />
             </SurfaceCard>
+            <IncomingJamInvitations accountId={accountId} onJoined={(id) => onOpen(id)} />
             {jams.isPending ? <Loading /> : null}
             {jams.isError ? <Failure error={jams.error} retry={() => void jams.refetch()} /> : null}
           </View>
