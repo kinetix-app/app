@@ -10,7 +10,6 @@ import { ExercisePicker } from '../components/ExercisePicker';
 import { OngoingSession } from '../components/OngoingSession';
 import { useSession } from '../components/SessionProvider';
 import { useOptionalFormCheck } from '@/features/formcheck';
-import { formCheckExerciseNames } from '@/features/formcheck/profiles';
 import * as exercisePicture from '../components/exercisePicture';
 import type { Exercise } from '../schemas';
 import { exampleExercise } from './fixtures';
@@ -86,6 +85,7 @@ const customExerciseFixture: Exercise = {
   video_url: null,
   bookmarked: false,
   is_custom: true,
+  form_check: false,
 };
 
 const safeAreaMetrics = {
@@ -431,9 +431,10 @@ test('excludes custom exercises from AI Form Check even when named like a suppor
 test('ExercisePicker flags catalogue exercises that support AI Form Check', async () => {
   jest.mocked(trainingApi.exercises).mockResolvedValue({
     items: [
-      { ...exampleExercise, id: 601, name: 'Squat', is_custom: false },
-      { ...exampleExercise, id: 602, name: 'Squat', is_custom: true },
-      exampleExercise,
+      { ...exampleExercise, id: 601, name: 'Squat', is_custom: false, form_check: true },
+      { ...exampleExercise, id: 602, name: 'Squat', is_custom: true, form_check: false },
+      // The badge follows the API flag, not the name: a flagged Bench press would show it.
+      { ...exampleExercise, form_check: false },
     ],
     limit: 20,
     offset: 0,
@@ -442,7 +443,7 @@ test('ExercisePicker flags catalogue exercises that support AI Form Check', asyn
   render(wrap(<ExercisePicker accountId={7} onSelect={jest.fn()} onClose={jest.fn()} />));
   await screen.findByText('Bench press');
 
-  // Only the catalogue Squat has a form-check profile; a custom namesake and Bench press do not.
+  // Only the flagged catalogue Squat gets the badge; a custom namesake and Bench press do not.
   expect(screen.getAllByText('Form check')).toHaveLength(1);
   const [catalogueSquat, customSquat] = screen.getAllByLabelText('Select Squat');
   expect(catalogueSquat.props.accessibilityHint).toBe('Form check available');
@@ -472,8 +473,8 @@ test('ExercisePicker filters to exercises with AI Form Check', async () => {
       '',
       '',
       undefined,
-      'catalogue',
-      formCheckExerciseNames(),
+      undefined,
+      true,
     ),
   );
   expect(await screen.findByText('No exercises with form check match your filters.')).toBeTruthy();

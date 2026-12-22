@@ -48,11 +48,14 @@ All filmed side-on, working side toward the phone, except the lateral raise, whi
 | Hip thrust                 | `hip_thrust`            | Hip thrusts, Barbell hip thrust                                     |
 | Crunch                     | `crunch`                | Crunch floor, Crunch                                                |
 
-The exercise picker shows a **Form check** badge on the catalogue exercises these names match
-(custom exercises never get it, even with the same name) and can list only those with the
-**Form check exercises only** filter. The filter sends every name from `formCheckExerciseNames()`
-to the exercise list API as repeated `exact_name` values, so the server paginates the result; both
-sides compare names lowercased with punctuation turned into spaces.
+The API decides which exercises can be analysed: each catalogue exercise carries a `form_check`
+flag, set from the name list in app-rest `app/features/training/form_check.py` (custom exercises
+are always `false`, even with the same name). The exercise picker shows a **Form check** badge on
+flagged exercises, and the **Form check exercises only** filter asks the list API for
+`form_check=true`, so the server filters and paginates. The names in `profiles.json` must match
+that backend list: the flag shows the badge, and the profile found by name runs the analysis.
+When you add an exercise here, add its catalogue names to the backend list and a migration that
+flags the existing rows.
 
 Variants of these exercises reuse the family's analysis (see [Exercise variants](#exercise-variants)):
 

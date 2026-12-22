@@ -122,6 +122,7 @@ beforeEach(() => {
         image_url: squatExercise.image_url,
         bookmarked: false,
         is_custom: false,
+        form_check: false,
       },
     ],
     limit: 20,

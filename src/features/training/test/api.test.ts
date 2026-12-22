@@ -81,9 +81,15 @@ test('accepts compact catalogue summaries while requiring instructions in the de
     image_url: null,
     bookmarked: false,
     is_custom: false,
+    form_check: true,
   };
   expect(exercisePageSchema.parse({ items: [summary], limit: 20, offset: 0 }).items).toEqual([
     summary,
+  ]);
+  // Older API responses without the flag read as not analysable.
+  const { form_check: _flag, ...withoutFlag } = summary;
+  expect(exercisePageSchema.parse({ items: [withoutFlag], limit: 20, offset: 0 }).items).toEqual([
+    { ...summary, form_check: false },
   ]);
   expect(() => exerciseSchema.parse(summary)).toThrow();
 });
@@ -213,14 +219,11 @@ test('encodes origin filter and calls custom exercise CRUD endpoints', async () 
     signal: undefined,
   });
 
-  await trainingApi.exercises([], 0, undefined, '', '', undefined, 'catalogue', [
-    'push up',
-    'hip thrust',
-  ]);
-  expect(get).toHaveBeenLastCalledWith(
-    '/api/v1/exercises?limit=20&offset=0&origin=catalogue&exact_name=push%20up&exact_name=hip%20thrust',
-    { schema: exercisePageSchema, signal: undefined },
-  );
+  await trainingApi.exercises([], 0, undefined, '', '', undefined, undefined, true);
+  expect(get).toHaveBeenLastCalledWith('/api/v1/exercises?limit=20&offset=0&form_check=true', {
+    schema: exercisePageSchema,
+    signal: undefined,
+  });
 
   const form = new FormData();
   form.append('content', JSON.stringify({ name: 'Split Squat', activity_type: 'gym' }));
