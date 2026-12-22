@@ -17,6 +17,7 @@ export const exerciseSummarySchema = z.object({
   image_url: z.string().nullable(),
   bookmarked: z.boolean().default(false),
   is_custom: z.boolean().default(false),
+  form_check: z.boolean().default(false),
 });
 export const exerciseBookmarkSchema = z.object({
   exercise_id: entityId,
@@ -41,6 +42,7 @@ export const exerciseSchema = z.object({
   video_url: z.string().nullable(),
   bookmarked: z.boolean().default(false),
   is_custom: z.boolean().default(false),
+  form_check: z.boolean().default(false),
   is_creator: z.boolean().optional(),
   creator: exerciseCreatorSchema.nullable().optional(),
 });

@@ -14,6 +14,7 @@ export const exampleExercise: Exercise = {
   video_url: null,
   bookmarked: false,
   is_custom: false,
+  form_check: false,
 };
 export const exampleRoutine: Routine = {
   id: 10,

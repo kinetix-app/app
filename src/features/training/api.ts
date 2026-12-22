@@ -87,7 +87,7 @@ export const trainingApi = {
     activityType = '',
     bookmarked?: boolean,
     origin?: 'catalogue' | 'custom',
-    exactNames: readonly string[] = [],
+    formCheck?: boolean,
   ) => {
     const bodyPartParams = [...new Set(bodyParts.map((part) => part.trim()).filter(Boolean))]
       .sort((a, b) => a.localeCompare(b))
@@ -98,9 +98,10 @@ export const trainingApi = {
     const bookmarkedParam =
       bookmarked === undefined ? '' : queryParameter('bookmarked', String(bookmarked));
     const originParam = origin ? queryParameter('origin', origin) : '';
-    const exactNameParams = exactNames.map((value) => queryParameter('exact_name', value)).join('');
+    const formCheckParam =
+      formCheck === undefined ? '' : queryParameter('form_check', String(formCheck));
     return apiClient.get(
-      `/api/v1/exercises?limit=20&offset=${offset}${bodyPartParams}${nameParam}${activityType ? queryParameter('activity_type', activityType) : ''}${bookmarkedParam}${originParam}${exactNameParams}`,
+      `/api/v1/exercises?limit=20&offset=${offset}${bodyPartParams}${nameParam}${activityType ? queryParameter('activity_type', activityType) : ''}${bookmarkedParam}${originParam}${formCheckParam}`,
       { schema: exercisePageSchema, signal },
     );
   },

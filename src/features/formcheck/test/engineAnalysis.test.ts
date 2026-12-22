@@ -4,12 +4,7 @@ import { FAULT_BELOW } from '../engine/scoring';
 import { parseSpec } from '../engine/spec';
 import { load, toSeries } from '../engine/test/loadFixtures';
 import { toFormAnalysis } from '../engineAnalysis';
-import {
-  formCheckExerciseNames,
-  formCheckProfiles,
-  profileById,
-  profileForExercise,
-} from '../profiles';
+import { formCheckProfiles, profileById, profileForExercise } from '../profiles';
 import { genericReasons } from '../reasons';
 import { formAnalysisSchema } from '../schemas';
 import { buildAnalysisView } from '../view';
@@ -229,15 +224,7 @@ describe('strengths', () => {
   });
 });
 
-test('lists every supported name once, normalized for the API exact_name filter', () => {
-  const names = formCheckExerciseNames();
-  // The API accepts up to 100 exact_name values.
-  expect(names.length).toBeLessThanOrEqual(100);
-  expect(new Set(names).size).toBe(names.length);
-  for (const name of names) expect(name).toMatch(/^[a-z0-9]+( [a-z0-9]+)*$/);
-  expect(names).toEqual(
-    expect.arrayContaining(['push up', 'squat', 'hip thrusts', 'crunch floor']),
-  );
+test('finds the profile of every catalogue name it lists', () => {
   for (const profile of formCheckProfiles) {
     for (const name of profile.exerciseNames) expect(profileForExercise(name)).toBeDefined();
   }

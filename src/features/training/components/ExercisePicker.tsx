@@ -24,7 +24,6 @@ import { IconButton } from '@/components/IconButton';
 import { PageHeader } from '@/components/PageHeader';
 import { SurfaceCard } from '@/components/SurfaceCard';
 import { TextField } from '@/components/TextField';
-import { formCheckExerciseNames, profileForExercise } from '@/features/formcheck/profiles';
 import { getTranslation } from '@/i18n/catalog';
 import { selectCopy, useLanguage } from '@/i18n/Language';
 import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
@@ -374,7 +373,7 @@ function fetchExercisesPage(
   formCheckOnly: boolean,
 ) {
   if (formCheckOnly) {
-    // Only catalogue entries have form check; the API matches their names exactly.
+    // The API flags the catalogue exercises AI form check can analyse; custom ones never are.
     return trainingApi.exercises(
       bodyParts,
       pageParam,
@@ -382,8 +381,8 @@ function fetchExercisesPage(
       name,
       activityType === 'all' ? '' : activityType,
       bookmarkedOnly ? true : undefined,
-      'catalogue',
-      formCheckExerciseNames(),
+      undefined,
+      true,
     );
   }
   if (origin !== 'all') {
@@ -522,7 +521,7 @@ function ExercisePickerRow({
     ? { en: 'Deselect', es: 'Deseleccionar' }
     : { en: 'Select', es: 'Seleccionar' };
   const disabled = adding || (!selected && atCapacity);
-  const formCheck = !item.is_custom && profileForExercise(item.name) !== undefined;
+  const formCheck = item.form_check && !item.is_custom;
   const bookmarkDisabled = adding || bookmarkPending;
   const bookmarkLabel = t(item.bookmarked ? 'training.unsaveExercise' : 'training.saveExercise', {
     name: item.name,
