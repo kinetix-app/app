@@ -10,6 +10,7 @@ import { ExercisePicker } from '../components/ExercisePicker';
 import { OngoingSession } from '../components/OngoingSession';
 import { useSession } from '../components/SessionProvider';
 import { useOptionalFormCheck } from '@/features/formcheck';
+import { formCheckExerciseNames } from '@/features/formcheck/profiles';
 import * as exercisePicture from '../components/exercisePicture';
 import type { Exercise } from '../schemas';
 import { exampleExercise } from './fixtures';
@@ -425,6 +426,67 @@ test('excludes custom exercises from AI Form Check even when named like a suppor
   // Catalogue Squat slot: AI Form Check button DOES appear.
   fireEvent.press(squatButtons[1]);
   expect(screen.getByText('Record set 1')).toBeTruthy();
+});
+
+test('ExercisePicker flags catalogue exercises that support AI Form Check', async () => {
+  jest.mocked(trainingApi.exercises).mockResolvedValue({
+    items: [
+      { ...exampleExercise, id: 601, name: 'Squat', is_custom: false },
+      { ...exampleExercise, id: 602, name: 'Squat', is_custom: true },
+      exampleExercise,
+    ],
+    limit: 20,
+    offset: 0,
+  });
+
+  render(wrap(<ExercisePicker accountId={7} onSelect={jest.fn()} onClose={jest.fn()} />));
+  await screen.findByText('Bench press');
+
+  // Only the catalogue Squat has a form-check profile; a custom namesake and Bench press do not.
+  expect(screen.getAllByText('Form check')).toHaveLength(1);
+  const [catalogueSquat, customSquat] = screen.getAllByLabelText('Select Squat');
+  expect(catalogueSquat.props.accessibilityHint).toBe('Form check available');
+  expect(customSquat.props.accessibilityHint).toBeUndefined();
+  expect(screen.getByLabelText('Select Bench press').props.accessibilityHint).toBeUndefined();
+});
+
+test('ExercisePicker filters to exercises with AI Form Check', async () => {
+  render(wrap(<ExercisePicker accountId={7} onSelect={jest.fn()} onClose={jest.fn()} />));
+  await screen.findByText('Bench press');
+
+  // Custom and form-check filters exclude each other: custom exercises never have form check.
+  fireEvent.press(screen.getByLabelText('Filter body parts'));
+  fireEvent.press(await screen.findByLabelText('Custom exercises only'));
+  fireEvent.press(screen.getByLabelText('Form check exercises only'));
+  expect(screen.getByLabelText('Custom exercises only').props.accessibilityState.checked).toBe(
+    false,
+  );
+  jest.mocked(trainingApi.exercises).mockResolvedValue({ items: [], limit: 20, offset: 0 });
+  fireEvent.press(screen.getByLabelText('Save filters'));
+
+  await waitFor(() =>
+    expect(trainingApi.exercises).toHaveBeenLastCalledWith(
+      [],
+      0,
+      expect.anything(),
+      '',
+      '',
+      undefined,
+      'catalogue',
+      formCheckExerciseNames(),
+    ),
+  );
+  expect(await screen.findByText('No exercises with form check match your filters.')).toBeTruthy();
+  expect(screen.getByLabelText('Filter body parts (1 active)')).toBeTruthy();
+
+  jest.mocked(trainingApi.exercises).mockResolvedValue({
+    items: [exampleExercise],
+    limit: 20,
+    offset: 0,
+  });
+  fireEvent.press(screen.getByLabelText('Remove form check filter'));
+  await screen.findByText('Bench press');
+  expect(trainingApi.exercises).toHaveBeenLastCalledWith([], 0, expect.anything(), '');
 });
 
 test('ExerciseDetails shows creator info and hides edit actions for another user custom exercise', async () => {

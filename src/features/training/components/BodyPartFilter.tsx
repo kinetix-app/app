@@ -21,6 +21,7 @@ export function BodyPartFilter({
   activityType,
   bookmarkedOnly = false,
   customOnly = false,
+  formCheckOnly,
   options,
   pending,
   error,
@@ -32,6 +33,8 @@ export function BodyPartFilter({
   activityType: ActivityFilter;
   bookmarkedOnly?: boolean;
   customOnly?: boolean;
+  /** Shows the form-check toggle when defined. */
+  formCheckOnly?: boolean;
   options: string[];
   pending: boolean;
   error: Error | null;
@@ -41,6 +44,7 @@ export function BodyPartFilter({
     activity: ActivityFilter,
     bookmarkedOnly: boolean,
     customOnly: boolean,
+    formCheckOnly: boolean,
   ) => void;
   onClose: () => void;
 }>) {
@@ -50,6 +54,7 @@ export function BodyPartFilter({
   const [activity, setActivity] = useState(activityType);
   const [savedOnly, setSavedOnly] = useState(bookmarkedOnly);
   const [onlyCustom, setOnlyCustom] = useState(customOnly);
+  const [onlyFormCheck, setOnlyFormCheck] = useState(formCheckOnly ?? false);
   const [draft, setDraft] = useState(selected);
   const selectionSummary = draft.length
     ? t('dynamicMessages.selected_ab1f2e', { value1: draft.length })
@@ -77,8 +82,8 @@ export function BodyPartFilter({
           ]}
         />
       </View>
-      {(
-        [
+      {[
+        ...([
           {
             key: 'saved',
             checked: savedOnly,
@@ -91,10 +96,28 @@ export function BodyPartFilter({
             checked: onlyCustom,
             icon: onlyCustom ? 'barbell' : 'barbell-outline',
             label: t('training.customExercisesOnly'),
-            onToggle: () => setOnlyCustom((previous) => !previous),
+            onToggle: () => {
+              // Custom exercises never have form check, so the two filters exclude each other.
+              setOnlyCustom((previous) => !previous);
+              setOnlyFormCheck(false);
+            },
           },
-        ] as const
-      ).map((toggle) => (
+        ] as const),
+        ...(formCheckOnly === undefined
+          ? []
+          : ([
+              {
+                key: 'form-check',
+                checked: onlyFormCheck,
+                icon: onlyFormCheck ? 'videocam' : 'videocam-outline',
+                label: t('training.formCheckExercisesOnly'),
+                onToggle: () => {
+                  setOnlyFormCheck((previous) => !previous);
+                  setOnlyCustom(false);
+                },
+              },
+            ] as const)),
+      ].map((toggle) => (
         <Pressable
           key={toggle.key}
           accessibilityRole="checkbox"
@@ -228,6 +251,7 @@ export function BodyPartFilter({
               activity,
               savedOnly,
               onlyCustom,
+              onlyFormCheck,
             )
           }
         />

@@ -47,6 +47,12 @@ All filmed side-on, working side toward the phone, except the lateral raise, whi
 | Hip thrust                 | `hip_thrust`            | Hip thrusts, Barbell hip thrust                                     |
 | Crunch                     | `crunch`                | Crunch floor, Crunch                                                |
 
+The exercise picker shows a **Form check** badge on the catalogue exercises these names match
+(custom exercises never get it, even with the same name) and can list only those with the
+**Form check exercises only** filter. The filter sends every name from `formCheckExerciseNames()`
+to the exercise list API as repeated `exact_name` values, so the server paginates the result; both
+sides compare names lowercased with punctuation turned into spaces.
+
 Variants of these exercises reuse the family's analysis (see [Exercise variants](#exercise-variants)):
 
 | Family                | Variants (catalogue names)                                                                |
