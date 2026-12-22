@@ -1,5 +1,6 @@
 import { bundledSpecs } from '../engine';
 import { analyze } from '../engine/analyze';
+import { FAULT_BELOW } from '../engine/scoring';
 import { parseSpec } from '../engine/spec';
 import { load, toSeries } from '../engine/test/loadFixtures';
 import { toFormAnalysis } from '../engineAnalysis';
@@ -11,6 +12,7 @@ import {
 } from '../profiles';
 import { genericReasons } from '../reasons';
 import { formAnalysisSchema } from '../schemas';
+import { buildAnalysisView } from '../view';
 
 const recording = { uri: 'file:///set.mp4', durationSeconds: 30 };
 
@@ -153,6 +155,63 @@ describe('toFormAnalysis', () => {
       reasons: ['wrong_angle_front'],
     });
     expect(genericReasons.wrong_angle_front.fixes[0]).toMatch(/in front of you/);
+  });
+});
+
+describe('detailed feedback matches the engine', () => {
+  const assessedFixtures = [
+    ['synthetic-back_squat', 'back-squat'],
+    ['synthetic-push_up', 'push-up'],
+    ['synthetic-hammer_curl', 'hammer-curl'],
+    ['synthetic-hammer_curl-calibrated-es', 'hammer-curl'],
+    ['synthetic-seated_shoulder_press', 'seated-shoulder-press'],
+    ['synthetic-dumbbell_row', 'dumbbell-row'],
+    ['synthetic-triceps_dip', 'triceps-dip'],
+    ['synthetic-front_raise', 'front-raise'],
+    ['synthetic-lateral_raise', 'lateral-raise'],
+    ['synthetic-hip_thrust', 'hip-thrust'],
+    ['synthetic-crunch', 'crunch'],
+    ['real-push_up-bad-subject_018', 'push-up'],
+    ['real-squat-good-subject_010', 'back-squat'],
+  ] as const;
+
+  it.each(assessedFixtures)('%s keeps rep times, stats and the main fault', (name, profileId) => {
+    const result = analyzeFixture(name);
+    const analysis = toFormAnalysis(result, profileById(profileId)!, recording, new Date(0));
+    if (analysis.status !== 'assessed' || !result.assessable) throw new Error('expected assessed');
+    expect(formAnalysisSchema.parse(analysis)).toEqual(analysis);
+    expect(analysis.reps.map((r) => [r.start, r.end])).toEqual(
+      result.reps.map((r) => [r.start_s, r.end_s]),
+    );
+    expect(analysis.mainFault).toBe(result.feedback.main_fault);
+    const disabled = Object.entries(result.reps[0].criteria)
+      .filter(([, c]) => c.disabled)
+      .map(([id]) => id);
+    for (const id of disabled) expect(analysis.checks).not.toHaveProperty(id);
+    for (const [id, s] of Object.entries(analysis.checks ?? {}))
+      expect(s.measured).toBe(result.stats[id].evaluated);
+  });
+
+  it.each(assessedFixtures)('%s shows the engine finding for its main fault', (name, profileId) => {
+    const profile = profileById(profileId)!;
+    const result = analyzeFixture(name);
+    if (!result.assessable) throw new Error('expected assessed');
+    const view = buildAnalysisView(profile, toFormAnalysis(result, profile, recording));
+    if (view.kind !== 'assessed') throw new Error('expected an assessed view');
+    const main = result.feedback.main_fault;
+    const primary = view.issues.find((issue) => issue.id === main);
+    if (main === null) expect(view.issues.every((issue) => !issue.primary)).toBe(true);
+    else {
+      expect(view.issues[0].id).toBe(main);
+      expect(primary?.finding).toBe(result.feedback.finding);
+      expect(primary?.tip).toBeTruthy();
+    }
+    // Every reported fault comes with a correction, and every rep it names really failed it.
+    for (const issue of view.issues) {
+      expect(issue.tip).toBeTruthy();
+      for (const rep of issue.reps)
+        expect(result.reps[rep - 1].criteria[issue.id].sub).toBeLessThan(FAULT_BELOW);
+    }
   });
 });
 

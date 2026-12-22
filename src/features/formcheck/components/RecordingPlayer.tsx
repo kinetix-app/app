@@ -1,6 +1,6 @@
 import type { Language } from '@/i18n/Language';
 import { getTranslation } from '@/i18n/catalog';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useEvent } from 'expo';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { Text, View } from 'react-native';
@@ -48,6 +48,9 @@ function jointToggleTitle(showJoints: boolean, language: Language) {
   return getTranslation(language)('formcheck.RecordingPlayer.showJoints');
 }
 
+/** Seconds shown before a rep's start, so the replay does not open mid-movement. */
+const LEAD_IN_SECONDS = 0.5;
+
 function unavailableMessage(language: Language) {
   if (language === 'es') return 'Esta grabación ya no está disponible.';
   return 'This recording is no longer available.';
@@ -61,11 +64,14 @@ export function RecordingPlayer({
   uri,
   title,
   pose,
+  startAt,
   onBack,
 }: Readonly<{
   uri: string;
   title: string;
   pose?: PoseTrack;
+  /** Seconds into the recording to start from (a rep or fault); absent: from the beginning. */
+  startAt?: number;
   onBack: () => void;
 }>) {
   const p = usePalette();
@@ -74,6 +80,14 @@ export function RecordingPlayer({
     value.loop = false;
   });
   const { status } = useEvent(player, 'statusChange', { status: player.status });
+  // Seek once, when the video can play: earlier, the platform players ignore the new time.
+  const sought = useRef(false);
+  useEffect(() => {
+    if (startAt === undefined || sought.current || status !== 'readyToPlay') return;
+    sought.current = true;
+    player.seekBy(Math.max(0, startAt - LEAD_IN_SECONDS) - player.currentTime);
+    player.play();
+  }, [player, startAt, status]);
   const [box, setBox] = useState({ width: 0, height: 0 });
   const [showJoints, setShowJoints] = useState(true);
   // The skeleton follows the video on every screen refresh, not only on the player's time events.

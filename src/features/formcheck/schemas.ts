@@ -11,6 +11,9 @@ export type Recording = z.infer<typeof recordingSchema>;
 export const repResultSchema = z.object({
   index: z.number().int().positive(),
   issues: z.array(z.string()),
+  /** Seconds into the recording where the rep starts and ends; absent in demo and older results. */
+  start: z.number().nonnegative().optional(),
+  end: z.number().nonnegative().optional(),
 });
 export type RepResult = z.infer<typeof repResultSchema>;
 
@@ -59,6 +62,24 @@ export const formAnalysisSchema = z.discriminatedUnion('status', [
     score: z.number().min(0).max(100).optional(),
     /** Checks that were measured and passed on every rep, to praise; absent in older results. */
     strengths: z.array(z.string()).optional(),
+    /**
+     * Per check (disabled ones left out): on how many reps it could be measured, how much its
+     * faults cost (the engine's priority) and, over the faulty reps, the mean value and distance
+     * from the ideal band in the check's unit. Absent in demo and older results.
+     */
+    checks: z
+      .record(
+        z.string(),
+        z.object({
+          measured: z.number().int().nonnegative(),
+          priority: z.number().nonnegative(),
+          value: z.number().nullable(),
+          distance: z.number().nullable(),
+        }),
+      )
+      .optional(),
+    /** The fault the engine says to fix first (null: none repeats); absent in older results. */
+    mainFault: z.string().nullable().optional(),
   }),
   z.object({
     ...analysisBase,

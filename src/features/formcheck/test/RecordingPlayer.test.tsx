@@ -3,8 +3,9 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { RecordingPlayer } from '../components/RecordingPlayer';
 import type { PoseTrack } from '../schemas';
 
+const mockPlayer: Record<string, unknown> = { status: 'readyToPlay' };
 jest.mock('expo-video', () => ({
-  useVideoPlayer: () => ({ status: 'readyToPlay' }),
+  useVideoPlayer: () => mockPlayer,
   VideoView: jest.requireActual('react-native').View,
 }));
 jest.mock('expo', () => ({
@@ -45,5 +46,58 @@ describe('RecordingPlayer', () => {
   it('has no joint controls for results without poses', () => {
     render(<RecordingPlayer uri="file:///set.mp4" title="Push-up · set 1" onBack={jest.fn()} />);
     expect(screen.queryByRole('button', { name: 'Hide joints' })).toBeNull();
+  });
+});
+
+describe('RecordingPlayer start time', () => {
+  it('starts half a second before the requested moment, once', () => {
+    const player = jest.requireMock('expo-video').useVideoPlayer();
+    player.seekBy = jest.fn();
+    player.play = jest.fn();
+    player.currentTime = 0;
+    const view = render(
+      <RecordingPlayer
+        uri="file:///set.mp4"
+        title="Push-up · set 1"
+        startAt={4}
+        onBack={jest.fn()}
+      />,
+    );
+    view.rerender(
+      <RecordingPlayer
+        uri="file:///set.mp4"
+        title="Push-up · set 1"
+        startAt={4}
+        onBack={jest.fn()}
+      />,
+    );
+    expect(player.seekBy).toHaveBeenCalledTimes(1);
+    expect(player.seekBy).toHaveBeenCalledWith(3.5);
+    expect(player.play).toHaveBeenCalledTimes(1);
+  });
+
+  it('never seeks before zero', () => {
+    const player = jest.requireMock('expo-video').useVideoPlayer();
+    player.seekBy = jest.fn();
+    player.play = jest.fn();
+    player.currentTime = 0;
+    render(
+      <RecordingPlayer
+        uri="file:///set.mp4"
+        title="Push-up · set 1"
+        startAt={0.2}
+        onBack={jest.fn()}
+      />,
+    );
+    expect(player.seekBy).toHaveBeenCalledWith(0);
+  });
+
+  it('plays from the beginning without seeking when no time is given', () => {
+    const player = jest.requireMock('expo-video').useVideoPlayer();
+    player.seekBy = jest.fn();
+    player.play = jest.fn();
+    render(<RecordingPlayer uri="file:///set.mp4" title="Push-up · set 1" onBack={jest.fn()} />);
+    expect(player.seekBy).not.toHaveBeenCalled();
+    expect(player.play).not.toHaveBeenCalled();
   });
 });

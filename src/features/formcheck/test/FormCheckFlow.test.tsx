@@ -26,8 +26,9 @@ jest.mock('expo-camera', () => {
   });
   return { CameraView, useCameraPermissions: jest.fn() };
 });
+const mockPlayer = { status: 'readyToPlay', currentTime: 0, seekBy: jest.fn(), play: jest.fn() };
 jest.mock('expo-video', () => ({
-  useVideoPlayer: () => ({ status: 'readyToPlay' }),
+  useVideoPlayer: () => mockPlayer,
   VideoView: jest.requireActual('react-native').View,
 }));
 jest.mock('expo', () => ({
@@ -140,7 +141,7 @@ test('records, analyzes and shows findings derived from the profile', async () =
   await record();
   expect(await screen.findByText('Set analyzed')).toBeTruthy();
   expect(screen.getByText('Reps 2 and 3 stopped above parallel')).toBeTruthy();
-  expect(screen.getByText(profile.checks[0].tip)).toBeTruthy();
+  expect(screen.getByText(`How to fix it: ${profile.checks[0].tip}`)).toBeTruthy();
   expect(files.keep).toHaveBeenCalledWith('file:///cache/video.mp4', expect.any(String));
   expect(screen.getByText('Watch recording')).toBeTruthy();
   fireEvent.press(screen.getByText('Watch recording'));
@@ -191,4 +192,29 @@ test('reopens a stored analysis without recording again', async () => {
   fireEvent.press(screen.getByLabelText('Cancel recording'));
   expect(await screen.findByText('Set analyzed')).toBeTruthy();
   expect(onClose).not.toHaveBeenCalled();
+});
+
+test('opens the recording at the rep of a fault', async () => {
+  granted(true);
+  mockPlayer.seekBy.mockClear();
+  mockPlayer.play.mockClear();
+  const timed: FormAnalysis = {
+    ...withIssues,
+    reps: [
+      { index: 1, issues: [], start: 0.5, end: 2 },
+      { index: 2, issues: ['depth'], start: 2, end: 3.5 },
+      { index: 3, issues: ['depth'], start: 3.5, end: 5 },
+    ],
+  };
+  setup(analyzerReturning(timed));
+  await record();
+  fireEvent.press(await screen.findByRole('button', { name: 'Watch rep 2' }));
+  expect(await screen.findByText('Your recording')).toBeTruthy();
+  expect(mockPlayer.seekBy).toHaveBeenCalledWith(1.5);
+  expect(mockPlayer.play).toHaveBeenCalledTimes(1);
+  fireEvent.press(screen.getByLabelText('Back to analysis'));
+  // The rep strip opens the replay at any rep, good or not.
+  fireEvent.press(await screen.findByRole('button', { name: 'Rep 3: High' }));
+  expect(await screen.findByText('Your recording')).toBeTruthy();
+  expect(mockPlayer.seekBy).toHaveBeenLastCalledWith(3);
 });

@@ -39,7 +39,7 @@ export function fmt(x: number, decimals = 0, locale: Locale = 'en'): string {
 }
 
 /** Fills `{name}` placeholders, like Python's str.format with keywords. */
-function fill(template: string, vars: Record<string, string | number>): string {
+export function fill(template: string, vars: Record<string, string | number>): string {
   return template.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
 }
 

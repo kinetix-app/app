@@ -368,8 +368,12 @@
       "wHATWENTWELL": "WHAT WENT WELL",
       "iSSUE": "ISSUE",
       "everyRepLookedGoodKeepItUp": "Every rep looked good. Keep it up.",
-      "nEXTSET": "NEXT SET",
-      "wrongCountYouCanEditTheRepsInTheSet": "Wrong count? You can edit the reps in the set."
+      "wrongCountYouCanEditTheRepsInTheSet": "Wrong count? You can edit the reps in the set.",
+      "howToFix": "How to fix it",
+      "fixFirst": "FIX THIS FIRST",
+      "nOTMEASURED": "NOT MEASURED",
+      "watchRep": "Watch rep {{rep}}",
+      "watchRepHint": "Plays the recording from this rep"
     },
     "StatusScreens": {
       "cancelAnalysis": "Cancel analysis",
@@ -389,7 +393,19 @@
       "check": "Check",
       "greatSet": "Great set",
       "solidSet": "Solid set",
-      "and": "and"
+      "and": "and",
+      "notMeasured": "{{check}} was not checked: the camera could not see your {{joints}} clearly."
+    },
+    "joints": {
+      "ear": "ear",
+      "shoulder": "shoulder",
+      "elbow": "elbow",
+      "wrist": "wrist",
+      "hip": "hip",
+      "knee": "knee",
+      "ankle": "ankle",
+      "heel": "heel",
+      "foot_index": "toes"
     }
   },
   "feed": {
