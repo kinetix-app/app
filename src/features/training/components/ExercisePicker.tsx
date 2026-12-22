@@ -24,7 +24,7 @@ import { IconButton } from '@/components/IconButton';
 import { PageHeader } from '@/components/PageHeader';
 import { SurfaceCard } from '@/components/SurfaceCard';
 import { TextField } from '@/components/TextField';
-import { profileForExercise } from '@/features/formcheck/profiles';
+import { formCheckExerciseNames, profileForExercise } from '@/features/formcheck/profiles';
 import { getTranslation } from '@/i18n/catalog';
 import { selectCopy, useLanguage } from '@/i18n/Language';
 import { radii, sizes, spacing, textStyles, usePalette } from '@/theme/tokens';
@@ -97,6 +97,7 @@ export function ExercisePicker({
   const [activityType, setActivityType] = useState<ActivityFilter>('all');
   const [bookmarkedOnly, setBookmarkedOnly] = useState(false);
   const [origin, setOrigin] = useState<ExerciseOriginFilter>('all');
+  const [formCheckOnly, setFormCheckOnly] = useState(false);
   const [activityRevision, setActivityRevision] = useState(0);
   const pickerInstance = useId();
 
@@ -131,7 +132,7 @@ export function ExercisePicker({
 
   useEffect(() => {
     list.current?.scrollToOffset({ offset: 0, animated: false });
-  }, [bodyParts, name, activityType, bookmarkedOnly, origin]);
+  }, [bodyParts, name, activityType, bookmarkedOnly, origin, formCheckOnly]);
 
   useEffect(() => {
     const timer = setTimeout(() => setName(search.trim()), 300);
@@ -153,10 +154,20 @@ export function ExercisePicker({
       origin,
       pickerInstance,
       activityRevision,
+      formCheckOnly,
     ),
     initialPageParam: 0,
     queryFn: ({ pageParam, signal }) =>
-      fetchExercisesPage(bodyParts, pageParam, signal, name, activityType, bookmarkedOnly, origin),
+      fetchExercisesPage(
+        bodyParts,
+        pageParam,
+        signal,
+        name,
+        activityType,
+        bookmarkedOnly,
+        origin,
+        formCheckOnly,
+      ),
     getNextPageParam: (page) =>
       page.items.length === page.limit ? page.offset + page.limit : undefined,
   });
@@ -238,6 +249,8 @@ export function ExercisePicker({
                     onClearBookmarked={() => setBookmarkedOnly(false)}
                     origin={origin}
                     onChangeOrigin={setOrigin}
+                    formCheckOnly={formCheckOnly}
+                    onClearFormCheck={() => setFormCheckOnly(false)}
                     bookmarkError={bookmarkError}
                     search={search}
                     setSearch={setSearch}
@@ -259,6 +272,7 @@ export function ExercisePicker({
                       searchName={name}
                       bookmarkedOnly={bookmarkedOnly}
                       origin={origin}
+                      formCheckOnly={formCheckOnly}
                       disabled={adding}
                       onCreate={() => openCreate(name)}
                     />
@@ -301,6 +315,7 @@ export function ExercisePicker({
             activityType={activityType}
             bookmarkedOnly={bookmarkedOnly}
             customOnly={origin === 'custom'}
+            formCheckOnly={formCheckOnly}
             options={groups.data?.items ?? []}
             pending={groups.isPending}
             error={groups.error}
@@ -308,11 +323,12 @@ export function ExercisePicker({
               void groups.refetch();
             }}
             onClose={() => setFilterOpen(false)}
-            onApply={(parts, activity, savedOnly, customOnly) => {
+            onApply={(parts, activity, savedOnly, customOnly, onlyFormCheck) => {
               setBodyParts(parts);
               selectActivityType(activity);
               setBookmarkedOnly(savedOnly);
               setOrigin(customOnly ? 'custom' : 'all');
+              setFormCheckOnly(onlyFormCheck);
               setFilterOpen(false);
             }}
           />
@@ -355,7 +371,21 @@ function fetchExercisesPage(
   activityType: ActivityFilter,
   bookmarkedOnly: boolean,
   origin: ExerciseOriginFilter,
+  formCheckOnly: boolean,
 ) {
+  if (formCheckOnly) {
+    // Only catalogue entries have form check; the API matches their names exactly.
+    return trainingApi.exercises(
+      bodyParts,
+      pageParam,
+      signal,
+      name,
+      activityType === 'all' ? '' : activityType,
+      bookmarkedOnly ? true : undefined,
+      'catalogue',
+      formCheckExerciseNames(),
+    );
+  }
   if (origin !== 'all') {
     return trainingApi.exercises(
       bodyParts,
@@ -386,18 +416,25 @@ function ExerciseCatalogueEmpty({
   searchName,
   bookmarkedOnly,
   origin,
+  formCheckOnly,
   disabled,
   onCreate,
 }: Readonly<{
   searchName: string;
   bookmarkedOnly: boolean;
   origin: ExerciseOriginFilter;
+  formCheckOnly: boolean;
   disabled: boolean;
   onCreate: () => void;
 }>) {
   const p = usePalette();
   const language = useLanguage();
   const t = getTranslation(language);
+
+  if (formCheckOnly) {
+    // A new custom exercise would not have form check either, so there is nothing to create.
+    return <Text style={{ color: p['ink-muted'] }}>{t('training.noFormCheckExercisesFound')}</Text>;
+  }
 
   if (searchName) {
     return (
@@ -623,6 +660,8 @@ function ExerciseCatalogueHeader({
   onClearBookmarked,
   origin,
   onChangeOrigin,
+  formCheckOnly,
+  onClearFormCheck,
   bookmarkError,
   search,
   setSearch,
@@ -643,6 +682,8 @@ function ExerciseCatalogueHeader({
   onClearBookmarked: () => void;
   origin: ExerciseOriginFilter;
   onChangeOrigin: (origin: ExerciseOriginFilter) => void;
+  formCheckOnly: boolean;
+  onClearFormCheck: () => void;
   bookmarkError: boolean;
   search: string;
   setSearch: (value: string) => void;
@@ -665,7 +706,8 @@ function ExerciseCatalogueHeader({
     bodyParts.length +
     (activityType === 'all' ? 0 : 1) +
     (bookmarkedOnly ? 1 : 0) +
-    (origin === 'custom' ? 1 : 0);
+    (origin === 'custom' ? 1 : 0) +
+    (formCheckOnly ? 1 : 0);
   const filterLabel = activeFilterCount
     ? {
         en: `Filter body parts (${activeFilterCount} active)`,
@@ -805,6 +847,29 @@ function ExerciseCatalogueHeader({
               <Ionicons name="close" size={16} color={p['brand-ink']} />
             </Pressable>
           ) : null}
+          {formCheckOnly ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('training.removeFormCheckFilter')}
+              onPress={onClearFormCheck}
+              style={[
+                ui.row,
+                {
+                  minHeight: sizes['tap-min'],
+                  paddingHorizontal: spacing['space-3'],
+                  paddingVertical: spacing['space-2'],
+                  borderRadius: radii['radius-pill'],
+                  backgroundColor: p['brand-soft'],
+                },
+              ]}
+            >
+              <Ionicons name="videocam" size={16} color={p['brand-ink']} />
+              <Text style={[textStyles['body-sm'], { color: p['brand-ink'] }]}>
+                {t('training.formCheckBadge')}
+              </Text>
+              <Ionicons name="close" size={16} color={p['brand-ink']} />
+            </Pressable>
+          ) : null}
           {activityType !== 'cardio' ? (
             <CatalogueBodyPartBadges bodyParts={bodyParts} setBodyParts={setBodyParts} />
           ) : null}
@@ -852,6 +917,7 @@ function exerciseListQueryKey(
   origin: ExerciseOriginFilter,
   pickerInstance: string,
   activityRevision: number,
+  formCheckOnly: boolean,
 ) {
   return [
     'training',
@@ -864,6 +930,7 @@ function exerciseListQueryKey(
     origin,
     pickerInstance,
     activityRevision,
+    formCheckOnly,
   ] as const;
 }
 

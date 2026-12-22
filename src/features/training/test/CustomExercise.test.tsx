@@ -10,6 +10,7 @@ import { ExercisePicker } from '../components/ExercisePicker';
 import { OngoingSession } from '../components/OngoingSession';
 import { useSession } from '../components/SessionProvider';
 import { useOptionalFormCheck } from '@/features/formcheck';
+import { formCheckExerciseNames } from '@/features/formcheck/profiles';
 import * as exercisePicture from '../components/exercisePicture';
 import type { Exercise } from '../schemas';
 import { exampleExercise } from './fixtures';
@@ -447,6 +448,45 @@ test('ExercisePicker flags catalogue exercises that support AI Form Check', asyn
   expect(catalogueSquat.props.accessibilityHint).toBe('Form check available');
   expect(customSquat.props.accessibilityHint).toBeUndefined();
   expect(screen.getByLabelText('Select Bench press').props.accessibilityHint).toBeUndefined();
+});
+
+test('ExercisePicker filters to exercises with AI Form Check', async () => {
+  render(wrap(<ExercisePicker accountId={7} onSelect={jest.fn()} onClose={jest.fn()} />));
+  await screen.findByText('Bench press');
+
+  // Custom and form-check filters exclude each other: custom exercises never have form check.
+  fireEvent.press(screen.getByLabelText('Filter body parts'));
+  fireEvent.press(await screen.findByLabelText('Custom exercises only'));
+  fireEvent.press(screen.getByLabelText('Form check exercises only'));
+  expect(screen.getByLabelText('Custom exercises only').props.accessibilityState.checked).toBe(
+    false,
+  );
+  jest.mocked(trainingApi.exercises).mockResolvedValue({ items: [], limit: 20, offset: 0 });
+  fireEvent.press(screen.getByLabelText('Save filters'));
+
+  await waitFor(() =>
+    expect(trainingApi.exercises).toHaveBeenLastCalledWith(
+      [],
+      0,
+      expect.anything(),
+      '',
+      '',
+      undefined,
+      'catalogue',
+      formCheckExerciseNames(),
+    ),
+  );
+  expect(await screen.findByText('No exercises with form check match your filters.')).toBeTruthy();
+  expect(screen.getByLabelText('Filter body parts (1 active)')).toBeTruthy();
+
+  jest.mocked(trainingApi.exercises).mockResolvedValue({
+    items: [exampleExercise],
+    limit: 20,
+    offset: 0,
+  });
+  fireEvent.press(screen.getByLabelText('Remove form check filter'));
+  await screen.findByText('Bench press');
+  expect(trainingApi.exercises).toHaveBeenLastCalledWith([], 0, expect.anything(), '');
 });
 
 test('ExerciseDetails shows creator info and hides edit actions for another user custom exercise', async () => {

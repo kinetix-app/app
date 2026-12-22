@@ -143,6 +143,16 @@ export function profileForExercise(
   return profiles.find((profile) => profile.exerciseNames.some((n) => normalize(n) === name));
 }
 
+/**
+ * Every catalogue name that has a form-check profile, normalized like the API's exact_name
+ * filter (lowercase letters and digits, single spaces), for listing only supported exercises.
+ */
+export function formCheckExerciseNames(profiles: FormCheckProfile[] = formCheckProfiles): string[] {
+  return [...new Set(profiles.flatMap((profile) => profile.exerciseNames.map(normalize)))]
+    .filter(Boolean)
+    .sort((a, b) => a.localeCompare(b));
+}
+
 export function profileById(
   id: string,
   profiles: FormCheckProfile[] = formCheckProfiles,

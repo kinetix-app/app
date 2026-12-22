@@ -213,6 +213,15 @@ test('encodes origin filter and calls custom exercise CRUD endpoints', async () 
     signal: undefined,
   });
 
+  await trainingApi.exercises([], 0, undefined, '', '', undefined, 'catalogue', [
+    'push up',
+    'hip thrust',
+  ]);
+  expect(get).toHaveBeenLastCalledWith(
+    '/api/v1/exercises?limit=20&offset=0&origin=catalogue&exact_name=push%20up&exact_name=hip%20thrust',
+    { schema: exercisePageSchema, signal: undefined },
+  );
+
   const form = new FormData();
   form.append('content', JSON.stringify({ name: 'Split Squat', activity_type: 'gym' }));
   await trainingApi.createExercise(form);
