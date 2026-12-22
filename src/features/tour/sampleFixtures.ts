@@ -20,14 +20,14 @@ export function getTourSampleResult(language: Language): AssessedView {
     score: 88,
     verdict: es ? 'Buena técnica general' : 'Solid overall technique',
     reps: [
-      { index: 1, ok: true, label: es ? 'Bien' : 'Good' },
-      { index: 2, ok: true, label: es ? 'Bien' : 'Good' },
-      { index: 3, ok: true, label: es ? 'Bien' : 'Good' },
-      { index: 4, ok: true, label: es ? 'Bien' : 'Good' },
-      { index: 5, ok: false, label: es ? 'Profundidad' : 'Depth' },
-      { index: 6, ok: true, label: es ? 'Bien' : 'Good' },
-      { index: 7, ok: true, label: es ? 'Bien' : 'Good' },
-      { index: 8, ok: false, label: es ? 'Profundidad' : 'Depth' },
+      { index: 1, ok: true, label: es ? 'Bien' : 'Good', start: null },
+      { index: 2, ok: true, label: es ? 'Bien' : 'Good', start: null },
+      { index: 3, ok: true, label: es ? 'Bien' : 'Good', start: null },
+      { index: 4, ok: true, label: es ? 'Bien' : 'Good', start: null },
+      { index: 5, ok: false, label: es ? 'Profundidad' : 'Depth', start: null },
+      { index: 6, ok: true, label: es ? 'Bien' : 'Good', start: null },
+      { index: 7, ok: true, label: es ? 'Bien' : 'Good', start: null },
+      { index: 8, ok: false, label: es ? 'Profundidad' : 'Depth', start: null },
     ],
     praise: es
       ? ['Ritmo controlado en la bajada', 'Espalda neutra durante toda la serie']
@@ -43,11 +43,17 @@ export function getTourSampleResult(language: Language): AssessedView {
         explanation: es
           ? 'En las repeticiones 5 y 8 la cadera quedó ligeramente por encima del paralelo.'
           : 'On reps 5 and 8 your hips stopped slightly above parallel.',
+        finding: es
+          ? 'En 2 de 8 repeticiones la cadera se quedó ~3 cm por encima de la rodilla.'
+          : 'In 2 of 8 reps your hips stayed ~3 cm above your knees.',
+        tip: es
+          ? 'Mantén las rodillas alineadas y controla el fondo antes de subir.'
+          : 'Keep your knees tracking smoothly and pause briefly at depth before driving up.',
+        primary: false,
+        start: null,
       },
     ],
-    tip: es
-      ? 'Mantén las rodillas alineadas y controla el fondo antes de subir.'
-      : 'Keep your knees tracking smoothly and pause briefly at depth before driving up.',
+    notMeasured: [],
   };
 }
 

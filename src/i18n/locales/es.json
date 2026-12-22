@@ -368,8 +368,12 @@
       "wHATWENTWELL": "QUÉ HA IDO BIEN",
       "iSSUE": "PROBLEMA",
       "everyRepLookedGoodKeepItUp": "Todas las repeticiones se veían bien. Sigue así.",
-      "nEXTSET": "PRÓXIMA SERIE",
-      "wrongCountYouCanEditTheRepsInTheSet": "¿El recuento es incorrecto? Puedes editar las repeticiones de la serie."
+      "wrongCountYouCanEditTheRepsInTheSet": "¿El recuento es incorrecto? Puedes editar las repeticiones de la serie.",
+      "howToFix": "Cómo corregirlo",
+      "fixFirst": "CORRIGE ESTO PRIMERO",
+      "nOTMEASURED": "SIN MEDIR",
+      "watchRep": "Ver repetición {{rep}}",
+      "watchRepHint": "Reproduce la grabación desde esta repetición"
     },
     "StatusScreens": {
       "cancelAnalysis": "Cancelar análisis",
@@ -389,7 +393,19 @@
       "check": "Revisar",
       "greatSet": "Gran serie",
       "solidSet": "Buena serie",
-      "and": "y"
+      "and": "y",
+      "notMeasured": "No se ha podido comprobar {{check}}: la cámara no vio bien {{joints}}."
+    },
+    "joints": {
+      "ear": "la oreja",
+      "shoulder": "el hombro",
+      "elbow": "el codo",
+      "wrist": "la muñeca",
+      "hip": "la cadera",
+      "knee": "la rodilla",
+      "ankle": "el tobillo",
+      "heel": "el talón",
+      "foot_index": "la punta del pie"
     }
   },
   "feed": {

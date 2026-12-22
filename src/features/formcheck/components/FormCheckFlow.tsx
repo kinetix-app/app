@@ -55,6 +55,8 @@ export function FormCheckFlow({
   const entry = entryFor(setId);
   const [permission, requestPermission] = useCameraPermissions();
   const [step, setStep] = useState<Step>(entry ? 'result' : 'record');
+  /** Where the replay starts, when the user opened it from a rep or a fault. */
+  const [videoStart, setVideoStart] = useState<number | undefined>();
   const [upgradeVisible, setUpgradeVisible] = useState(false);
   const onUpgradeActivated = useRef<(() => void) | null>(null);
   const justExhaustedFreeChecks = useRef(false);
@@ -204,6 +206,7 @@ export function FormCheckFlow({
           uri={entry.recording.uri}
           title={`${exerciseName} · ${getTranslation(language)('formcheck.FormCheckFlow.set')} ${setNumber}`}
           pose={entry.analysis.pose}
+          startAt={videoStart}
           onBack={() => setStep('result')}
         />
       );
@@ -217,7 +220,10 @@ export function FormCheckFlow({
       setNumber,
       isDemo: analyzer.isDemo,
       hasVideo,
-      onWatchVideo: () => setStep('video'),
+      onWatchVideo: (seconds?: number) => {
+        setVideoStart(seconds);
+        setStep('video');
+      },
       onRecordAgain: recordAgain,
     };
     return view.kind === 'assessed' ? (

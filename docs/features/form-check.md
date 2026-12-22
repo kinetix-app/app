@@ -13,7 +13,8 @@ Record (expo-camera; MediaRecorder on the web)
   → Pose: MediaPipe pose landmarker, 33 landmarks per frame        pose/
       web: in the page · Android/iOS: same code in a hidden WebView
   → Engine: clean → signals → reps → metrics → score → feedback    engine/
-  → FormAnalysis (reps and the checks each failed, or reasons)     engineAnalysis.ts
+  → FormAnalysis (reps, their times and the checks each failed,    engineAnalysis.ts
+                  per-check stats and the main fault, or reasons)
   → existing result / cannot-assess screens                         components/
   → replay with the tracked joints drawn on top (faulty joints red) poseTrack.ts, PoseOverlay.tsx
 ```
@@ -70,6 +71,27 @@ repository (`docs/EVALUATION.md`, section 8).
 Bands were calibrated on a public dataset of real gym videos; see the evaluation write-up in the
 model repository (`docs/EVALUATION.md`). They separate good from bad sets only modestly and still
 need review with a coach.
+
+## Result feedback (app#147)
+
+`view.ts` turns a stored `FormAnalysis` into what the result screen shows. Everything comes from
+the analysis; nothing is inferred on screen.
+
+- **One card per fault**, with the reps it affected, the explanation, the engine's measured finding
+  (e.g. "In 3 of 8 reps your hips stayed ~4 cm above your knees", the same template and rounding
+  as `engine/feedback.ts`) and a correction cue (`tip` in `profiles.json`, `fix.es` from the spec in
+  Spanish).
+- **Order**: the engine's main fault first, marked "Fix this first" when there are several faults;
+  then by the points each fault costs (the engine's `priority`), then by how many reps it reaches.
+  A fault on one rep only is never the main fault, as in the engine.
+- **Replay at the moment**: each rep keeps its start and end in seconds. Tapping a rep, or "Watch
+  rep N" on a fault card, opens the recording half a second before that rep (`RecordingPlayer`
+  `startAt`). Without a playable recording or a stored time, nothing is a button.
+- **Not measured**: a check that could not be measured on any rep is listed under "Not measured",
+  naming the joints the camera missed. It is never praised (praise needs at least one measured rep
+  and no fault) and never reported as a fault.
+- Results stored before these fields existed still load: the new fields are optional, the order
+  falls back to reach, and there are no findings, jumps or "not measured" lines.
 
 ## Exercise variants
 

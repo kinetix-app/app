@@ -56,11 +56,40 @@ export function toFormAnalysis(
     status: 'assessed',
     score: result.feedback.score,
     strengths: strengths(result),
+    checks: checkStats(result),
+    mainFault: result.feedback.main_fault,
     reps: result.reps.map((rep) => ({
       index: rep.rep,
       issues: Object.entries(rep.criteria)
         .filter(([, c]) => failed(c))
         .map(([id]) => id),
+      start: finite(rep.start_s) ?? undefined,
+      end: finite(rep.end_s) ?? undefined,
     })),
   };
+}
+
+/** Stored results are JSON and validated: NaN or infinities become null. */
+const finite = (x: number | null) => (x !== null && Number.isFinite(x) ? x : null);
+
+/** The engine's per-criterion stats the result screen needs; disabled criteria are left out. */
+function checkStats(result: Extract<EngineResult, { assessable: true }>) {
+  const disabled = new Set(
+    Object.entries(result.reps[0]?.criteria ?? {})
+      .filter(([, c]) => c.disabled)
+      .map(([id]) => id),
+  );
+  return Object.fromEntries(
+    Object.entries(result.stats)
+      .filter(([id]) => !disabled.has(id))
+      .map(([id, s]) => [
+        id,
+        {
+          measured: s.evaluated,
+          priority: finite(s.priority) ?? 0,
+          value: finite(s.value),
+          distance: finite(s.distance),
+        },
+      ]),
+  );
 }
