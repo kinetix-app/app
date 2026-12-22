@@ -139,6 +139,51 @@ fixtures and the bundled specs agree.
   long recordings). iOS is the main doubt: WebKit may return blank frames when seeking a video
   that was never played.
 
+## Validation record (app#146)
+
+Expected results come from the Python reference engine; "observed" is what the app's engine
+returned. The test videos are kept outside the repository; their sources are named below.
+
+**Existing exercises (no regression).** Parity fixtures include real side-view sets of all five
+original exercises (Mendeley "Seven Fitness Exercises", CC BY 4.0) and pass with the new specs and
+variants. In the web build on 21 December 2026, a shallow squat gave 15 reps, score 55 and the
+depth fault on every rep (expected: 15 reps, 55), and a squat filmed from the front gave "cannot
+assess: camera angle" (expected: not side-on).
+
+**Variants.** On the same side-view Mendeley sets as their family, each variant counts the same
+reps and reports the same faults as its base, except the Arnold press, which no longer reports
+"dumbbells in front" (switched off on purpose). The catalogue animations of the variants are
+three-quarter views and are rejected as not side-on, so no variant has its own recording yet.
+
+**New exercises.** No public recordings exist; the dataset folders named "tricep" and "abs" hold
+other exercises. The results below use the catalogue animations, looped to about 30 s; each loop is
+one rep, and the "3×" clips are sped up to trigger the descent tempo check. The app's engine
+returned exactly the Python results on the same landmarks (22 December 2026).
+
+| Catalogue name          | Clip              | Expected                       | Observed                                                |
+| ----------------------- | ----------------- | ------------------------------ | ------------------------------------------------------- |
+| Triceps Dip             | 5 loops           | 5 reps, no faults              | 5 reps, score 96, no faults                             |
+| Triceps Dip             | 10 loops at 3×    | 10 reps, descent tempo flagged | 10 reps, score 94, tempo flagged on 1 rep only          |
+| Hip Thrusts             | 5 loops           | 5 reps, no faults              | 5 reps, score 100, no faults                            |
+| Hip Thrusts             | 10 loops at 3×    | 10 reps, descent tempo flagged | 10 reps, score 95, the headline names the tempo         |
+| Front Raise             | 5 loops, 3/4 view | cannot assess: not side-on     | cannot assess: not side-on                              |
+| Crunch Floor            | 5 loops, 3/4 view | cannot assess: not side-on     | cannot assess: not side-on                              |
+| Lateral Raise           | 5 loops, front    | 5 reps, no faults              | unusable: the pose model puts the wrist at the shoulder |
+| Bench dip on floor      | 5 loops           | 5 reps, no faults              | 16 reps, shoulders and lockout faults                   |
+| Dip on Floor with Chair | 5 loops           | 5 reps, no faults              | 5 reps, score 71, shoulders and lockout faults          |
+
+**Known limitations.**
+
+- The new exercises' bands are set by hand and checked only on synthetic sets and animations. They
+  need recordings of real people, with correct technique and with each fault, before they can be
+  trusted. The lateral raise and the crunch have no assessable clip at all.
+- Floor dips use the triceps dip analysis, but on the animations they over-count reps and report
+  faults on a correct demonstration. Check them first when recording; if real sets behave the same,
+  give them their own variant or remove them from the matched names.
+- At 3× speed most triceps dip descents stay inside the tempo band, so a rushed descent may go
+  unreported.
+- **Not verified on a physical Android device.** Every run above was on a computer.
+
 ## Next steps for Android and iOS
 
 1. Try a recorded set on a mid-range Android phone and an iPhone; measure time per set.
